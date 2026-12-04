@@ -1,42 +1,50 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { useCallback,useEffect,useState } from "react";
-import { Card,Page,PageHeader,Pill } from "@/components/app/ui";
+import { Card,Page,PageHeader,Pill,SectionTitle } from "@/components/app/ui";
 import { useAuth } from "@/lib/auth";
 import { useRole } from "@/lib/role";
 import { supabase } from "@/lib/supabase";
 import { pageHead } from "@/lib/seo";
 
-export const Route=createFileRoute("/companies")({
- head:()=>pageHead("مساحات الشركات","مساحات العمل التي تملك عضوية فيها."),
- component:CompaniesPage,
-});
+export const Route=createFileRoute("/companies")({head:()=>pageHead("مساحات الشركات","إدارة الشركات وأعضاء الفريق."),component:CompaniesPage});
 type Company={id:string;name:string;business_type:string;role:string};
+type Member={user_id:string;role:string;display_name:string};
 function CompaniesPage(){
  const {user,membership,createWorkspace}=useAuth();const {role}=useRole();
- const [items,setItems]=useState<Company[]>([]);const [name,setName]=useState("");const [busy,setBusy]=useState(false);const [error,setError]=useState("");const [notice,setNotice]=useState("");
+ const [items,setItems]=useState<Company[]>([]);const [members,setMembers]=useState<Member[]>([]);
+ const [name,setName]=useState("");const [email,setEmail]=useState("");const [memberRole,setMemberRole]=useState("agent");
+ const [busy,setBusy]=useState(false);const [error,setError]=useState("");const [notice,setNotice]=useState("");
  const load=useCallback(async()=>{
   if(!user)return;
-  const {data:members,error:err}=await supabase.from("company_members").select("company_id,role").eq("user_id",user.id);
+  const {data:memberships,error:err}=await supabase.from("company_members").select("company_id,role").eq("user_id",user.id);
   if(err){setError(err.message);return;}
-  const ids=(members??[]).map(m=>m.company_id);
-  if(!ids.length){setItems([]);return;}
-  const {data:companies,error:companyErr}=await supabase.from("companies").select("id,name,business_type").in("id",ids);
-  if(companyErr){setError(companyErr.message);return;}
-  setItems((companies??[]).map(c=>({...c,role:members?.find(m=>m.company_id===c.id)?.role??"agent"})));
- },[user]);
+  const ids=(memberships??[]).map(m=>m.company_id);
+  if(ids.length){const {data:companies,error:companyErr}=await supabase.from("companies").select("id,name,business_type").in("id",ids);if(companyErr)setError(companyErr.message);else setItems((companies??[]).map(c=>({...c,role:memberships?.find(m=>m.company_id===c.id)?.role??"agent"})));}
+  else setItems([]);
+  if(membership&&role!=="agent"){
+   const {data:team,error:teamErr}=await supabase.from("company_members").select("user_id,role").eq("company_id",membership.companyId);
+   if(teamErr)setError(teamErr.message);else{
+    const userIds=(team??[]).map(x=>x.user_id);
+    const {data:profiles}=userIds.length?await supabase.from("profiles").select("id,display_name").in("id",userIds):{data:[] as {id:string;display_name:string}[]};
+    setMembers((team??[]).map(m=>({user_id:m.user_id,role:m.role,display_name:profiles?.find(p=>p.id===m.user_id)?.display_name||"عضو فريق"})));
+   }
+  }else setMembers([]);
+ },[user,membership,role]);
  useEffect(()=>{void load()},[load]);
- async function add(e:React.FormEvent){
-  e.preventDefault();if(!name.trim())return;setBusy(true);setError("");setNotice("");
-  try{await createWorkspace(name);setName("");setNotice("تم إنشاء مساحة الشركة وإضافتك مديراً لها.");await load();}
-  catch(err){setError(err instanceof Error?err.message:"تعذر إنشاء الشركة");}
+ async function addCompany(e:React.FormEvent){e.preventDefault();if(!name.trim())return;setBusy(true);setError("");setNotice("");try{await createWorkspace(name);setName("");setNotice("تم إنشاء مساحة الشركة وإضافتك مديراً لها.");await load();}catch(err){setError(err instanceof Error?err.message:"تعذر إنشاء الشركة");}setBusy(false);}
+ async function addMember(e:React.FormEvent){
+  e.preventDefault();if(!membership||!email.trim())return;setBusy(true);setError("");setNotice("");
+  const {error:err}=await supabase.rpc("add_company_member_by_email",{target_company:membership.companyId,member_email:email.trim(),member_role:memberRole});
+  if(err)setError(err.message);else{setEmail("");setNotice("تمت إضافة العضو إلى فريق الشركة. يجب أن يسجل الدخول بنفس البريد.");await load();}
   setBusy(false);
  }
  return <Page>
   <PageHeader title="مساحات الشركات" subtitle="بيانات كل شركة وفريقها ومنتجاتها معزولة عن الشركات الأخرى."/>
-  {error&&<p role="alert" className="rounded-xl bg-destructive/10 p-3 text-xs text-destructive">{error}</p>}
-  {notice&&<p role="status" className="rounded-xl bg-success-soft p-3 text-xs text-success">{notice}</p>}
-  {role==="manager"&&<Card><p className="mb-3 font-semibold">إنشاء مساحة شركة جديدة</p><form onSubmit={add} className="flex flex-col gap-2 sm:flex-row"><input required minLength={2} value={name} onChange={e=>setName(e.target.value)} placeholder="اسم الشركة أو المتجر" className="min-w-0 flex-1 rounded-xl border bg-background px-3 py-3 text-sm"/><button disabled={busy} className="rounded-xl bg-primary px-5 py-3 text-sm font-bold text-primary-foreground disabled:opacity-50">{busy?"جارٍ الإنشاء...":"＋ إنشاء شركة"}</button></form></Card>}
+  {error&&<p role="alert" className="rounded-xl bg-destructive/10 p-3 text-xs text-destructive">{error}</p>}{notice&&<p role="status" className="rounded-xl bg-success-soft p-3 text-xs text-success">{notice}</p>}
+  {role==="manager"&&<Card><p className="mb-3 font-semibold">إنشاء مساحة شركة جديدة</p><form onSubmit={addCompany} className="flex flex-col gap-2 sm:flex-row"><input required minLength={2} value={name} onChange={e=>setName(e.target.value)} placeholder="اسم الشركة أو المتجر" className="min-w-0 flex-1 rounded-xl border bg-background px-3 py-3 text-sm"/><button disabled={busy} className="rounded-xl bg-primary px-5 py-3 text-sm font-bold text-primary-foreground disabled:opacity-50">＋ إنشاء شركة</button></form></Card>}
   <div className="grid gap-3 sm:grid-cols-2">{items.map(c=><Card key={c.id}><div className="flex items-start justify-between gap-2"><div><p className="font-semibold">{c.name}</p><p className="mt-1 text-xs text-muted-foreground">{c.business_type==="general"?"نشاط تجاري":c.business_type}</p></div><Pill tone={c.role==="manager"?"primary":c.role==="supervisor"?"success":"muted"}>{c.role==="manager"?"مدير":c.role==="supervisor"?"مشرف":"موظف"}</Pill></div><p className="mt-4 text-[11px] text-muted-foreground">{c.id===membership?.companyId?"مساحة العمل الحالية":"عضوية محفوظة"}</p></Card>)}</div>
-  {!items.length&&<Card><p className="text-center text-sm text-muted-foreground">لا توجد مساحات شركات مرتبطة بحسابك.</p></Card>}
+  {role!=="agent"&&membership&&<section><SectionTitle title="فريق الشركة" hint={members.length+" عضو"}/><Card className="p-0 sm:p-0"><ul className="divide-y">{members.map(m=><li key={m.user_id} className="flex items-center justify-between gap-3 px-4 py-3"><div><p className="text-sm font-semibold">{m.display_name}</p><p className="text-[10px] text-muted-foreground">{m.user_id===user?.id?"حسابك":"عضو الشركة"}</p></div><Pill tone={m.role==="manager"?"primary":m.role==="supervisor"?"success":"muted"}>{m.role==="manager"?"مدير":m.role==="supervisor"?"مشرف":"موظف"}</Pill></li>)}</ul></Card>
+   {role==="manager"&&<Card><p className="mb-3 font-semibold">إضافة موظف أو مشرف</p><form onSubmit={addMember} className="grid gap-2 sm:grid-cols-[minmax(0,1fr)_auto_auto]"><input required type="email" value={email} onChange={e=>setEmail(e.target.value)} placeholder="البريد المسجل للموظف" className="min-w-0 rounded-xl border bg-background px-3 py-3 text-sm"/><select value={memberRole} onChange={e=>setMemberRole(e.target.value)} className="rounded-xl border bg-background px-3 py-3 text-sm"><option value="agent">موظف خدمة</option><option value="supervisor">مشرف</option></select><button disabled={busy} className="rounded-xl bg-primary px-4 py-3 text-sm font-bold text-primary-foreground">إضافة للفريق</button></form><p className="mt-2 text-[11px] text-muted-foreground">يجب أن يكون لدى العضو حساب مسجل مسبقاً بنفس البريد الإلكتروني.</p></Card>}
+  </section>}
  </Page>;
 }
