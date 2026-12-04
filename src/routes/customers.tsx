@@ -84,7 +84,7 @@ function CustomersPage() {
     if (cleanPhone) {
       const { data: existing, error: lookupError } = await supabase
         .from("customers").select("id").eq("company_id", membership.companyId)
-        .eq("phone", cleanPhone).maybeSingle();
+        .eq("phone", cleanPhone).limit(1).maybeSingle();
       if (lookupError) {
         setError(lookupError.message); setBusy(false); return;
       }
