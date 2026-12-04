@@ -2,6 +2,7 @@ import { createFileRoute } from "@tanstack/react-router";
 import { useCallback,useEffect,useState } from "react";
 import { Card,Page,PageHeader,PlatformBadge,Pill } from "@/components/app/ui";
 import { useAuth } from "@/lib/auth";
+import { useRole } from "@/lib/role";
 import { supabase } from "@/lib/supabase";
 import { pageHead } from "@/lib/seo";
 import type { Platform } from "@/lib/demo-data";
@@ -10,16 +11,17 @@ export const Route=createFileRoute("/integrations")({head:()=>pageHead("الرب
 const items:[Platform,string][]=[["instagram","رسائل مباشرة وتعليقات المنشورات"],["facebook","رسائل Messenger وتعليقات الصفحة"],["whatsapp","محادثات WhatsApp Business"],["tiktok","تعليقات الفيديوهات والرسائل"]];
 type Channel={id:string;platform:Platform;account_name:string;connection_status:string};
 function IntegrationsPage(){
- const {membership}=useAuth();const [channels,setChannels]=useState<Channel[]>([]);const [loading,setLoading]=useState(true);const [error,setError]=useState("");
+ const {membership}=useAuth();const {role}=useRole();const [channels,setChannels]=useState<Channel[]>([]);const [loading,setLoading]=useState(true);const [error,setError]=useState("");
  const load=useCallback(async()=>{
   if(!membership)return;
   const {data,error:err}=await supabase.from("channels").select("id,platform,account_name,connection_status").eq("company_id",membership.companyId).order("created_at",{ascending:false});
   if(err)setError(err.message);else setChannels((data??[]) as Channel[]);
   setLoading(false);
  },[membership]);
- useEffect(()=>{void load()},[load]);
+ useEffect(()=>{if(role==="manager")void load()},[load,role]);
  const statusLabel=(s:string)=>s==="connected"?"متصل":s==="pending"?"بانتظار الإكمال":s==="error"?"خطأ في الربط":"غير مرتبط";
  const tone=(s:string)=>s==="connected"?"success":s==="pending"?"warning":s==="error"?"danger":"muted";
+ if(role!=="manager")return <Page><PageHeader title="الربط مع المنصات" subtitle="هذه الصفحة متاحة لمدير الشركة فقط."/><Card><p className="text-sm text-muted-foreground">لا تملك صلاحية إدارة قنوات التواصل.</p></Card></Page>;
  return <Page>
   <PageHeader title="الربط مع المنصات" subtitle={"القنوات المسجلة لشركة "+(membership?.companyName??"")}/>
   {error&&<p role="alert" className="rounded-xl bg-destructive/10 p-3 text-xs text-destructive">{error}</p>}
