@@ -86,13 +86,13 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
       { charSet: "utf-8" },
       { name: "viewport", content: "width=device-width, initial-scale=1" },
       { title: "SOCIAL BIZ IQ 2" },
-      { name: "description", content: "منصة إدارة خدمة العملاء والمبيعات عبر السوشيال ميديا لعدة شركات — نسخة تجريبية" },
-      { name: "author", content: "Lovable" },
+      { name: "description", content: "منصة إدارة خدمة العملاء والمبيعات عبر السوشيال ميديا لعدة شركات" },
+      { name: "author", content: "SOCIAL BIZ IQ" },
       { property: "og:title", content: "SOCIAL BIZ IQ 2" },
       { property: "og:description", content: "منصة إدارة خدمة العملاء والمبيعات عبر السوشيال ميديا لعدة شركات — نسخة تجريبية" },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary_large_image" },
-      { name: "twitter:site", content: "@Lovable" },
+      
     ],
     links: [
       {
