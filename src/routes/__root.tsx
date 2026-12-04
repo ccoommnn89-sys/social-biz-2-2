@@ -14,6 +14,8 @@ import appCss from "../styles.css?url";
 import { reportLovableError } from "../lib/lovable-error-reporting";
 import { AppShell } from "@/components/app/app-shell";
 import { RoleProvider } from "@/lib/role";
+import { AuthProvider } from "@/lib/auth";
+import { AuthGate } from "@/components/app/auth-gate";
 
 function NotFoundComponent() {
   return (
@@ -129,11 +131,15 @@ function RootComponent() {
   return (
     <QueryClientProvider client={queryClient}>
       {/* Required: nested routes render here. Removing <Outlet /> breaks all child routes. */}
-      <RoleProvider>
-        <AppShell>
-          <Outlet />
-        </AppShell>
-      </RoleProvider>
+      <AuthProvider>
+        <RoleProvider>
+          <AuthGate>
+            <AppShell>
+              <Outlet />
+            </AppShell>
+          </AuthGate>
+        </RoleProvider>
+      </AuthProvider>
     </QueryClientProvider>
   );
 }
