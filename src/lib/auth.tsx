@@ -114,7 +114,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }, [workspaces]);
 
   const signIn = useCallback(async (email: string, password: string, expectedRole: WorkspaceMembership["role"]) => {
-    const { data, error } = await supabase.auth.signInWithPassword({ email: email.trim(), password });
+    const identifier = email.trim().toLowerCase();
+    const loginEmail = identifier.includes("@") ? identifier : `${identifier}@staff.socialbiziq.invalid`;
+    const { data, error } = await supabase.auth.signInWithPassword({ email: loginEmail, password });
     if (error) throw error;
     setSession(data.session);
     if (!data.user) throw new Error("تعذر التحقق من الحساب");
