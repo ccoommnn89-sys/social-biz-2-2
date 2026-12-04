@@ -5,6 +5,7 @@ import { Card, Page, PageHeader, PlatformBadge, Pill } from "@/components/app/ui
 import { platformLabels, type Platform } from "@/lib/demo-data";
 import { useAuth } from "@/lib/auth";
 import { supabase } from "@/lib/supabase";
+import { recordAudit } from "@/lib/audit";
 import { useRole } from "@/lib/role";
 import { pageHead } from "@/lib/seo";
 
@@ -79,6 +80,7 @@ function InboxPage() {
     if (insertError) setError(insertError.message);
     else {
       setDraft("");
+      await recordAudit(membership.companyId,"إضافة رد داخلي","conversation",selected.id);
       setNotice("حُفظ الرد داخل سجل المحادثة. لم يُرسل إلى منصة التواصل لأن الحسابات الخارجية غير مربوطة بعد.");
       await loadMessages(selected.id);
       await supabase.from("conversations").update({ status: "human", last_message_at: new Date().toISOString() }).eq("id", selected.id);
@@ -94,11 +96,11 @@ function InboxPage() {
       const { data, error: updateError } = await supabase.rpc("claim_conversation", { target_conversation: selected.id });
       if (updateError) setError(updateError.message);
       else if (!data) setError("المحادثة استلمها موظف آخر أو لم تعد متاحة.");
-      else { setNotice("تم استلام المحادثة وإسنادها إلى حسابك."); await loadConversations(); }
+      else { await recordAudit(membership.companyId,"استلام محادثة","conversation",selected.id); setNotice("تم استلام المحادثة وإسنادها إلى حسابك."); await loadConversations(); }
     } else {
       const { error: updateError } = await supabase.from("conversations").update({ assigned_to: user.id, status: "human" }).eq("id", selected.id);
       if (updateError) setError(updateError.message);
-      else { setNotice("تم إسناد المحادثة إلى حسابك."); await loadConversations(); }
+      else { await recordAudit(membership.companyId,"إسناد محادثة إلى المدير","conversation",selected.id); setNotice("تم إسناد المحادثة إلى حسابك."); await loadConversations(); }
     }
   }
 
