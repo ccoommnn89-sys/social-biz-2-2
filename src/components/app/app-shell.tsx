@@ -38,12 +38,14 @@ const groups: { label: string; items: { to: NavPath; label: string; icon: typeof
 
 function Sidebar({ onNavigate }: { onNavigate?: () => void }) {
   const { role } = useRole();
+  const employeePaths: NavPath[] = ["/", "/customers", "/sales", "/orders", "/inbox", "/handoff", "/shifts", "/tasks", "/notifications", "/tickets"];
+  const visibleGroups = role === "agent" ? groups.map((group) => ({ ...group, items: group.items.filter((item) => employeePaths.includes(item.to)) })).filter((group) => group.items.length > 0) : groups;
   return <div className="flex h-full flex-col overflow-y-auto px-4 py-6">
     <div className="flex items-center gap-3 px-2">
       <div className="bg-hero grid size-11 shrink-0 place-items-center rounded-xl text-lg font-bold text-primary-foreground">S</div>
       <div className="min-w-0"><p dir="ltr" className="truncate text-right text-sm font-extrabold tracking-wide">SOCIAL BIZ IQ 2</p><p className="text-[11px] text-muted-foreground">خدمة عملاء ومبيعات السوشيال</p></div>
     </div>
-    <nav className="mt-8 space-y-6">{groups.map((g) => <div key={g.label}>
+    <nav className="mt-8 space-y-6">{visibleGroups.map((g) => <div key={g.label}>
       <p className="px-3 pb-2 text-[11px] text-muted-foreground">{g.label}</p>
       <ul className="space-y-1">{g.items.map((it) => {
         const locked = it.managerOnly && role === "agent";
