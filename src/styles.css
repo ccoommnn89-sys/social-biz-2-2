@@ -85,7 +85,7 @@
 
 :root {
   --radius: 0.9rem;
-  --background: oklch(0.982 0.006 286);
+  --background: oklch(0.99 0 0);
   --foreground: oklch(0.22 0.03 280);
   --card: oklch(1 0 0);
   --card-foreground: oklch(0.22 0.03 280);
@@ -94,11 +94,11 @@
   --primary: oklch(0.55 0.2 285);
   --primary-glow: oklch(0.64 0.19 290);
   --primary-foreground: oklch(0.99 0 0);
-  --secondary: oklch(0.955 0.02 286);
+  --secondary: oklch(0.97 0 0);
   --secondary-foreground: oklch(0.45 0.17 285);
-  --muted: oklch(0.965 0.008 286);
+  --muted: oklch(0.965 0 0);
   --muted-foreground: oklch(0.55 0.02 280);
-  --accent: oklch(0.95 0.025 286);
+  --accent: oklch(0.955 0.008 285);
   --accent-foreground: oklch(0.45 0.18 285);
   --success: oklch(0.6 0.14 158);
   --success-soft: oklch(0.95 0.04 158);
@@ -107,8 +107,8 @@
   --destructive: oklch(0.58 0.22 25);
   --destructive-soft: oklch(0.95 0.03 25);
   --destructive-foreground: oklch(0.99 0 0);
-  --border: oklch(0.925 0.012 286);
-  --input: oklch(0.925 0.012 286);
+  --border: oklch(0.92 0 0);
+  --input: oklch(0.92 0 0);
   --ring: oklch(0.55 0.2 285);
   --ig: oklch(0.6 0.22 0);
   --fb: oklch(0.55 0.2 260);
@@ -123,9 +123,9 @@
   --sidebar-foreground: oklch(0.4 0.03 280);
   --sidebar-primary: oklch(0.55 0.2 285);
   --sidebar-primary-foreground: oklch(0.99 0 0);
-  --sidebar-accent: oklch(0.955 0.025 286);
+  --sidebar-accent: oklch(0.955 0.008 285);
   --sidebar-accent-foreground: oklch(0.45 0.18 285);
-  --sidebar-border: oklch(0.925 0.012 286);
+  --sidebar-border: oklch(0.92 0 0);
   --sidebar-ring: oklch(0.55 0.2 285);
   --gradient-primary: linear-gradient(120deg, var(--primary-glow), var(--primary));
   --shadow-card: 0 1px 2px oklch(0.3 0.05 285 / 4%), 0 8px 24px -12px oklch(0.3 0.08 285 / 10%);
