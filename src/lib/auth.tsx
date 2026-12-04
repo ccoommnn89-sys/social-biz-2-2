@@ -7,6 +7,8 @@ type AuthContextValue = {
   session: Session | null;
   user: User | null;
   membership: WorkspaceMembership | null;
+  workspaces: WorkspaceMembership[];
+  switchWorkspace: (companyId: string) => void;
   loading: boolean;
   signIn: (email: string, password: string) => Promise<void>;
   signUp: (name: string, email: string, password: string, companyName: string) => Promise<boolean>;
@@ -18,28 +20,37 @@ const AuthContext = createContext<AuthContextValue | null>(null);
 export function AuthProvider({ children }: { children: ReactNode }) {
   const [session, setSession] = useState<Session | null>(null);
   const [membership, setMembership] = useState<WorkspaceMembership | null>(null);
+  const [workspaces, setWorkspaces] = useState<WorkspaceMembership[]>([]);
   const [loading, setLoading] = useState(true);
 
   const refreshMembership = useCallback(async (userId: string) => {
-    const { data: member, error } = await supabase
+    const { data: memberRows, error } = await supabase
       .from("company_members")
-      .select("company_id, role")
+      .select("company_id, role, created_at")
       .eq("user_id", userId)
-      .limit(1)
-      .maybeSingle();
+      .order("created_at", { ascending: true });
     if (error) throw error;
-    if (!member) {
+    const ids = (memberRows ?? []).map((row) => row.company_id);
+    if (!ids.length) {
       setMembership(null);
+      setWorkspaces([]);
       setLoading(false);
       return;
     }
-    const { data: company, error: companyError } = await supabase
+    const { data: companies, error: companyError } = await supabase
       .from("companies")
-      .select("name")
-      .eq("id", member.company_id)
-      .single();
+      .select("id, name")
+      .in("id", ids);
     if (companyError) throw companyError;
-    setMembership({ companyId: member.company_id, companyName: company.name, role: member.role });
+    const available = (memberRows ?? []).map((row) => {
+      const company = companies?.find((item) => item.id === row.company_id);
+      return company ? { companyId: company.id, companyName: company.name, role: row.role as WorkspaceMembership["role"] } : null;
+    }).filter((item): item is WorkspaceMembership => item !== null);
+    setWorkspaces(available);
+    const preferred = window.localStorage.getItem("socialbiz.activeCompanyId");
+    const selected = available.find((item) => item.companyId === preferred) ?? available[0];
+    setMembership(selected);
+    if (selected) window.localStorage.setItem("socialbiz.activeCompanyId", selected.companyId);
     setLoading(false);
   }, []);
 
@@ -81,7 +92,10 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       .select("id, name")
       .single();
     if (error) throw error;
-    setMembership({ companyId: data.id, companyName: data.name, role: "manager" });
+    const created = { companyId: data.id, companyName: data.name, role: "manager" as const };
+    setMembership(created);
+    setWorkspaces((current) => [created, ...current.filter((item) => item.companyId !== created.companyId)]);
+    window.localStorage.setItem("socialbiz.activeCompanyId", created.companyId);
     window.localStorage.removeItem("socialbiz.pendingCompanyName");
   }, []);
 
@@ -89,6 +103,13 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     if (!session?.user) throw new Error("سجّل الدخول أولاً");
     await createWorkspaceForUser(session.user.id, name);
   }, [session, createWorkspaceForUser]);
+
+  const switchWorkspace = useCallback((companyId: string) => {
+    const selected = workspaces.find((item) => item.companyId === companyId);
+    if (!selected) return;
+    setMembership(selected);
+    window.localStorage.setItem("socialbiz.activeCompanyId", companyId);
+  }, [workspaces]);
 
   const signIn = useCallback(async (email: string, password: string) => {
     const { data, error } = await supabase.auth.signInWithPassword({ email: email.trim(), password });
