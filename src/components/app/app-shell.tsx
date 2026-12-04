@@ -1,13 +1,13 @@
 import { Link, useRouterState } from "@tanstack/react-router";
 import { useEffect, useState, type ReactNode } from "react";
 import {
-  LayoutDashboard, Inbox, Bot, CalendarClock, ShieldCheck, MessageSquareWarning, Building2, Users, ShoppingCart, ClipboardList, Bell,
+  LayoutDashboard, Inbox, Bot, CalendarClock, ShieldCheck, MessageSquareWarning, Building2, Users, ShoppingCart, ClipboardList, Bell, Headset,
   BookOpen, BarChart3, Settings, Plug, Menu, X,
 } from "lucide-react";
 import { roleLabels, useRole } from "@/lib/role";
 import { useAuth } from "@/lib/auth";
 
-type NavPath = "/" | "/customers" | "/sales" | "/orders" | "/tasks" | "/notifications" | "/content" | "/inbox" | "/handoff" | "/shifts" | "/audit" | "/moderation" | "/companies" | "/knowledge" | "/reports" | "/integrations" | "/settings";
+type NavPath = "/" | "/customers" | "/sales" | "/orders" | "/tasks" | "/notifications" | "/tickets" | "/content" | "/inbox" | "/handoff" | "/shifts" | "/audit" | "/moderation" | "/companies" | "/knowledge" | "/reports" | "/integrations" | "/settings";
 
 const groups: { label: string; items: { to: NavPath; label: string; icon: typeof Inbox; managerOnly?: boolean }[] }[] = [
   { label: "خدمة العملاء", items: [
@@ -24,6 +24,7 @@ const groups: { label: string; items: { to: NavPath; label: string; icon: typeof
     { to: "/shifts", label: "الورديات والتوزيع", icon: CalendarClock },
     { to: "/tasks", label: "إدارة المهام", icon: ClipboardList },
     { to: "/notifications", label: "التنبيهات", icon: Bell },
+    { to: "/tickets", label: "الشكاوى والتذاكر", icon: Headset },
     { to: "/audit", label: "سجل المراقبة", icon: ShieldCheck, managerOnly: true },
     { to: "/reports", label: "التقارير", icon: BarChart3 },
   ]},
