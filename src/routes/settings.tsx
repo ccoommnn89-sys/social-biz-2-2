@@ -4,6 +4,7 @@ import { Card, Page, PageHeader, Pill, SectionTitle } from "@/components/app/ui"
 import { useAuth } from "@/lib/auth";
 import { useRole } from "@/lib/role";
 import { supabase } from "@/lib/supabase";
+import { recordAudit } from "@/lib/audit";
 import { pageHead } from "@/lib/seo";
 
 export const Route = createFileRoute("/settings")({
@@ -34,7 +35,7 @@ function SettingsPage() {
     if(!membership||!canEdit)return;
     const next={...settings,...patch};setSettings(next);setSaving(true);setError("");setNotice("");
     const {error:err}=await supabase.from("company_settings").upsert({company_id:membership.companyId,...next,updated_at:new Date().toISOString()});
-    if(err){setError(err.message);await load()}else setNotice("تم حفظ الإعدادات.");
+    if(err){setError(err.message);await load()}else {await recordAudit(membership.companyId,"تعديل إعدادات الشركة","company_settings");setNotice("تم حفظ الإعدادات.");}
     setSaving(false);
   }
   const switches:[string,keyof Pick<Settings,"ai_enabled"|"complaint_alerts">,string][]=[
