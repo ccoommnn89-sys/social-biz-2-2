@@ -25,7 +25,7 @@ function CompaniesPage(){
    const {data:team,error:teamErr}=await supabase.from("company_members").select("user_id,role").eq("company_id",membership.companyId);
    if(teamErr)setError(teamErr.message);else{
     const userIds=(team??[]).map(x=>x.user_id);
-    const {data:profiles}=userIds.length?await supabase.from("profiles").select("id,display_name,username").in("id",userIds):{data:[] as {id:string;display_name:string}[]};
+    const {data:profiles}=userIds.length?await supabase.from("profiles").select("id,display_name,username").in("id",userIds):{data:[] as {id:string;display_name:string;username:string|null}[]};
     setMembers((team??[]).map(m=>({user_id:m.user_id,role:m.role,display_name:profiles?.find(p=>p.id===m.user_id)?.display_name||"عضو فريق",username:profiles?.find(p=>p.id===m.user_id)?.username??null})));
    }
   }else setMembers([]);
