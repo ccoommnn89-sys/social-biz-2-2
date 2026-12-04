@@ -1,6 +1,7 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { useCallback, useEffect, useState } from "react";
 import { Card, Page, PageHeader, Pill, SectionTitle } from "@/components/app/ui";
+import { Fingerprint } from "lucide-react";
 import { useAuth } from "@/lib/auth";
 import { useRole } from "@/lib/role";
 import { supabase } from "@/lib/supabase";
@@ -15,13 +16,15 @@ export const Route = createFileRoute("/settings")({
 type Settings = { ai_enabled: boolean; auto_close_hours: number; complaint_alerts: boolean; response_tone: "friendly"|"formal"|"iraqi"|"concise" };
 
 function SettingsPage() {
-  const { membership } = useAuth();
+  const { membership, user } = useAuth();
   const { role } = useRole();
   const [settings,setSettings] = useState<Settings>({ai_enabled:false,auto_close_hours:24,complaint_alerts:true,response_tone:"iraqi"});
   const [loading,setLoading] = useState(true);
   const [saving,setSaving] = useState(false);
   const [error,setError] = useState("");
   const [notice,setNotice] = useState("");
+  const [passkeyBusy,setPasskeyBusy] = useState(false);
+  const [passkeyMessage,setPasskeyMessage] = useState("");
   const canEdit = role === "manager";
   const load = useCallback(async()=>{
     if(!membership)return;
@@ -54,6 +57,14 @@ function SettingsPage() {
         </div>)}
         <div className="flex items-center justify-between gap-4 px-4 py-4"><div><p className="text-sm font-semibold">إغلاق المحادثة الخاملة بعد</p><p className="text-xs text-muted-foreground">عدد الساعات قبل الإغلاق التلقائي (الإعداد محفوظ، التنفيذ لاحقاً).</p></div><select disabled={!canEdit||saving} value={settings.auto_close_hours} onChange={e=>void save({auto_close_hours:Number(e.target.value)})} className="rounded-xl border bg-background px-3 py-2 text-sm"><option value={12}>12 ساعة</option><option value={24}>24 ساعة</option><option value={48}>48 ساعة</option><option value={72}>72 ساعة</option></select></div>
         <div className="flex items-center justify-between gap-4 px-4 py-4"><div><p className="text-sm font-semibold">نبرة الرد المعتمدة</p><p className="text-xs text-muted-foreground">تُستخدم لاحقاً عند ربط المساعد الذكي.</p></div><select disabled={!canEdit||saving} value={settings.response_tone} onChange={e=>void save({response_tone:e.target.value as Settings["response_tone"]})} className="rounded-xl border bg-background px-3 py-2 text-sm"><option value="iraqi">عراقي ودود</option><option value="friendly">ودود</option><option value="formal">رسمي</option><option value="concise">مختصر</option></select></div>
+      </Card>
+    </section>
+    <section><SectionTitle title="الدخول بالبصمة" hint="Face ID / Touch ID / مفتاح مرور"/>
+      <Card>
+        <div className="flex items-start gap-3"><div className="grid size-11 shrink-0 place-items-center rounded-xl bg-secondary text-primary"><Fingerprint className="size-6"/></div><div className="min-w-0 flex-1"><p className="font-semibold">تسجيل بصمة هذا الجهاز لحسابك</p><p className="mt-1 text-xs leading-6 text-muted-foreground">يسجل الجهاز مفتاح مرور آمن لحسابك. عند الدخول لاحقاً يطلب الجهاز Face ID أو Touch ID أو رمز قفل الجهاز حسب دعمه. لا يتم إرسال صورة بصمتك إلى التطبيق.</p></div></div>
+        {passkeyMessage&&<p role="status" className="mt-3 rounded-xl bg-secondary p-3 text-xs leading-5">{passkeyMessage}</p>}
+        <button disabled={passkeyBusy||!user} onClick={async()=>{setPasskeyBusy(true);setPasskeyMessage("");try{const {data,error}=await supabase.auth.registerPasskey();if(error)throw error;setPasskeyMessage("تم تسجيل مفتاح المرور لهذا الحساب على الجهاز.");}catch(err){setPasskeyMessage(err instanceof Error?err.message:"تعذر تسجيل البصمة. تأكد من تفعيل Passkeys في إعدادات Supabase Auth وأن الموقع يعمل عبر HTTPS.");}finally{setPasskeyBusy(false);}}} className="mt-4 flex w-full items-center justify-center gap-2 rounded-xl bg-primary px-4 py-3 text-sm font-bold text-primary-foreground disabled:opacity-50"><Fingerprint className="size-5"/>{passkeyBusy?"جارٍ تسجيل البصمة...":"تسجيل البصمة لهذا الحساب"}</button>
+        <p className="mt-2 text-[11px] leading-5 text-muted-foreground">ميزة Passkeys تجريبية حالياً في Supabase وتتطلب تفعيلها مرة واحدة من إعدادات Authentication قبل أن تعمل.</p>
       </Card>
     </section>
     <Card><div className="flex items-center justify-between gap-3"><div><p className="font-semibold">حالة المساعد الذكي</p><p className="mt-1 text-xs text-muted-foreground">تفعيل الإعداد لا يعني أن الرد الآلي يعمل قبل ربط مزود الذكاء الاصطناعي.</p></div><Pill tone="warning">غير مربوط</Pill></div></Card>
