@@ -1,44 +1,28 @@
 import { createFileRoute } from "@tanstack/react-router";
-import { Card, DemoNotice, Page, PageHeader, Pill } from "@/components/app/ui";
-import { auditLog } from "@/lib/demo-data";
+import { useCallback,useEffect,useState } from "react";
+import { Card,Page,PageHeader,Pill } from "@/components/app/ui";
+import { useAuth } from "@/lib/auth";
 import { useRole } from "@/lib/role";
+import { supabase } from "@/lib/supabase";
 import { pageHead } from "@/lib/seo";
 
-export const Route = createFileRoute("/audit")({
-  head: () => pageHead("سجل المراقبة", "إشراف المدير وسجل كل إجراء قام به الفريق (عرض تجريبي)."),
-  component: AuditPage,
-});
-
-function AuditPage() {
-  const { role } = useRole();
-  if (role === "agent") {
-    return (
-      <Page>
-        <PageHeader title="سجل المراقبة" subtitle="متاح للمدير والمشرف فقط" />
-        <Card><p className="text-sm text-muted-foreground">هذه الصفحة غير متاحة لدور موظف الخدمة. بدّل الدور من الأعلى لعرضها (محاكاة صلاحيات فقط).</p></Card>
-      </Page>
-    );
-  }
-  return (
-    <Page>
-      <PageHeader title="سجل المراقبة" subtitle="كل إجراء للفريق والمساعد الذكي بترتيب زمني" />
-      <Card className="p-0 sm:p-0">
-        <ul className="divide-y">
-          {auditLog.map((e, i) => (
-            <li key={i} className="grid grid-cols-[minmax(0,1fr)_auto] gap-3 px-4 py-3.5 sm:px-5">
-              <div className="min-w-0">
-                <p className="text-sm"><span className="font-semibold">{e.who}</span> <span className="text-muted-foreground">— {e.action}</span></p>
-                <p className="mt-0.5 truncate text-xs text-muted-foreground">{e.target}</p>
-              </div>
-              <div className="flex flex-col items-end gap-1">
-                <Pill tone={e.role === "مدير" ? "primary" : e.role === "نظام" ? "muted" : "success"}>{e.role}</Pill>
-                <span className="text-[11px] text-muted-foreground">{e.time}</span>
-              </div>
-            </li>
-          ))}
-        </ul>
-      </Card>
-      <DemoNotice>السجل يعرض أحداثاً تجريبية ولا يسجّل أي نشاط حقيقي.</DemoNotice>
-    </Page>
-  );
+export const Route=createFileRoute("/audit")({head:()=>pageHead("سجل المراقبة","سجل الإجراءات الفعلية في مساحة الشركة."),component:AuditPage});
+type Log={id:string;actor_user_id:string|null;action:string;entity_type:string;entity_id:string|null;details:Record<string,unknown>;created_at:string};
+function AuditPage(){
+ const {membership}=useAuth();const {role}=useRole();const [logs,setLogs]=useState<Log[]>([]);const [names,setNames]=useState<Record<string,string>>({});const [error,setError]=useState("");const [loading,setLoading]=useState(true);
+ const load=useCallback(async()=>{
+  if(!membership)return;
+  const {data,error:err}=await supabase.from("audit_logs").select("id,actor_user_id,action,entity_type,entity_id,details,created_at").eq("company_id",membership.companyId).order("created_at",{ascending:false}).limit(200);
+  if(err){setError(err.message);setLoading(false);return;}
+  const rows=(data??[]) as Log[];setLogs(rows);
+  const ids=[...new Set(rows.map(x=>x.actor_user_id).filter((x):x is string=>Boolean(x)))];
+  if(ids.length){const {data:profiles}=await supabase.from("profiles").select("id,display_name").in("id",ids);setNames(Object.fromEntries((profiles??[]).map(p=>[p.id,p.display_name||"عضو فريق"])));}
+  setLoading(false);
+ },[membership]);
+ useEffect(()=>{void load()},[load]);
+ if(role!=="manager")return <Page><PageHeader title="سجل المراقبة" subtitle="متاح للمدير فقط"/><Card><p className="text-sm text-muted-foreground">هذه الصفحة مخصصة لمدير الشركة.</p></Card></Page>;
+ return <Page><PageHeader title="سجل المراقبة" subtitle="سجل الإجراءات المحفوظة في قاعدة بيانات الشركة."/>
+ {error&&<p role="alert" className="rounded-xl bg-destructive/10 p-3 text-xs text-destructive">{error}</p>}
+ <Card className="p-0 sm:p-0">{loading?<p className="p-5 text-sm text-muted-foreground">جارٍ التحميل...</p>:logs.length?<ul className="divide-y">{logs.map(l=><li key={l.id} className="grid grid-cols-[minmax(0,1fr)_auto] gap-3 px-4 py-3.5"><div className="min-w-0"><p className="text-sm"><span className="font-semibold">{l.actor_user_id?names[l.actor_user_id]??"عضو فريق":"النظام"}</span><span className="text-muted-foreground"> — {l.action}</span></p><p className="mt-1 text-xs text-muted-foreground">{l.entity_type}{l.entity_id?" · "+l.entity_id:""}</p></div><div className="flex flex-col items-end gap-1"><Pill tone="primary">مسجل</Pill><span className="text-[10px] text-muted-foreground">{new Date(l.created_at).toLocaleString("ar-IQ")}</span></div></li>)}</ul>:<p className="p-6 text-center text-sm text-muted-foreground">لا توجد أحداث مسجلة بعد. ستظهر هنا الإجراءات التي يضيف النظام سجلاتها.</p>}</Card>
+ </Page>;
 }
