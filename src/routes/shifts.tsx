@@ -4,6 +4,7 @@ import { Card,Page,PageHeader,Pill,SectionTitle } from "@/components/app/ui";
 import { useAuth } from "@/lib/auth";
 import { useRole } from "@/lib/role";
 import { supabase } from "@/lib/supabase";
+import { recordAudit } from "@/lib/audit";
 import { pageHead } from "@/lib/seo";
 
 export const Route=createFileRoute("/shifts")({head:()=>pageHead("الورديات والتوزيع","جدول دوام الفريق المحفوظ."),component:ShiftsPage});
@@ -34,12 +35,12 @@ function ShiftsPage(){
   if(start>=end){setError("وقت نهاية الوردية يجب أن يكون بعد بدايتها.");return;}
   setBusy(true);setError("");setNotice("");
   const {error:err}=await supabase.from("shifts").insert({company_id:membership.companyId,user_id:selectedUser,weekday:Number(day),starts_at:start,ends_at:end});
-  if(err)setError(err.message);else{setNotice("تم حفظ الوردية.");await load();}
+  if(err)setError(err.message);else{await recordAudit(membership.companyId,"إضافة وردية","shift");setNotice("تم حفظ الوردية.");await load();}
   setBusy(false);
  }
  async function remove(id:string){
   const {error:err}=await supabase.from("shifts").delete().eq("id",id);
-  if(err)setError(err.message);else{setNotice("تم حذف الوردية.");await load();}
+  if(err)setError(err.message);else{await recordAudit(membership!.companyId,"حذف وردية","shift",id);setNotice("تم حذف الوردية.");await load();}
  }
  const shown=canManage?shifts:shifts.filter(s=>s.user_id===user?.id);
  return <Page>
