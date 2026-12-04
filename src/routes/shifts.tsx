@@ -1,67 +1,63 @@
 import { createFileRoute } from "@tanstack/react-router";
-import { Card, DemoButton, DemoNotice, Page, PageHeader, Pill, SectionTitle } from "@/components/app/ui";
-import { staff } from "@/lib/demo-data";
+import { useCallback,useEffect,useState } from "react";
+import { Card,Page,PageHeader,Pill,SectionTitle } from "@/components/app/ui";
+import { useAuth } from "@/lib/auth";
 import { useRole } from "@/lib/role";
+import { supabase } from "@/lib/supabase";
 import { pageHead } from "@/lib/seo";
 
-export const Route = createFileRoute("/shifts")({
-  head: () => pageHead("الورديات والتوزيع", "ورديات الموظفين وتوزيع المحادثات عليهم (عرض تجريبي)."),
-  component: ShiftsPage,
-});
-
-const statusTone = { online: ["متصل", "success"], break: ["استراحة", "warning"], offline: ["خارج الوردية", "muted"] } as const;
-const days = ["السبت", "الأحد", "الاثنين", "الثلاثاء", "الأربعاء", "الخميس", "الجمعة"];
-
-function ShiftsPage() {
-  const { role } = useRole();
-  return (
-    <Page>
-      <div className="grid grid-cols-[minmax(0,1fr)_auto] items-end gap-3">
-        <PageHeader title="الورديات والتوزيع" subtitle="من يعمل الآن، وكم محادثة لدى كل موظف" />
-        {role !== "agent" && <DemoButton variant="solid">＋ وردية جديدة</DemoButton>}
-      </div>
-      <section>
-        <SectionTitle title="فريق اليوم" hint={role === "agent" ? "عرض فقط" : "يمكنك إعادة التوزيع"} />
-        <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-          {staff.map((s) => {
-            const [label, tone] = statusTone[s.status as keyof typeof statusTone];
-            return (
-              <Card key={s.name}>
-                <div className="grid grid-cols-[minmax(0,1fr)_auto] items-start gap-2">
-                  <div className="min-w-0">
-                    <p className="truncate font-semibold">{s.name}</p>
-                    <p className="truncate text-xs text-muted-foreground">{s.role} · {s.company}</p>
-                  </div>
-                  <Pill tone={tone}>{label}</Pill>
-                </div>
-                <p className="mt-3 text-xs text-muted-foreground">{s.shift}</p>
-                <div className="mt-3 h-2 rounded-full bg-muted"><div className="h-2 rounded-full bg-primary" style={{ width: `${Math.min(100, s.load * 12)}%` }} /></div>
-                <p className="mt-1.5 text-[11px] text-muted-foreground">{s.load} محادثات مُسندة</p>
-              </Card>
-            );
-          })}
-        </div>
-      </section>
-      <section>
-        <SectionTitle title="جدول الأسبوع" />
-        <Card className="overflow-x-auto p-0 sm:p-0">
-          <table className="w-full min-w-[640px] text-xs">
-            <thead><tr className="border-b text-muted-foreground"><th className="px-4 py-3 text-start font-medium">الموظف</th>{days.map((d) => <th key={d} className="px-2 py-3 font-medium">{d}</th>)}</tr></thead>
-            <tbody className="divide-y">
-              {staff.map((s, i) => (
-                <tr key={s.name}>
-                  <td className="px-4 py-3 font-semibold">{s.name}</td>
-                  {days.map((d, j) => {
-                    const off = (i + j) % 6 === 0;
-                    return <td key={d} className="px-2 py-3 text-center"><Pill tone={off ? "muted" : s.shift.startsWith("صباحي") ? "primary" : "success"}>{off ? "عطلة" : s.shift.split(" ")[0]}</Pill></td>;
-                  })}
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </Card>
-      </section>
-      <DemoNotice>الورديات والتوزيع هنا للعرض فقط ولا تُحفظ أو تُطبّق على أي نظام حقيقي.</DemoNotice>
-    </Page>
-  );
+export const Route=createFileRoute("/shifts")({head:()=>pageHead("الورديات والتوزيع","جدول دوام الفريق المحفوظ."),component:ShiftsPage});
+const days=["الأحد","الاثنين","الثلاثاء","الأربعاء","الخميس","الجمعة","السبت"];
+type Member={user_id:string;role:string;display_name:string};
+type Shift={id:string;user_id:string;weekday:number;starts_at:string;ends_at:string;is_active:boolean;name?:string};
+function ShiftsPage(){
+ const {membership,user}=useAuth();const {role}=useRole();const canManage=role==="manager"||role==="supervisor";
+ const [members,setMembers]=useState<Member[]>([]);const [shifts,setShifts]=useState<Shift[]>([]);
+ const [selectedUser,setSelectedUser]=useState("");const [day,setDay]=useState("0");const [start,setStart]=useState("09:00");const [end,setEnd]=useState("17:00");
+ const [busy,setBusy]=useState(false);const [error,setError]=useState("");const [notice,setNotice]=useState("");
+ const load=useCallback(async()=>{
+  if(!membership||!user)return;
+  const [m,s]=await Promise.all([
+   supabase.from("company_members").select("user_id,role").eq("company_id",membership.companyId),
+   supabase.from("shifts").select("id,user_id,weekday,starts_at,ends_at,is_active").eq("company_id",membership.companyId).order("weekday").order("starts_at")
+  ]);
+  if(m.error||s.error){setError(m.error?.message??s.error?.message??"تعذر التحميل");return;}
+  const ids=(m.data??[]).map(x=>x.user_id);
+  const {data:p}=ids.length?await supabase.from("profiles").select("id,display_name").in("id",ids):{data:[] as {id:string;display_name:string}[]};
+  const people=(m.data??[]).map(x=>({user_id:x.user_id,role:x.role,display_name:p?.find(y=>y.id===x.user_id)?.display_name||"عضو فريق"}));
+  setMembers(people);setShifts((s.data??[]).map(x=>({...x,name:people.find(y=>y.user_id===x.user_id)?.display_name??"عضو فريق"})));
+  if(!selectedUser)setSelectedUser(user.id);
+ },[membership,user,selectedUser]);
+ useEffect(()=>{void load()},[load]);
+ async function add(e:React.FormEvent){
+  e.preventDefault();if(!membership||!selectedUser)return;
+  if(start>=end){setError("وقت نهاية الوردية يجب أن يكون بعد بدايتها.");return;}
+  setBusy(true);setError("");setNotice("");
+  const {error:err}=await supabase.from("shifts").insert({company_id:membership.companyId,user_id:selectedUser,weekday:Number(day),starts_at:start,ends_at:end});
+  if(err)setError(err.message);else{setNotice("تم حفظ الوردية.");await load();}
+  setBusy(false);
+ }
+ async function remove(id:string){
+  const {error:err}=await supabase.from("shifts").delete().eq("id",id);
+  if(err)setError(err.message);else{setNotice("تم حذف الوردية.");await load();}
+ }
+ const shown=canManage?shifts:shifts.filter(s=>s.user_id===user?.id);
+ return <Page>
+  <PageHeader title="الورديات والتوزيع" subtitle="جدول دوام الفريق محفوظ في قاعدة بيانات الشركة."/>
+  {error&&<p role="alert" className="rounded-xl bg-destructive/10 p-3 text-xs text-destructive">{error}</p>}
+  {notice&&<p role="status" className="rounded-xl bg-success-soft p-3 text-xs text-success">{notice}</p>}
+  {canManage&&<Card><SectionTitle title="إضافة وردية"/>
+   <form onSubmit={add} className="grid gap-3 sm:grid-cols-2 lg:grid-cols-5">
+    <select value={selectedUser} onChange={e=>setSelectedUser(e.target.value)} className="rounded-xl border bg-background px-3 py-3 text-sm">{members.map(m=><option key={m.user_id} value={m.user_id}>{m.display_name} · {m.role==="manager"?"مدير":m.role==="supervisor"?"مشرف":"موظف"}</option>)}</select>
+    <select value={day} onChange={e=>setDay(e.target.value)} className="rounded-xl border bg-background px-3 py-3 text-sm">{days.map((d,i)=><option key={d} value={i}>{d}</option>)}</select>
+    <input type="time" value={start} onChange={e=>setStart(e.target.value)} className="rounded-xl border bg-background px-3 py-3 text-sm"/>
+    <input type="time" value={end} onChange={e=>setEnd(e.target.value)} className="rounded-xl border bg-background px-3 py-3 text-sm"/>
+    <button disabled={busy||!members.length} className="rounded-xl bg-primary px-4 py-3 text-sm font-bold text-primary-foreground disabled:opacity-50">{busy?"جارٍ الحفظ...":"حفظ الوردية"}</button>
+   </form>
+  </Card>}
+  <section><SectionTitle title={canManage?"جدول الفريق":"وردياتي"} hint={shown.length+" وردية"}/>
+   <Card className="overflow-x-auto p-0 sm:p-0">{shown.length?<table className="w-full min-w-[560px] text-sm"><thead><tr className="border-b text-xs text-muted-foreground"><th className="px-4 py-3 text-start">الموظف</th><th className="px-4 py-3 text-start">اليوم</th><th className="px-4 py-3 text-start">من</th><th className="px-4 py-3 text-start">إلى</th>{canManage&&<th className="px-4 py-3"/>}</tr></thead><tbody className="divide-y">{shown.map(s=><tr key={s.id}><td className="px-4 py-3 font-semibold">{s.name}</td><td className="px-4 py-3">{days[s.weekday]}</td><td className="px-4 py-3">{s.starts_at.slice(0,5)}</td><td className="px-4 py-3">{s.ends_at.slice(0,5)}</td>{canManage&&<td className="px-4 py-3"><button onClick={()=>void remove(s.id)} className="text-xs text-destructive">حذف</button></td>}</tr>)}</tbody></table>:<p className="p-6 text-center text-sm text-muted-foreground">لا توجد ورديات محفوظة بعد.</p>}</Card>
+  </section>
+  <Card><div className="flex items-center justify-between gap-3"><p className="text-sm font-semibold">التوزيع التلقائي للمحادثات</p><Pill tone="warning">غير مفعّل بعد</Pill></div><p className="mt-2 text-xs leading-6 text-muted-foreground">جداول الدوام تُحفظ الآن. نقل المحادثات تلقائياً عند انتهاء الوردية يحتاج مهمة مجدولة واختبارها قبل تفعيلها.</p></Card>
+ </Page>;
 }
