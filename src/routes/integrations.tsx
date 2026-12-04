@@ -21,7 +21,7 @@ function IntegrationsPage(){
  const statusLabel=(s:string)=>s==="connected"?"متصل":s==="pending"?"بانتظار الإكمال":s==="error"?"خطأ في الربط":"غير مرتبط";
  const tone=(s:string)=>s==="connected"?"success":s==="pending"?"warning":s==="error"?"danger":"muted";
  return <Page>
-  <PageHeader title="الربط مع المنصات" subtitle="القنوات المسجلة لشركة "+(membership?.companyName??"")/>
+  <PageHeader title="الربط مع المنصات" subtitle={"القنوات المسجلة لشركة "+(membership?.companyName??"")}/>
   {error&&<p role="alert" className="rounded-xl bg-destructive/10 p-3 text-xs text-destructive">{error}</p>}
   <div className="grid gap-4 sm:grid-cols-2">{items.map(([platform,desc])=>{
    const linked=channels.filter(c=>c.platform===platform);
