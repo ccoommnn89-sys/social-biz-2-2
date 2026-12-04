@@ -75,6 +75,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       setSession(nextSession);
       if (!nextSession) {
         setMembership(null);
+        setWorkspaces([]);
         setLoading(false);
       }
     });
@@ -147,9 +148,11 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     if (error) throw error;
     setSession(null);
     setMembership(null);
+    setWorkspaces([]);
+    window.localStorage.removeItem("socialbiz.activeCompanyId");
   }, []);
 
-  return <AuthContext.Provider value={{ session, user: session?.user ?? null, membership, loading, signIn, signUp, createWorkspace, signOut }}>{children}</AuthContext.Provider>;
+  return <AuthContext.Provider value={{ session, user: session?.user ?? null, membership, workspaces, switchWorkspace, loading, signIn, signUp, createWorkspace, signOut }}>{children}</AuthContext.Provider>;
 }
 
 export function useAuth() {
