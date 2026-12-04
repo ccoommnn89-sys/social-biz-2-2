@@ -17,8 +17,9 @@ export const Route = createFileRoute("/inbox")({
 type Conversation = {
   id: string; company_id: string; platform: Platform; customer_name: string;
   status: "ai" | "human" | "waiting" | "closed"; assigned_to: string | null;
-  last_message_at: string; channel_id: string | null;
+  last_message_at: string; channel_id: string | null; customer_id: string | null;
 };
+type CustomerOption = { id: string; full_name: string; phone: string | null };
 type Message = { id: string; sender_type: "customer" | "agent" | "ai" | "system"; body: string; created_at: string; };
 const filters: ("all" | Platform)[] = ["all", "instagram", "facebook", "whatsapp", "tiktok"];
 const statusLabels = { ai: "المساعد الذكي", human: "موظف بشري", waiting: "بانتظار موظف", closed: "مغلقة" };
@@ -29,6 +30,8 @@ function InboxPage() {
   const { role } = useRole();
   const [filter, setFilter] = useState<"all" | Platform>("all");
   const [items, setItems] = useState<Conversation[]>([]);
+  const [customerOptions, setCustomerOptions] = useState<CustomerOption[]>([]);
+  const canManage = role === "manager" || role === "supervisor";
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [messages, setMessages] = useState<Message[]>([]);
   const [draft, setDraft] = useState("");
@@ -40,7 +43,7 @@ function InboxPage() {
   const loadConversations = useCallback(async () => {
     if (!membership) return;
     setLoading(true); setError("");
-    let query = supabase.from("conversations").select("id,company_id,platform,customer_name,status,assigned_to,last_message_at,channel_id").eq("company_id", membership.companyId).order("last_message_at", { ascending: false }).limit(100);
+    let query = supabase.from("conversations").select("id,company_id,platform,customer_name,status,assigned_to,last_message_at,channel_id,customer_id").eq("company_id", membership.companyId).order("last_message_at", { ascending: false }).limit(100);
     if (role === "agent" && user) query = query.eq("assigned_to", user.id);
     const { data, error: fetchError } = await query;
     if (fetchError) setError(fetchError.message);
@@ -59,6 +62,14 @@ function InboxPage() {
 
   useEffect(() => { void loadConversations(); }, [loadConversations]);
   useEffect(() => {
+    if (!membership || !canManage) { setCustomerOptions([]); return; }
+    supabase.from("customers").select("id,full_name,phone").eq("company_id", membership.companyId).order("full_name")
+      .then(({ data, error: fetchError }) => {
+        if (fetchError) setError(fetchError.message);
+        else setCustomerOptions((data ?? []) as CustomerOption[]);
+      });
+  }, [membership, canManage]);
+  useEffect(() => {
     if (!selectedId) { setMessages([]); return; }
     void loadMessages(selectedId);
     const channel = supabase.channel("inbox-" + selectedId)
@@ -69,6 +80,20 @@ function InboxPage() {
 
   const visible = useMemo(() => items.filter((c) => filter === "all" || c.platform === filter), [items, filter]);
   const selected = items.find((c) => c.id === selectedId);
+
+  async function linkCustomer(customerId: string) {
+    if (!selected || !membership || !canManage) return;
+    setError(""); setNotice("");
+    const { error: updateError } = await supabase.from("conversations")
+      .update({ customer_id: customerId || null, updated_at: new Date().toISOString() })
+      .eq("id", selected.id).eq("company_id", membership.companyId);
+    if (updateError) setError(updateError.message);
+    else {
+      await recordAudit(membership.companyId, "ربط محادثة بملف زبون", "conversation", selected.id, { customer_id: customerId || null });
+      setNotice("تم تحديث ارتباط المحادثة بملف الزبون.");
+      await loadConversations();
+    }
+  }
 
   async function sendMessage() {
     if (!selected || !user || !membership || !draft.trim()) return;
@@ -128,7 +153,7 @@ function InboxPage() {
           {selected ? <>
             <div className="flex items-center gap-3 border-b px-4 py-3">
               <button aria-label="رجوع" onClick={() => setSelectedId(null)} className="rounded-lg p-1.5 hover:bg-muted lg:hidden"><ArrowRight className="size-4"/></button>
-              <div className="min-w-0 flex-1"><div className="flex items-center gap-2"><p className="truncate font-semibold">{selected.customer_name}</p><PlatformBadge p={selected.platform}/></div><p className="text-xs text-muted-foreground">{statusLabels[selected.status]}</p></div>
+              <div className="min-w-0 flex-1"><div className="flex items-center gap-2"><p className="truncate font-semibold">{selected.customer_name}</p><PlatformBadge p={selected.platform}/></div><p className="text-xs text-muted-foreground">{statusLabels[selected.status]}</p>{canManage && <select aria-label="ربط المحادثة بملف زبون" value={selected.customer_id ?? ""} onChange={(event) => void linkCustomer(event.target.value)} className="mt-2 max-w-full rounded-lg border bg-background px-2 py-1.5 text-xs"><option value="">بدون ملف زبون مرتبط</option>{customerOptions.map((customer) => <option key={customer.id} value={customer.id}>{customer.full_name}{customer.phone ? " — " + customer.phone : ""}</option>)}</select>}</div>
               {selected.assigned_to === user?.id ? <Pill tone="success">مسندة إليك</Pill> : role === "agent" ? <button onClick={() => void takeConversation()} className="rounded-xl bg-primary px-3 py-2 text-xs font-semibold text-primary-foreground">استلام المحادثة</button> : <Pill>غير مسندة</Pill>}
             </div>
             <div className="flex-1 space-y-3 overflow-y-auto bg-muted/40 p-4">
