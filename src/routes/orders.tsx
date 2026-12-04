@@ -1,0 +1,250 @@
+import { createFileRoute } from "@tanstack/react-router";
+import { useCallback, useEffect, useMemo, useState } from "react";
+import { Card, Page, PageHeader, Pill, SectionTitle } from "@/components/app/ui";
+import { useAuth } from "@/lib/auth";
+import { useRole } from "@/lib/role";
+import { supabase } from "@/lib/supabase";
+import { recordAudit } from "@/lib/audit";
+import { pageHead } from "@/lib/seo";
+
+export const Route = createFileRoute("/orders")({
+  head: () => pageHead("الطلبات والمبيعات", "إنشاء الطلبات ومتابعة التنفيذ والدفع."),
+  component: OrdersPage,
+});
+
+type Product = { id: string; name: string; price: number; currency_code: string; is_active: boolean };
+type Customer = { id: string; full_name: string; phone: string | null };
+type Member = { user_id: string; role: string; display_name: string | null };
+type OrderItem = { id: string; order_id: string; product_name: string; unit_price: number; quantity: number; line_total: number };
+type Order = {
+  id: string; order_number: number; customer_id: string | null; status: string;
+  payment_status: string; currency_code: string; total_amount: number;
+  notes: string | null; assigned_to: string | null; created_at: string;
+};
+type DraftItem = { product_id: string; quantity: string };
+const statuses = [
+  ["new", "جديد", "primary"], ["processing", "قيد التجهيز", "warning"],
+  ["ready", "جاهز", "success"], ["completed", "مكتمل", "success"], ["cancelled", "ملغي", "danger"],
+] as const;
+const payments = [["unpaid", "غير مدفوع"], ["partial", "مدفوع جزئياً"], ["paid", "مدفوع"], ["refunded", "مسترجع"]] as const;
+const statusLabel = (value: string) => statuses.find((x) => x[0] === value)?.[1] ?? value;
+const statusTone = (value: string): "primary" | "warning" | "success" | "danger" | "muted" =>
+  statuses.find((x) => x[0] === value)?.[2] as "primary" | "warning" | "success" | "danger" | undefined ?? "muted";
+const paymentLabel = (value: string) => payments.find((x) => x[0] === value)?.[1] ?? value;
+
+function OrdersPage() {
+  const { membership, user } = useAuth();
+  const { role } = useRole();
+  const canManage = role === "manager" || role === "supervisor";
+  const [orders, setOrders] = useState<Order[]>([]);
+  const [items, setItems] = useState<OrderItem[]>([]);
+  const [products, setProducts] = useState<Product[]>([]);
+  const [customers, setCustomers] = useState<Customer[]>([]);
+  const [members, setMembers] = useState<Member[]>([]);
+  const [customerId, setCustomerId] = useState("");
+  const [assignedTo, setAssignedTo] = useState("");
+  const [currency, setCurrency] = useState("IQD");
+  const [notes, setNotes] = useState("");
+  const [draftItems, setDraftItems] = useState<DraftItem[]>([{ product_id: "", quantity: "1" }]);
+  const [search, setSearch] = useState("");
+  const [statusFilter, setStatusFilter] = useState("all");
+  const [loading, setLoading] = useState(true);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+  const [notice, setNotice] = useState("");
+
+  const load = useCallback(async () => {
+    if (!membership) return;
+    setLoading(true); setError("");
+    let query = supabase.from("orders")
+      .select("id,order_number,customer_id,status,payment_status,currency_code,total_amount,notes,assigned_to,created_at")
+      .eq("company_id", membership.companyId).order("created_at", { ascending: false }).limit(250);
+    if (role === "agent" && user) query = query.eq("assigned_to", user.id);
+    const { data, error: fetchError } = await query;
+    if (fetchError) { setError(fetchError.message); setOrders([]); setItems([]); setLoading(false); return; }
+    const rows = (data ?? []) as Order[];
+    setOrders(rows);
+    if (rows.length) {
+      const { data: itemRows, error: itemError } = await supabase.from("order_items")
+        .select("id,order_id,product_name,unit_price,quantity,line_total")
+        .eq("company_id", membership.companyId).in("order_id", rows.map((row) => row.id));
+      if (itemError) setError(itemError.message);
+      else setItems((itemRows ?? []) as OrderItem[]);
+    } else setItems([]);
+    setLoading(false);
+  }, [membership, role, user]);
+
+  useEffect(() => { void load(); }, [load]);
+  useEffect(() => {
+    if (!membership || !canManage) return;
+    Promise.all([
+      supabase.from("products").select("id,name,price,currency_code,is_active").eq("company_id", membership.companyId).eq("is_active", true).order("name"),
+      supabase.from("customers").select("id,full_name,phone").eq("company_id", membership.companyId).order("full_name").limit(500),
+      supabase.from("company_members").select("user_id,role").eq("company_id", membership.companyId),
+    ]).then(async ([p, c, m]) => {
+      if (p.error || c.error || m.error) { setError(p.error?.message ?? c.error?.message ?? m.error?.message ?? "تعذر تحميل بيانات الطلب"); return; }
+      setProducts((p.data ?? []) as Product[]);
+      setCustomers((c.data ?? []) as Customer[]);
+      const ids = (m.data ?? []).map((row) => row.user_id);
+      if (ids.length) {
+        const { data: profiles } = await supabase.from("profiles").select("id,display_name").in("id", ids);
+        setMembers((m.data ?? []).map((row) => ({
+          user_id: row.user_id, role: row.role,
+          display_name: profiles?.find((profile) => profile.id === row.user_id)?.display_name ?? null,
+        })) as Member[]);
+      }
+    });
+  }, [membership, canManage]);
+
+  const visibleOrders = useMemo(() => {
+    const term = search.trim().toLocaleLowerCase();
+    return orders.filter((order) => {
+      const customer = customers.find((item) => item.id === order.customer_id);
+      const matchesText = !term || String(order.order_number).includes(term) ||
+        (customer?.full_name ?? "").toLocaleLowerCase().includes(term) ||
+        (customer?.phone ?? "").includes(term);
+      return matchesText && (statusFilter === "all" || order.status === statusFilter);
+    });
+  }, [orders, customers, search, statusFilter]);
+
+  const currencyProducts = products.filter((product) => product.currency_code === currency);
+  const draftTotal = draftItems.reduce((sum, item) => {
+    const product = products.find((row) => row.id === item.product_id);
+    const quantity = Number(item.quantity);
+    return sum + (product && Number.isFinite(quantity) && quantity > 0 ? Number(product.price) * quantity : 0);
+  }, 0);
+  const sum = (code: string) => orders.filter((order) => order.currency_code === code && order.status !== "cancelled")
+    .reduce((total, order) => total + Number(order.total_amount), 0);
+
+  async function createOrder(event: React.FormEvent) {
+    event.preventDefault();
+    if (!membership || !user || !canManage) return;
+    const cleanItems = draftItems.filter((item) => item.product_id && Number(item.quantity) > 0)
+      .map((item) => ({ product_id: item.product_id, quantity: Number(item.quantity) }));
+    if (!cleanItems.length) { setError("أضف منتجاً واحداً على الأقل وحدد الكمية."); return; }
+    if (cleanItems.some((item) => !Number.isFinite(item.quantity) || item.quantity <= 0)) { setError("تأكد من كميات المنتجات."); return; }
+    setBusy(true); setError(""); setNotice("");
+    const { data, error: createError } = await supabase.rpc("create_company_order", {
+      p_company_id: membership.companyId,
+      p_customer_id: customerId || null,
+      p_currency_code: currency,
+      p_notes: notes.trim() || null,
+      p_items: cleanItems,
+      p_assigned_to: assignedTo || null,
+    });
+    if (createError) setError(createError.message);
+    else {
+      await recordAudit(membership.companyId, "إنشاء طلب جديد", "order", data, {
+        customer_id: customerId || null, item_count: cleanItems.length, currency,
+      });
+      setCustomerId(""); setAssignedTo(""); setNotes(""); setDraftItems([{ product_id: "", quantity: "1" }]);
+      setNotice("تم إنشاء الطلب وحفظ تفاصيله وحساب مجموعه تلقائياً.");
+      await load();
+    }
+    setBusy(false);
+  }
+
+  async function updateOrder(order: Order, nextStatus: string, nextPayment: string) {
+    if (!membership) return;
+    setError(""); setNotice("");
+    const { data, error: updateError } = await supabase.rpc("update_company_order_status", {
+      p_order_id: order.id, p_status: nextStatus, p_payment_status: canManage ? nextPayment : null,
+    });
+    if (updateError) setError(updateError.message);
+    else if (!data) setError("تعذر تحديث الطلب أو لا تملك صلاحية الوصول إليه.");
+    else {
+      await recordAudit(membership.companyId, "تحديث حالة الطلب", "order", order.id, {
+        from_status: order.status, to_status: nextStatus, payment_status: canManage ? nextPayment : order.payment_status,
+      });
+      setNotice("تم تحديث الطلب.");
+      await load();
+    }
+  }
+
+  return <Page>
+    <PageHeader title="الطلبات والمبيعات" subtitle="إنشاء الطلبات من كتالوج الشركة ومتابعة التجهيز والدفع." />
+    {error && <p role="alert" className="rounded-xl bg-destructive/10 px-3 py-2 text-xs text-destructive">{error}</p>}
+    {notice && <p role="status" className="rounded-xl bg-success-soft px-3 py-2 text-xs text-success">{notice}</p>}
+    <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+      <Card><p className="text-xs text-muted-foreground">عدد الطلبات</p><p className="mt-1 text-2xl font-extrabold">{orders.length}</p></Card>
+      <Card><p className="text-xs text-muted-foreground">طلبات قيد التنفيذ</p><p className="mt-1 text-2xl font-extrabold">{orders.filter((x) => ["new","processing","ready"].includes(x.status)).length}</p></Card>
+      <Card><p className="text-xs text-muted-foreground">إجمالي IQD</p><p className="mt-1 text-lg font-extrabold">{sum("IQD").toLocaleString("en-US")}</p></Card>
+      <Card><p className="text-xs text-muted-foreground">إجمالي USD</p><p className="mt-1 text-lg font-extrabold">{sum("USD").toLocaleString("en-US")}</p></Card>
+    </div>
+    {canManage && <Card>
+      <SectionTitle title="إنشاء طلب جديد" hint="يُحفظ كطلب فعلي داخل قاعدة بيانات الشركة" />
+      <form onSubmit={(event) => void createOrder(event)} className="space-y-3">
+        <div className="grid gap-2 sm:grid-cols-2">
+          <select value={customerId} onChange={(event) => setCustomerId(event.target.value)} className="rounded-xl border bg-background px-3 py-3 text-sm">
+            <option value="">طلب بدون ربط زبون</option>
+            {customers.map((customer) => <option key={customer.id} value={customer.id}>{customer.full_name}{customer.phone ? " — " + customer.phone : ""}</option>)}
+          </select>
+          <select value={assignedTo} onChange={(event) => setAssignedTo(event.target.value)} className="rounded-xl border bg-background px-3 py-3 text-sm">
+            <option value="">بدون إسناد لموظف</option>
+            {members.map((member) => <option key={member.user_id} value={member.user_id}>{member.display_name || member.user_id.slice(0, 8)} — {member.role === "manager" ? "مدير" : member.role === "supervisor" ? "مشرف" : "موظف"}</option>)}
+          </select>
+          <select value={currency} onChange={(event) => { setCurrency(event.target.value); setDraftItems([{ product_id: "", quantity: "1" }]); }} className="rounded-xl border bg-background px-3 py-3 text-sm">
+            <option value="IQD">دينار عراقي IQD</option><option value="USD">دولار USD</option>
+          </select>
+          <input value={notes} onChange={(event) => setNotes(event.target.value)} placeholder="ملاحظات الطلب (اختياري)" className="rounded-xl border bg-background px-3 py-3 text-sm" />
+        </div>
+        <div className="space-y-2">
+          {draftItems.map((item, index) => <div key={index} className="grid grid-cols-[minmax(0,1fr)_92px_36px] gap-2">
+            <select required value={item.product_id} onChange={(event) => setDraftItems((rows) => rows.map((row, i) => i === index ? { ...row, product_id: event.target.value } : row))} className="min-w-0 rounded-xl border bg-background px-2 py-3 text-sm">
+              <option value="">اختر منتجاً ({currency})</option>
+              {currencyProducts.map((product) => <option key={product.id} value={product.id}>{product.name} — {Number(product.price).toLocaleString("en-US")}</option>)}
+            </select>
+            <input aria-label="الكمية" type="number" min="0.01" step="0.01" required value={item.quantity} onChange={(event) => setDraftItems((rows) => rows.map((row, i) => i === index ? { ...row, quantity: event.target.value } : row))} className="w-full rounded-xl border bg-background px-2 py-3 text-sm" />
+            <button type="button" aria-label="حذف المنتج" disabled={draftItems.length === 1} onClick={() => setDraftItems((rows) => rows.filter((_, i) => i !== index))} className="rounded-xl border text-lg disabled:opacity-30">×</button>
+          </div>)}
+          <button type="button" onClick={() => setDraftItems((rows) => [...rows, { product_id: "", quantity: "1" }])} className="rounded-xl border px-3 py-2 text-xs font-semibold">+ إضافة منتج آخر</button>
+        </div>
+        <div className="flex items-center justify-between rounded-xl bg-secondary/70 px-4 py-3">
+          <span className="text-sm font-semibold">المجموع التقديري</span><span className="text-lg font-extrabold">{draftTotal.toLocaleString("en-US")} {currency}</span>
+        </div>
+        {!currencyProducts.length && <p className="text-xs text-muted-foreground">لا توجد منتجات فعالة بهذه العملة. أضف منتجاً من صفحة المنتجات والأسعار أولاً.</p>}
+        <button disabled={busy || !currencyProducts.length} className="w-full rounded-xl bg-primary px-5 py-3 text-sm font-bold text-primary-foreground disabled:opacity-50">{busy ? "جارٍ إنشاء الطلب..." : "إنشاء وحفظ الطلب"}</button>
+      </form>
+    </Card>}
+    <section>
+      <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+        <SectionTitle title="سجل الطلبات" hint={loading ? "جارٍ التحميل..." : visibleOrders.length + " طلب"} />
+        <div className="flex w-full flex-col gap-2 sm:w-auto sm:flex-row">
+          <input value={search} onChange={(event) => setSearch(event.target.value)} placeholder="بحث برقم الطلب أو الزبون" className="min-w-0 rounded-xl border bg-background px-3 py-2.5 text-sm" />
+          <select value={statusFilter} onChange={(event) => setStatusFilter(event.target.value)} className="rounded-xl border bg-background px-3 py-2.5 text-sm">
+            <option value="all">كل الحالات</option>{statuses.map(([value,label]) => <option key={value} value={value}>{label}</option>)}
+          </select>
+        </div>
+      </div>
+      <div className="grid gap-3 md:grid-cols-2">
+        {visibleOrders.map((order) => {
+          const customer = customers.find((row) => row.id === order.customer_id);
+          const orderLines = items.filter((row) => row.order_id === order.id);
+          return <Card key={order.id}>
+            <div className="flex items-start justify-between gap-2">
+              <div><p className="font-extrabold">طلب #{order.order_number}</p><p className="mt-1 text-xs text-muted-foreground">{customer?.full_name ?? (order.customer_id ? "زبون مرتبط" : "بدون زبون مرتبط")}</p></div>
+              <Pill tone={statusTone(order.status)}>{statusLabel(order.status)}</Pill>
+            </div>
+            <div className="mt-3 space-y-1.5 border-y py-3">
+              {orderLines.map((line) => <div key={line.id} className="flex justify-between gap-2 text-xs"><span>{line.product_name} × {Number(line.quantity).toLocaleString("en-US")}</span><span className="font-semibold">{Number(line.line_total).toLocaleString("en-US")}</span></div>)}
+            </div>
+            <div className="mt-3 flex items-center justify-between"><span className="text-xs text-muted-foreground">المجموع</span><strong>{Number(order.total_amount).toLocaleString("en-US")} {order.currency_code}</strong></div>
+            <div className="mt-1 flex items-center justify-between"><span className="text-xs text-muted-foreground">الدفع</span><Pill tone={order.payment_status === "paid" ? "success" : "warning"}>{paymentLabel(order.payment_status)}</Pill></div>
+            {order.notes && <p className="mt-2 text-xs text-muted-foreground">{order.notes}</p>}
+            <p className="mt-2 text-[11px] text-muted-foreground">{new Date(order.created_at).toLocaleString("ar-IQ")}</p>
+            <div className="mt-3 grid gap-2 sm:grid-cols-2">
+              <select aria-label="حالة الطلب" value={order.status} onChange={(event) => void updateOrder(order, event.target.value, order.payment_status)} className="rounded-lg border bg-background px-2 py-2 text-xs">
+                {statuses.map(([value,label]) => <option key={value} value={value}>{label}</option>)}
+              </select>
+              {canManage ? <select aria-label="حالة الدفع" value={order.payment_status} onChange={(event) => void updateOrder(order, order.status, event.target.value)} className="rounded-lg border bg-background px-2 py-2 text-xs">
+                {payments.map(([value,label]) => <option key={value} value={value}>{label}</option>)}
+              </select> : <span className="self-center text-xs text-muted-foreground">{order.assigned_to === user?.id ? "مسند إليك" : "للعرض فقط"}</span>}
+            </div>
+          </Card>;
+        })}
+      </div>
+      {!loading && !visibleOrders.length && <Card><p className="py-5 text-center text-sm text-muted-foreground">لا توجد طلبات تطابق البحث أو الفلتر.</p></Card>}
+    </section>
+    <Card><p className="text-sm font-semibold">حماية وسلامة البيانات</p><p className="mt-2 text-xs leading-6 text-muted-foreground">تفاصيل الطلب تحفظ كنسخة ثابتة من اسم المنتج وسعره وقت الإنشاء. النظام يحسب المجموع تلقائياً، ويمنع خلط عملة IQD مع USD. صلاحيات القراءة والإدارة مطبقة على مستوى قاعدة البيانات.</p></Card>
+  </Page>;
+}
