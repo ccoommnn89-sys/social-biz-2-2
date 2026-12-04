@@ -71,7 +71,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       active = false;
       listener.subscription.unsubscribe();
     };
-  }, []);
+  }, [refreshMembership]);
 
   const createWorkspaceForUser = useCallback(async (userId: string, name: string) => {
     const cleanName = name.trim();
