@@ -1,19 +1,20 @@
 import { Link, useRouterState } from "@tanstack/react-router";
 import { useEffect, useState, type ReactNode } from "react";
 import {
-  LayoutDashboard, Inbox, Bot, CalendarClock, ShieldCheck, MessageSquareWarning, Building2, Users,
+  LayoutDashboard, Inbox, Bot, CalendarClock, ShieldCheck, MessageSquareWarning, Building2, Users, ShoppingCart,
   BookOpen, BarChart3, Settings, Plug, Menu, X,
 } from "lucide-react";
 import { roleLabels, useRole } from "@/lib/role";
 import { useAuth } from "@/lib/auth";
 
-type NavPath = "/" | "/customers" | "/sales" | "/content" | "/inbox" | "/handoff" | "/shifts" | "/audit" | "/moderation" | "/companies" | "/knowledge" | "/reports" | "/integrations" | "/settings";
+type NavPath = "/" | "/customers" | "/sales" | "/orders" | "/content" | "/inbox" | "/handoff" | "/shifts" | "/audit" | "/moderation" | "/companies" | "/knowledge" | "/reports" | "/integrations" | "/settings";
 
 const groups: { label: string; items: { to: NavPath; label: string; icon: typeof Inbox; managerOnly?: boolean }[] }[] = [
   { label: "خدمة العملاء", items: [
     { to: "/", label: "لوحة التحكم", icon: LayoutDashboard },
     { to: "/customers", label: "إدارة الزبائن", icon: Users },
     { to: "/sales", label: "مسار المبيعات", icon: BarChart3 },
+    { to: "/orders", label: "الطلبات والمبيعات", icon: ShoppingCart },
     { to: "/inbox", label: "صندوق الرسائل الموحّد", icon: Inbox },
     { to: "/handoff", label: "تحويل المساعد الذكي", icon: Bot },
     { to: "/moderation", label: "مراجعة التعليقات", icon: MessageSquareWarning },
