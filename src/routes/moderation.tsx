@@ -13,7 +13,7 @@ type Item={id:string;platform:Platform;author_name:string;body:string;classifica
 const labels:Record<string,string>={positive:"إيجابي",negative:"سلبي",spam:"سبام",abusive:"مسيء",adult:"+18",review:"مراجعة"};
 const tones:Record<string,"success"|"warning"|"danger"|"muted"|"primary">={positive:"success",negative:"warning",spam:"muted",abusive:"danger",adult:"danger",review:"primary"};
 function ModerationPage(){
- const {membership}=useAuth();const {role}=useRole();const [items,setItems]=useState<Item[]>([]);const [loading,setLoading]=useState(true);const [error,setError]=useState("");const [notice,setNotice]=useState("");
+ const {membership}=useAuth();const {role}=useRole();const canReview=role==="manager"||role==="supervisor";const [items,setItems]=useState<Item[]>([]);const [loading,setLoading]=useState(true);const [error,setError]=useState("");const [notice,setNotice]=useState("");
  const canReview=role==="manager"||role==="supervisor";
  const load=useCallback(async()=>{
   if(!membership)return;
@@ -21,11 +21,12 @@ function ModerationPage(){
   if(err)setError(err.message);else setItems((data??[]) as Item[]);
   setLoading(false);
  },[membership]);
- useEffect(()=>{void load()},[load]);
+ useEffect(()=>{if(canReview)void load()},[load,canReview]);
  async function update(item:Item,status:"approved"|"hidden"|"escalated"){
   const {error:err}=await supabase.from("moderation_items").update({status,reviewed_by:(await supabase.auth.getUser()).data.user?.id,reviewed_at:new Date().toISOString()}).eq("id",item.id);
   if(err)setError(err.message);else{await recordAudit(membership!.companyId,"تحديث حالة تعليق: "+status,"moderation_item",item.id);setNotice(status==="approved"?"تمت الموافقة على التعليق.":status==="hidden"?"تم إخفاء التعليق داخل سجل المراجعة.":"تم تصعيد التعليق للمراجعة.");await load();}
  }
+ if(!canReview)return <Page><PageHeader title="مراجعة التعليقات" subtitle="هذه الصفحة متاحة للمدير والمشرف فقط."/><Card><p className="text-sm text-muted-foreground">لا تملك صلاحية مراجعة التعليقات.</p></Card></Page>;
  return <Page>
   <PageHeader title="مراجعة التعليقات" subtitle="التعليقات التي تصل من القنوات المرتبطة ستظهر هنا بعد ربط واجهات المنصات."/>
   {error&&<p role="alert" className="rounded-xl bg-destructive/10 p-3 text-xs text-destructive">{error}</p>}
