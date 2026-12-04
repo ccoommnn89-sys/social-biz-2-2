@@ -2,7 +2,7 @@ import { Link, useRouterState } from "@tanstack/react-router";
 import { useEffect, useState, type ReactNode } from "react";
 import {
   LayoutDashboard, Inbox, Bot, CalendarClock, ShieldCheck, MessageSquareWarning, Building2,
-  BookOpen, BarChart3, Settings, Plug, Menu, X, ChevronDown,
+  BookOpen, BarChart3, Settings, Plug, Menu, X,
 } from "lucide-react";
 import { roleLabels, useRole } from "@/lib/role";
 import { useAuth } from "@/lib/auth";
@@ -81,22 +81,14 @@ function Sidebar({ onNavigate }: { onNavigate?: () => void }) {
 }
 
 function RoleSwitcher() {
-  const { role, setRole } = useRole();
+  const { role } = useRole();
+  const { membership, signOut } = useAuth();
   return (
-    <label className="relative inline-flex items-center gap-1 rounded-xl bg-secondary px-3 py-2 text-xs text-secondary-foreground">
-      <span className="hidden sm:inline">الدخول كـ:</span>
-      <select
-        aria-label="الدخول كـ"
-        value={role}
-        onChange={(e) => setRole(e.target.value as Role)}
-        className="appearance-none bg-transparent pe-4 font-semibold outline-hidden"
-      >
-        {(Object.keys(roleLabels) as Role[]).map((r) => (
-          <option key={r} value={r}>{roleLabels[r]}</option>
-        ))}
-      </select>
-      <ChevronDown className="pointer-events-none absolute end-2 size-3" />
-    </label>
+    <div className="flex items-center gap-2">
+      <span className="hidden max-w-36 truncate rounded-xl bg-secondary px-3 py-2 text-xs font-semibold text-secondary-foreground sm:inline">{membership?.companyName ?? ""}</span>
+      <span className="rounded-xl bg-secondary px-3 py-2 text-xs font-semibold text-secondary-foreground">{roleLabels[role]}</span>
+      <button onClick={() => void signOut()} className="rounded-xl border px-3 py-2 text-xs font-semibold hover:bg-muted">خروج</button>
+    </div>
   );
 }
 
