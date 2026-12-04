@@ -126,7 +126,7 @@ export function AppShell({ children }: { children: ReactNode }) {
             </div>
             <div className="flex shrink-0 items-center gap-2">
               <RoleSwitcher />
-              <span dir="ltr" className="hidden rounded-xl bg-secondary px-3 py-2 text-xs font-extrabold text-secondary-foreground sm:inline">DEMO</span>
+              <span dir="ltr" className="hidden rounded-xl bg-secondary px-3 py-2 text-xs font-extrabold text-secondary-foreground sm:inline">BETA</span>
             </div>
           </div>
         </header>
