@@ -1,66 +1,43 @@
 import { createFileRoute } from "@tanstack/react-router";
-import { Bot, User } from "lucide-react";
-import { Card, DemoButton, DemoNotice, Page, PageHeader, PlatformBadge, Pill, SectionTitle, Stat } from "@/components/app/ui";
-import { conversations } from "@/lib/demo-data";
+import { useCallback,useEffect,useState } from "react";
+import { Bot,User,RefreshCw } from "lucide-react";
+import { Card,Page,PageHeader,PlatformBadge,Pill,SectionTitle,Stat } from "@/components/app/ui";
+import { useAuth } from "@/lib/auth";
+import { useRole } from "@/lib/role";
+import { supabase } from "@/lib/supabase";
 import { pageHead } from "@/lib/seo";
+import type { Platform } from "@/lib/demo-data";
 
-export const Route = createFileRoute("/handoff")({
-  head: () => pageHead("تحويل المساعد الذكي", "متى يسلّم المساعد الذكي المحادثة لموظف بشري (عرض تجريبي)."),
-  component: HandoffPage,
-});
-
-const rules = [
-  ["شكوى أو كلمة غضب", "تحويل فوري للمشرف"],
-  ["طلب حجز أو دفع", "تحويل لموظف الوردية"],
-  ["سؤال غير موجود في قاعدة المعرفة", "تحويل بعد محاولة واحدة"],
-  ["العميل طلب التحدث مع إنسان", "تحويل فوري"],
-];
-
-function HandoffPage() {
-  const queue = conversations.filter((c) => c.status === "waiting" || c.status === "ai");
-  return (
-    <Page>
-      <PageHeader title="تحويل المساعد الذكي" subtitle="المساعد يرد أولاً، ثم يسلّم المحادثة للموظف حسب القواعد" />
-      <div className="grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-4">
-        <Stat label="ردود المساعد اليوم" value={214} note="تجريبي" />
-        <Stat label="تحويلات لموظف" value={37} note="١٧٪ من المحادثات" />
-        <Stat label="متوسط زمن الاستلام" value="٣:٤٠ د" note="هدف أقل من ٥ د" />
-        <Stat label="رضا العملاء" value="٩٢٪" note="تقييم تجريبي" />
-      </div>
-      <div className="grid gap-6 lg:grid-cols-2">
-        <section>
-          <SectionTitle title="قائمة التحويل" hint="بانتظار موظف" />
-          <Card className="p-0 sm:p-0">
-            <ul className="divide-y">
-              {queue.map((c) => (
-                <li key={c.id} className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-3 px-4 py-3">
-                  <div className="min-w-0">
-                    <div className="flex items-center gap-2"><p className="truncate text-sm font-semibold">{c.customer}</p><PlatformBadge p={c.platform} /></div>
-                    <p className="mt-0.5 flex items-center gap-1 truncate text-xs text-muted-foreground">
-                      {c.status === "waiting" ? <User className="size-3 shrink-0" /> : <Bot className="size-3 shrink-0" />}{c.preview}
-                    </p>
-                  </div>
-                  {c.status === "waiting" ? <DemoButton variant="solid">استلام</DemoButton> : <Pill>يرد المساعد</Pill>}
-                </li>
-              ))}
-            </ul>
-          </Card>
-        </section>
-        <section>
-          <SectionTitle title="قواعد التحويل" hint="يحددها المدير" />
-          <Card className="p-0 sm:p-0">
-            <ul className="divide-y">
-              {rules.map(([when, then]) => (
-                <li key={when} className="px-4 py-3">
-                  <p className="text-sm font-semibold">{when}</p>
-                  <p className="mt-0.5 text-xs text-muted-foreground">← {then}</p>
-                </li>
-              ))}
-            </ul>
-          </Card>
-        </section>
-      </div>
-      <DemoNotice>المساعد الذكي في هذه النسخة غير مفعّل: الردود المعروضة نصوص تجريبية مكتوبة مسبقاً وليست ردوداً من ذكاء اصطناعي حقيقي.</DemoNotice>
-    </Page>
-  );
+export const Route=createFileRoute("/handoff")({head:()=>pageHead("تحويل المساعد الذكي","قائمة المحادثات التي تحتاج متابعة بشرية."),component:HandoffPage});
+type Item={id:string;customer_name:string;platform:Platform;status:"ai"|"waiting";assigned_to:string|null;last_message_at:string};
+const rules=[["شكوى أو كلمة غضب","تحويل فوري للمشرف"],["طلب حجز أو دفع","تحويل لموظف الوردية"],["سؤال غير موجود في قاعدة المعرفة","تحويل بعد محاولة واحدة"],["العميل طلب التحدث مع إنسان","تحويل فوري"]];
+function HandoffPage(){
+ const {membership,user}=useAuth();const {role}=useRole();const [items,setItems]=useState<Item[]>([]);const [loading,setLoading]=useState(true);const [error,setError]=useState("");const [notice,setNotice]=useState("");
+ const load=useCallback(async()=>{
+  if(!membership)return;
+  let q=supabase.from("conversations").select("id,customer_name,platform,status,assigned_to,last_message_at").eq("company_id",membership.companyId).in("status",["waiting","ai"]).order("last_message_at",{ascending:false});
+  if(role==="agent"&&user)q=q.eq("assigned_to",user.id);
+  const {data,error:err}=await q;
+  if(err)setError(err.message);else setItems((data??[]) as Item[]);
+  setLoading(false);
+ },[membership,role,user]);
+ useEffect(()=>{void load()},[load]);
+ async function take(item:Item){
+  if(!user)return;setError("");setNotice("");
+  if(role==="agent"){
+   const {data,error:err}=await supabase.rpc("claim_conversation",{target_conversation:item.id});
+   if(err)setError(err.message);else if(!data)setError("المحادثة لم تعد متاحة للاستلام.");else setNotice("تم استلام المحادثة.");
+  }else{
+   const {error:err}=await supabase.from("conversations").update({assigned_to:user.id,status:"human"}).eq("id",item.id);
+   if(err)setError(err.message);else setNotice("تم إسناد المحادثة إلى حسابك.");
+  }
+  await load();
+ }
+ return <Page>
+  <div className="flex items-center justify-between gap-3"><PageHeader title="تحويل المساعد الذكي" subtitle="قائمة المحادثات المحفوظة بحالة انتظار أو مساعدة آلية."/><button onClick={()=>void load()} aria-label="تحديث" className="rounded-xl border p-2"><RefreshCw className="size-4"/></button></div>
+  {error&&<p role="alert" className="rounded-xl bg-destructive/10 p-3 text-xs text-destructive">{error}</p>}{notice&&<p role="status" className="rounded-xl bg-success-soft p-3 text-xs text-success">{notice}</p>}
+  <div className="grid grid-cols-2 gap-3 sm:grid-cols-3"><Stat label="قائمة التحويل" value={loading?"—":items.filter(x=>x.status==="waiting").length} note="بانتظار موظف"/><Stat label="حالة المساعد" value={loading?"—":items.filter(x=>x.status==="ai").length} note="تحت المساعدة الآلية"/><Stat label="المعالجة" value="يدوية" note="قواعد التحويل محفوظة كمرجع"/></div>
+  <div className="grid gap-6 lg:grid-cols-2"><section><SectionTitle title="قائمة التحويل" hint="من قاعدة البيانات"/><Card className="p-0 sm:p-0">{loading?<p className="p-5 text-sm text-muted-foreground">جارٍ التحميل...</p>:items.length?<ul className="divide-y">{items.map(c=><li key={c.id} className="flex items-center justify-between gap-3 px-4 py-3"><div className="min-w-0"><div className="flex items-center gap-2"><p className="truncate text-sm font-semibold">{c.customer_name}</p><PlatformBadge p={c.platform}/></div><p className="mt-1 flex items-center gap-1 text-xs text-muted-foreground">{c.status==="waiting"?<User className="size-3"/>:<Bot className="size-3"/>}{c.status==="waiting"?"بانتظار موظف":"حالة مساعد آلي"}</p></div><button onClick={()=>void take(c)} className="shrink-0 rounded-xl bg-primary px-3 py-2 text-xs font-semibold text-primary-foreground">استلام</button></li>)}</ul>:<p className="p-6 text-center text-sm text-muted-foreground">لا توجد محادثات ضمن قائمة التحويل.</p>}</Card></section>
+  <section><SectionTitle title="قواعد التحويل"/><Card className="p-0 sm:p-0"><ul className="divide-y">{rules.map(([when,then])=><li key={when} className="px-4 py-3"><p className="text-sm font-semibold">{when}</p><p className="mt-1 text-xs text-muted-foreground">← {then}</p></li>)}</ul></Card><p className="mt-3 text-xs leading-6 text-muted-foreground">القواعد هنا توجيهية. الكشف التلقائي عن الشكاوى وتشغيل الذكاء الاصطناعي ينتظر ربط مزود AI واختباره.</p></section></div>
+ </Page>;
 }
