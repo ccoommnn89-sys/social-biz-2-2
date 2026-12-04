@@ -14,7 +14,6 @@ const labels:Record<string,string>={positive:"إيجابي",negative:"سلبي",
 const tones:Record<string,"success"|"warning"|"danger"|"muted"|"primary">={positive:"success",negative:"warning",spam:"muted",abusive:"danger",adult:"danger",review:"primary"};
 function ModerationPage(){
  const {membership}=useAuth();const {role}=useRole();const canReview=role==="manager"||role==="supervisor";const [items,setItems]=useState<Item[]>([]);const [loading,setLoading]=useState(true);const [error,setError]=useState("");const [notice,setNotice]=useState("");
- const canReview=role==="manager"||role==="supervisor";
  const load=useCallback(async()=>{
   if(!membership)return;
   const {data,error:err}=await supabase.from("moderation_items").select("id,platform,author_name,body,classification,status,created_at").eq("company_id",membership.companyId).order("created_at",{ascending:false}).limit(100);
