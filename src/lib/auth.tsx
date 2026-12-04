@@ -75,19 +75,22 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     };
   }, [refreshMembership]);
 
-  const createWorkspace = useCallback(async (name: string) => {
-    const current = session?.user;
-    if (!current) throw new Error("سجّل الدخول أولاً");
+  const createWorkspaceForUser = useCallback(async (userId: string, name: string) => {
     const cleanName = name.trim();
     if (cleanName.length < 2) throw new Error("اكتب اسم الشركة بشكل صحيح");
     const { data, error } = await supabase.from("companies")
-      .insert({ name: cleanName, created_by: current.id })
+      .insert({ name: cleanName, created_by: userId })
       .select("id, name")
       .single();
     if (error) throw error;
     setMembership({ companyId: data.id, companyName: data.name, role: "manager" });
     window.localStorage.removeItem("socialbiz.pendingCompanyName");
-  }, [session]);
+  }, []);
+
+  const createWorkspace = useCallback(async (name: string) => {
+    if (!session?.user) throw new Error("سجّل الدخول أولاً");
+    await createWorkspaceForUser(session.user.id, name);
+  }, [session, createWorkspaceForUser]);
 
   const signIn = useCallback(async (email: string, password: string) => {
     const { data, error } = await supabase.auth.signInWithPassword({ email: email.trim(), password });
@@ -95,9 +98,14 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     setSession(data.session);
     if (data.user) {
       await refreshMembership(data.user.id);
+      const pendingName = window.localStorage.getItem("socialbiz.pendingCompanyName");
+      if (pendingName) {
+        const { data: existing } = await supabase.from("company_members").select("company_id").eq("user_id", data.user.id).limit(1).maybeSingle();
+        if (!existing) await createWorkspaceForUser(data.user.id, pendingName);
+      }
       if (!data.session) setLoading(false);
     }
-  }, [refreshMembership]);
+  }, [refreshMembership, createWorkspaceForUser]);
 
   const signUp = useCallback(async (name: string, email: string, password: string, companyName: string) => {
     window.localStorage.setItem("socialbiz.pendingCompanyName", companyName.trim());
@@ -109,11 +117,11 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     if (error) throw error;
     setSession(data.session);
     if (data.session?.user) {
-      await createWorkspace(companyName);
+      await createWorkspaceForUser(data.session.user.id, companyName);
       return false;
     }
     return true;
-  }, [createWorkspace]);
+  }, [createWorkspaceForUser]);
 
   const signOut = useCallback(async () => {
     const { error } = await supabase.auth.signOut();
