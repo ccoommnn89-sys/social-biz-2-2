@@ -2,7 +2,7 @@
   "$schema": "node_modules/wrangler/config-schema.json",
   "name": "social-biz-iq-2",
   "main": "src/server.ts",
-  "compatibility_date": "2026-12-05",
+  "compatibility_date": "2026-12-04",
   "compatibility_flags": ["nodejs_compat"],
   "upload_source_maps": true
 }
