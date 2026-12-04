@@ -18,6 +18,7 @@ type KnowledgeItem = { id: string; item_type: string; title: string; content: st
 function KnowledgePage() {
   const { membership } = useAuth();
   const { role } = useRole();
+  const canManage = role === "manager";
   const [products, setProducts] = useState<Product[]>([]);
   const [faqs, setFaqs] = useState<KnowledgeItem[]>([]);
   const [name, setName] = useState("");
@@ -71,7 +72,7 @@ function KnowledgePage() {
       <PageHeader title="المنتجات والأسعار والأسئلة" subtitle="كل معلومة تُحفظ داخل مساحة شركتك وتكون متاحة للفريق."/>
       {error && <p role="alert" className="rounded-xl bg-destructive/10 px-3 py-2 text-xs text-destructive">{error}</p>}
       {notice && <p role="status" className="rounded-xl bg-success-soft px-3 py-2 text-xs text-success">{notice}</p>}
-      {role !== "agent" && <div className="grid gap-4 lg:grid-cols-2">
+      {canManage && <div className="grid gap-4 lg:grid-cols-2">
         <Card>
           <SectionTitle title="إضافة منتج أو خدمة"/>
           <form onSubmit={addProduct} className="space-y-3">
@@ -93,7 +94,7 @@ function KnowledgePage() {
       <section>
         <SectionTitle title="المنتجات والأسعار" hint={products.length + " عنصر محفوظ"}/>
         <Card className="overflow-x-auto p-0 sm:p-0">
-          {products.length ? <table className="w-full min-w-[520px] text-sm"><thead><tr className="border-b text-xs text-muted-foreground"><th className="px-4 py-3 text-start">المنتج</th><th className="px-4 py-3 text-start">السعر</th><th className="px-4 py-3 text-start">الحالة</th>{role!=="agent"&&<th className="px-4 py-3 text-start">إجراء</th>}</tr></thead><tbody className="divide-y">{products.map(p=><tr key={p.id}><td className="px-4 py-3"><p className="font-semibold">{p.name}</p><p className="text-xs text-muted-foreground">{p.description}</p></td><td className="px-4 py-3">{Number(p.price).toLocaleString("ar-IQ")} د.ع</td><td className="px-4 py-3"><Pill tone={p.is_active?"success":"muted"}>{p.is_active?"فعال":"موقوف"}</Pill></td>{role!=="agent"&&<td className="px-4 py-3"><button onClick={()=>void toggleProduct(p)} className="text-xs font-semibold text-primary">{p.is_active?"إيقاف":"تفعيل"}</button></td>}</tr>)}</tbody></table> : <p className="p-6 text-center text-sm text-muted-foreground">لا توجد منتجات محفوظة بعد.</p>}
+          {products.length ? <table className="w-full min-w-[520px] text-sm"><thead><tr className="border-b text-xs text-muted-foreground"><th className="px-4 py-3 text-start">المنتج</th><th className="px-4 py-3 text-start">السعر</th><th className="px-4 py-3 text-start">الحالة</th>{canManage&&<th className="px-4 py-3 text-start">إجراء</th>}</tr></thead><tbody className="divide-y">{products.map(p=><tr key={p.id}><td className="px-4 py-3"><p className="font-semibold">{p.name}</p><p className="text-xs text-muted-foreground">{p.description}</p></td><td className="px-4 py-3">{Number(p.price).toLocaleString("ar-IQ")} د.ع</td><td className="px-4 py-3"><Pill tone={p.is_active?"success":"muted"}>{p.is_active?"فعال":"موقوف"}</Pill></td>{canManage&&<td className="px-4 py-3"><button onClick={()=>void toggleProduct(p)} className="text-xs font-semibold text-primary">{p.is_active?"إيقاف":"تفعيل"}</button></td>}</tr>)}</tbody></table> : <p className="p-6 text-center text-sm text-muted-foreground">لا توجد منتجات محفوظة بعد.</p>}
         </Card>
       </section>
       <section>
