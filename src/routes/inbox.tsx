@@ -90,9 +90,16 @@ function InboxPage() {
   async function takeConversation() {
     if (!selected || !user || !membership) return;
     setError(""); setNotice("");
-    const { error: updateError } = await supabase.from("conversations").update({ assigned_to: user.id, status: "human" }).eq("id", selected.id);
-    if (updateError) setError(updateError.message);
-    else { setNotice("تم إسناد المحادثة إلى حسابك."); await loadConversations(); }
+    if (role === "agent") {
+      const { data, error: updateError } = await supabase.rpc("claim_conversation", { target_conversation: selected.id });
+      if (updateError) setError(updateError.message);
+      else if (!data) setError("المحادثة استلمها موظف آخر أو لم تعد متاحة.");
+      else { setNotice("تم استلام المحادثة وإسنادها إلى حسابك."); await loadConversations(); }
+    } else {
+      const { error: updateError } = await supabase.from("conversations").update({ assigned_to: user.id, status: "human" }).eq("id", selected.id);
+      if (updateError) setError(updateError.message);
+      else { setNotice("تم إسناد المحادثة إلى حسابك."); await loadConversations(); }
+    }
   }
 
   return (
