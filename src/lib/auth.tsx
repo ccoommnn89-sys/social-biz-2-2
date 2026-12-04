@@ -62,9 +62,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     const { data: listener } = supabase.auth.onAuthStateChange((_event, nextSession) => {
       if (!active) return;
       setSession(nextSession);
-      if (nextSession?.user) {
-        queueMicrotask(() => { void refreshMembership(nextSession.user.id).catch(() => setLoading(false)); });
-      } else {
+      if (!nextSession) {
         setMembership(null);
         setLoading(false);
       }
@@ -73,7 +71,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       active = false;
       listener.subscription.unsubscribe();
     };
-  }, [refreshMembership]);
+  }, []);
 
   const createWorkspaceForUser = useCallback(async (userId: string, name: string) => {
     const cleanName = name.trim();
