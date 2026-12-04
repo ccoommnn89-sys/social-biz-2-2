@@ -4,6 +4,7 @@ import { Card,Page,PageHeader,PlatformBadge,Pill } from "@/components/app/ui";
 import { useAuth } from "@/lib/auth";
 import { useRole } from "@/lib/role";
 import { supabase } from "@/lib/supabase";
+import { recordAudit } from "@/lib/audit";
 import { pageHead } from "@/lib/seo";
 import type { Platform } from "@/lib/demo-data";
 
@@ -23,7 +24,7 @@ function ModerationPage(){
  useEffect(()=>{void load()},[load]);
  async function update(item:Item,status:"approved"|"hidden"|"escalated"){
   const {error:err}=await supabase.from("moderation_items").update({status,reviewed_by:(await supabase.auth.getUser()).data.user?.id,reviewed_at:new Date().toISOString()}).eq("id",item.id);
-  if(err)setError(err.message);else{setNotice(status==="approved"?"تمت الموافقة على التعليق.":status==="hidden"?"تم إخفاء التعليق داخل سجل المراجعة.":"تم تصعيد التعليق للمراجعة.");await load();}
+  if(err)setError(err.message);else{await recordAudit(membership!.companyId,"تحديث حالة تعليق: "+status,"moderation_item",item.id);setNotice(status==="approved"?"تمت الموافقة على التعليق.":status==="hidden"?"تم إخفاء التعليق داخل سجل المراجعة.":"تم تصعيد التعليق للمراجعة.");await load();}
  }
  return <Page>
   <PageHeader title="مراجعة التعليقات" subtitle="التعليقات التي تصل من القنوات المرتبطة ستظهر هنا بعد ربط واجهات المنصات."/>
