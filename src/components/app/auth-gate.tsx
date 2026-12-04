@@ -1,5 +1,5 @@
 import { useState, type FormEvent, type ReactNode } from "react";
-import { Building2, LockKeyhole, Mail, UserRound, ShieldCheck, Fingerprint, BriefcaseBusiness, Users } from "lucide-react";
+import { Building2, LockKeyhole, Mail, UserRound, ShieldCheck, BriefcaseBusiness, Users } from "lucide-react";
 import { useAuth, type WorkspaceMembership } from "@/lib/auth";
 const roles: { id: WorkspaceMembership["role"]; title: string; detail: string; icon: typeof ShieldCheck }[] = [
  {id:"manager",title:"دخول المدير",detail:"كامل صلاحيات الشركة والإدارة",icon:ShieldCheck},
@@ -7,7 +7,7 @@ const roles: { id: WorkspaceMembership["role"]; title: string; detail: string; i
  {id:"agent",title:"دخول الموظف",detail:"مهام الموظف والعمليات المسموحة",icon:BriefcaseBusiness},
 ];
 export function AuthGate({children}:{children:ReactNode}){
- const {user,membership,loading,signIn,signInWithPasskey,signUp,createWorkspace}=useAuth();
+ const {user,membership,loading,signIn,signUp,createWorkspace}=useAuth();
  const [mode,setMode]=useState<"login"|"signup">("login");
  const [role,setRole]=useState<WorkspaceMembership["role"]>("manager");
  const [name,setName]=useState("");const [email,setEmail]=useState("");const [password,setPassword]=useState("");const [companyName,setCompanyName]=useState("");
@@ -20,7 +20,6 @@ export function AuthGate({children}:{children:ReactNode}){
    else await signIn(email,password,role);
   }catch(err){setError(err instanceof Error?err.message:"تعذر إكمال العملية");}finally{setBusy(false);}
  }
- async function passkeyLogin(){setBusy(true);setError("");setNotice("");try{await signInWithPasskey(role);}catch(err){setError(err instanceof Error?err.message:"تعذر تسجيل الدخول بالبصمة");}finally{setBusy(false);}}
  if(loading)return <div className="grid min-h-screen place-items-center text-sm text-muted-foreground">جارٍ التحقق من الحساب...</div>;
  if(user&&membership)return <>{children}</>;
  const workspaceOnly=Boolean(user&&!membership);
@@ -42,7 +41,6 @@ export function AuthGate({children}:{children:ReactNode}){
     {notice&&<p role="status" className="rounded-xl bg-success-soft px-3 py-2 text-xs leading-6 text-success">{notice}</p>}
     <button disabled={busy} className="w-full rounded-xl bg-primary px-4 py-3 text-sm font-bold text-primary-foreground disabled:opacity-60">{busy?"جارٍ التنفيذ...":workspaceOnly?"إنشاء مساحة الشركة":mode==="signup"?"إنشاء حساب المدير":"تسجيل الدخول"}</button>
    </form>
-   {!workspaceOnly&&mode==="login"&&<button type="button" disabled={busy} onClick={()=>void passkeyLogin()} className="mt-3 flex w-full items-center justify-center gap-2 rounded-xl border px-4 py-3 text-sm font-bold hover:bg-muted disabled:opacity-50"><Fingerprint className="size-5"/> دخول بالبصمة / مفتاح المرور</button>}
    {!user&&<button type="button" onClick={()=>{setMode(mode==="signup"?"login":"signup");setError("");setNotice("");}} className="mt-4 w-full py-2 text-xs font-semibold text-primary">{mode==="signup"?"عندي حساب — تسجيل الدخول":"إنشاء حساب مدير جديد"}</button>}
    <p className="mt-5 text-center text-[11px] leading-5 text-muted-foreground">اختيار نوع الدخول لا يمنح صلاحيات إضافية؛ النظام يتحقق من دور الحساب المسجل.</p>
   </section>
