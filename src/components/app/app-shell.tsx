@@ -4,7 +4,8 @@ import {
   LayoutDashboard, Inbox, Bot, CalendarClock, ShieldCheck, MessageSquareWarning, Building2,
   BookOpen, BarChart3, Settings, Plug, Menu, X, ChevronDown,
 } from "lucide-react";
-import { roleLabels, useRole, type Role } from "@/lib/role";
+import { roleLabels, useRole } from "@/lib/role";
+import { useAuth } from "@/lib/auth";
 
 type NavPath = "/" | "/inbox" | "/handoff" | "/shifts" | "/audit" | "/moderation" | "/companies" | "/knowledge" | "/reports" | "/integrations" | "/settings";
 
