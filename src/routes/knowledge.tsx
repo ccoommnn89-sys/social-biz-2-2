@@ -3,6 +3,7 @@ import { useCallback, useEffect, useState } from "react";
 import { Card, Page, PageHeader, Pill, SectionTitle } from "@/components/app/ui";
 import { useAuth } from "@/lib/auth";
 import { supabase } from "@/lib/supabase";
+import { recordAudit } from "@/lib/audit";
 import { useRole } from "@/lib/role";
 import { pageHead } from "@/lib/seo";
 
@@ -46,7 +47,7 @@ function KnowledgePage() {
     setBusy(true); setError(""); setNotice("");
     const { error: insertError } = await supabase.from("products").insert({ company_id: membership.companyId, name: name.trim(), description: description.trim(), price: value, currency_code: "IQD" });
     if (insertError) setError(insertError.message);
-    else { setName(""); setDescription(""); setPrice(""); setNotice("تم حفظ المنتج."); await load(); }
+    else { await recordAudit(membership.companyId,"إضافة منتج","product"); setName(""); setDescription(""); setPrice(""); setNotice("تم حفظ المنتج."); await load(); }
     setBusy(false);
   }
 
@@ -56,13 +57,13 @@ function KnowledgePage() {
     setBusy(true); setError(""); setNotice("");
     const { error: insertError } = await supabase.from("knowledge_items").insert({ company_id: membership.companyId, item_type: "faq", title: question.trim(), content: answer.trim() });
     if (insertError) setError(insertError.message);
-    else { setQuestion(""); setAnswer(""); setNotice("تم حفظ السؤال والجواب."); await load(); }
+    else { await recordAudit(membership.companyId,"إضافة سؤال شائع","knowledge_item"); setQuestion(""); setAnswer(""); setNotice("تم حفظ السؤال والجواب."); await load(); }
     setBusy(false);
   }
 
   async function toggleProduct(item: Product) {
     const { error: updateError } = await supabase.from("products").update({ is_active: !item.is_active }).eq("id", item.id);
-    if (updateError) setError(updateError.message); else await load();
+    if (updateError) setError(updateError.message); else { await recordAudit(membership!.companyId,item.is_active?"إيقاف منتج":"تفعيل منتج","product",item.id); await load(); }
   }
 
   return (
