@@ -83,10 +83,10 @@ function Sidebar({ onNavigate }: { onNavigate?: () => void }) {
 
 function RoleSwitcher() {
   const { role } = useRole();
-  const { membership, signOut } = useAuth();
+  const { membership, workspaces, switchWorkspace, signOut } = useAuth();
   return (
     <div className="flex items-center gap-2">
-      <span className="hidden max-w-36 truncate rounded-xl bg-secondary px-3 py-2 text-xs font-semibold text-secondary-foreground sm:inline">{membership?.companyName ?? ""}</span>
+      {workspaces.length > 1 ? <select aria-label="تبديل الشركة" value={membership?.companyId ?? ""} onChange={(e) => switchWorkspace(e.target.value)} className="max-w-36 rounded-xl bg-secondary px-2 py-2 text-xs font-semibold text-secondary-foreground">{workspaces.map((item) => <option key={item.companyId} value={item.companyId}>{item.companyName}</option>)}</select> : <span className="hidden max-w-36 truncate rounded-xl bg-secondary px-3 py-2 text-xs font-semibold text-secondary-foreground sm:inline">{membership?.companyName ?? ""}</span>}
       <span className="rounded-xl bg-secondary px-3 py-2 text-xs font-semibold text-secondary-foreground">{roleLabels[role]}</span>
       <button onClick={() => void signOut()} className="rounded-xl border px-3 py-2 text-xs font-semibold hover:bg-muted">خروج</button>
     </div>
