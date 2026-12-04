@@ -10,7 +10,8 @@ type AuthContextValue = {
   workspaces: WorkspaceMembership[];
   switchWorkspace: (companyId: string) => void;
   loading: boolean;
-  signIn: (email: string, password: string) => Promise<void>;
+  signIn: (email: string, password: string, expectedRole: WorkspaceMembership["role"]) => Promise<void>;
+  signInWithPasskey: (expectedRole: WorkspaceMembership["role"]) => Promise<void>;
   signUp: (name: string, email: string, password: string, companyName: string) => Promise<boolean>;
   createWorkspace: (name: string) => Promise<void>;
   signOut: () => Promise<void>;
@@ -23,7 +24,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const [workspaces, setWorkspaces] = useState<WorkspaceMembership[]>([]);
   const [loading, setLoading] = useState(true);
 
-  const refreshMembership = useCallback(async (userId: string) => {
+  const refreshMembership = useCallback(async (userId: string): Promise<WorkspaceMembership[]> => {
     const { data: memberRows, error } = await supabase
       .from("company_members")
       .select("company_id, role, created_at")
@@ -35,7 +36,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       setMembership(null);
       setWorkspaces([]);
       setLoading(false);
-      return;
+      return [];
     }
     const { data: companies, error: companyError } = await supabase
       .from("companies")
@@ -52,6 +53,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     setMembership(selected);
     if (selected) window.localStorage.setItem("socialbiz.activeCompanyId", selected.companyId);
     setLoading(false);
+    return available;
   }, []);
 
   useEffect(() => {
@@ -111,20 +113,37 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     window.localStorage.setItem("socialbiz.activeCompanyId", companyId);
   }, [workspaces]);
 
-  const signIn = useCallback(async (email: string, password: string) => {
+  const signIn = useCallback(async (email: string, password: string, expectedRole: WorkspaceMembership["role"]) => {
     const { data, error } = await supabase.auth.signInWithPassword({ email: email.trim(), password });
     if (error) throw error;
     setSession(data.session);
-    if (data.user) {
-      await refreshMembership(data.user.id);
-      const pendingName = window.localStorage.getItem("socialbiz.pendingCompanyName");
-      if (pendingName) {
-        const { data: existing } = await supabase.from("company_members").select("company_id").eq("user_id", data.user.id).limit(1).maybeSingle();
-        if (!existing) await createWorkspaceForUser(pendingName);
-      }
-      if (!data.session) setLoading(false);
+    if (!data.user) throw new Error("تعذر التحقق من الحساب");
+    const available = await refreshMembership(data.user.id);
+    const selected = available.find((item) => item.role === expectedRole);
+    if (!selected) {
+      await supabase.auth.signOut();
+      setSession(null); setMembership(null); setWorkspaces([]);
+      throw new Error("نوع الدخول لا يطابق صلاحية حسابك. اختَر نوع حسابك الصحيح.");
     }
-  }, [refreshMembership, createWorkspaceForUser]);
+    setMembership(selected);
+    window.localStorage.setItem("socialbiz.activeCompanyId", selected.companyId);
+  }, [refreshMembership]);
+
+  const signInWithPasskey = useCallback(async (expectedRole: WorkspaceMembership["role"]) => {
+    const { data, error } = await supabase.auth.signInWithPasskey();
+    if (error) throw error;
+    setSession(data.session);
+    if (!data.user) throw new Error("تعذر التحقق من البصمة");
+    const available = await refreshMembership(data.user.id);
+    const selected = available.find((item) => item.role === expectedRole);
+    if (!selected) {
+      await supabase.auth.signOut();
+      setSession(null); setMembership(null); setWorkspaces([]);
+      throw new Error("نوع الدخول لا يطابق صلاحية حسابك.");
+    }
+    setMembership(selected);
+    window.localStorage.setItem("socialbiz.activeCompanyId", selected.companyId);
+  }, [refreshMembership]);
 
   const signUp = useCallback(async (name: string, email: string, password: string, companyName: string) => {
     window.localStorage.setItem("socialbiz.pendingCompanyName", companyName.trim());
@@ -151,7 +170,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     window.localStorage.removeItem("socialbiz.activeCompanyId");
   }, []);
 
-  return <AuthContext.Provider value={{ session, user: session?.user ?? null, membership, workspaces, switchWorkspace, loading, signIn, signUp, createWorkspace, signOut }}>{children}</AuthContext.Provider>;
+  return <AuthContext.Provider value={{ session, user: session?.user ?? null, membership, workspaces, switchWorkspace, loading, signIn, signInWithPasskey, signUp, createWorkspace, signOut }}>{children}</AuthContext.Provider>;
 }
 
 export function useAuth() {
