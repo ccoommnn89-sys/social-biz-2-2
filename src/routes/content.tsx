@@ -1,0 +1,33 @@
+import { createFileRoute } from "@tanstack/react-router";
+import { useCallback,useEffect,useState } from "react";
+import { Card,Page,PageHeader,Pill,SectionTitle,PlatformBadge } from "@/components/app/ui";
+import { useAuth } from "@/lib/auth";
+import { useRole } from "@/lib/role";
+import { supabase } from "@/lib/supabase";
+import { recordAudit } from "@/lib/audit";
+import { pageHead } from "@/lib/seo";
+import type { Platform } from "@/lib/demo-data";
+
+export const Route=createFileRoute("/content")({head:()=>pageHead("إعداد المحتوى ومراجعته","المشرف يجهز المحتوى والمدير يوافق قبل النشر."),component:ContentPage});
+type Draft={id:string;title:string;body:string;platform:Platform|null;status:string;created_by:string;review_note:string;created_at:string};
+const statuses:Record<string,string>={draft:"مسودة",pending_review:"بانتظار موافقة المدير",approved:"موافق عليه",rejected:"مرفوض"};
+function ContentPage(){
+ const {membership,user}=useAuth();const {role}=useRole();const isManager=role==="manager";const canCreate=role==="manager"||role==="supervisor";
+ const [items,setItems]=useState<Draft[]>([]);const [title,setTitle]=useState("");const [body,setBody]=useState("");const [platform,setPlatform]=useState<Platform>("instagram");const [note,setNote]=useState<Record<string,string>>({});
+ const [busy,setBusy]=useState(false);const [error,setError]=useState("");const [notice,setNotice]=useState("");
+ const load=useCallback(async()=>{if(!membership)return;const {data,error:err}=await supabase.from("content_drafts").select("id,title,body,platform,status,created_by,review_note,created_at").eq("company_id",membership.companyId).order("created_at",{ascending:false});if(err)setError(err.message);else setItems((data??[]) as Draft[]);},[membership]);
+ useEffect(()=>{void load()},[load]);
+ async function create(e:React.FormEvent){e.preventDefault();if(!membership||!user)return;setBusy(true);setError("");setNotice("");const {data,error:err}=await supabase.from("content_drafts").insert({company_id:membership.companyId,created_by:user.id,title:title.trim(),body:body.trim(),platform,status:"draft"}).select("id").single();if(err)setError(err.message);else{await recordAudit(membership.companyId,"إنشاء مسودة محتوى","content_draft",data.id);setTitle("");setBody("");setNotice("تم حفظ المسودة. أرسلها للمراجعة عند اكتمالها.");await load();}setBusy(false);}
+ async function submitReview(item:Draft){const {error:err}=await supabase.from("content_drafts").update({status:"pending_review",updated_at:new Date().toISOString()}).eq("id",item.id);if(err)setError(err.message);else{await recordAudit(membership!.companyId,"إرسال محتوى للمراجعة","content_draft",item.id);setNotice("تم إرسال المحتوى إلى المدير للمراجعة.");await load();}}
+ async function review(item:Draft,status:"approved"|"rejected"){const {error:err}=await supabase.from("content_drafts").update({status,reviewer_id:user?.id,review_note:note[item.id]??"",updated_at:new Date().toISOString()}).eq("id",item.id);if(err)setError(err.message);else{await recordAudit(membership!.companyId,status==="approved"?"الموافقة على المحتوى":"رفض المحتوى","content_draft",item.id);setNotice(status==="approved"?"تمت الموافقة على المحتوى.":"تم رفض المحتوى وإضافة الملاحظة.");await load();}}
+ return <Page>
+  <PageHeader title="إعداد المحتوى ومراجعته" subtitle="المشرف يجهز المحتوى، والمدير يملك الموافقة النهائية قبل النشر."/>
+  {error&&<p role="alert" className="rounded-xl bg-destructive/10 p-3 text-xs text-destructive">{error}</p>}{notice&&<p role="status" className="rounded-xl bg-success-soft p-3 text-xs text-success">{notice}</p>}
+  {canCreate&&<Card><SectionTitle title="إنشاء مسودة محتوى"/><form onSubmit={create} className="space-y-3"><input required value={title} onChange={e=>setTitle(e.target.value)} placeholder="عنوان المنشور" className="w-full rounded-xl border bg-background px-3 py-3 text-sm"/><select value={platform} onChange={e=>setPlatform(e.target.value as Platform)} className="w-full rounded-xl border bg-background px-3 py-3 text-sm"><option value="instagram">Instagram</option><option value="facebook">Facebook</option><option value="whatsapp">WhatsApp</option><option value="tiktok">TikTok</option></select><textarea required rows={4} value={body} onChange={e=>setBody(e.target.value)} placeholder="نص المحتوى المقترح..." className="w-full rounded-xl border bg-background px-3 py-3 text-sm"/><button disabled={busy} className="rounded-xl bg-primary px-5 py-3 text-sm font-bold text-primary-foreground">{busy?"جارٍ الحفظ...":"حفظ المسودة"}</button></form></Card>}
+  <section><SectionTitle title="المحتوى المحفوظ" hint={items.length+" عنصر"}/><div className="grid gap-3 md:grid-cols-2">{items.map(item=><Card key={item.id}><div className="flex items-center justify-between gap-2"><Pill tone={item.status==="approved"?"success":item.status==="rejected"?"danger":item.status==="pending_review"?"warning":"muted"}>{statuses[item.status]??item.status}</Pill>{item.platform&&<PlatformBadge p={item.platform}/>}</div><h3 className="mt-3 font-semibold">{item.title}</h3><p className="mt-2 whitespace-pre-wrap text-sm leading-6 text-muted-foreground">{item.body}</p>{item.review_note&&<p className="mt-3 rounded-xl bg-muted p-3 text-xs">ملاحظة المدير: {item.review_note}</p>}
+   {!isManager&&item.created_by===user?.id&&item.status==="draft"&&<button onClick={()=>void submitReview(item)} className="mt-4 rounded-xl bg-primary px-4 py-2.5 text-xs font-semibold text-primary-foreground">إرسال للمدير للموافقة</button>}
+   {isManager&&item.status==="pending_review"&&<div className="mt-4 space-y-2"><textarea value={note[item.id]??""} onChange={e=>setNote(old=>({...old,[item.id]:e.target.value}))} rows={2} placeholder="ملاحظة للموظف (اختياري)" className="w-full rounded-xl border bg-background px-3 py-2 text-xs"/><div className="flex gap-2"><button onClick={()=>void review(item,"approved")} className="rounded-xl bg-primary px-4 py-2.5 text-xs font-semibold text-primary-foreground">موافقة</button><button onClick={()=>void review(item,"rejected")} className="rounded-xl border px-4 py-2.5 text-xs font-semibold">رفض</button></div></div>}
+  </Card>)}</div>{!items.length&&<Card><p className="text-center text-sm text-muted-foreground">لا توجد مسودات محتوى بعد.</p></Card>}</section>
+  <Card><div className="flex items-center justify-between gap-3"><p className="font-semibold text-sm">النشر المباشر على المنصات</p><Pill tone="warning">غير مربوط</Pill></div><p className="mt-2 text-xs leading-6 text-muted-foreground">الموافقة تحفظ المحتوى داخل النظام فقط. لن يُنشر أي شيء على Instagram أو Facebook أو WhatsApp أو TikTok قبل إكمال الربط الرسمي واختباره.</p></Card>
+ </Page>;
+}
