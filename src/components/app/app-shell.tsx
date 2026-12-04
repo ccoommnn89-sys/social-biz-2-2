@@ -7,11 +7,12 @@ import {
 import { roleLabels, useRole } from "@/lib/role";
 import { useAuth } from "@/lib/auth";
 
-type NavPath = "/" | "/content" | "/inbox" | "/handoff" | "/shifts" | "/audit" | "/moderation" | "/companies" | "/knowledge" | "/reports" | "/integrations" | "/settings";
+type NavPath = "/" | "/sales" | "/content" | "/inbox" | "/handoff" | "/shifts" | "/audit" | "/moderation" | "/companies" | "/knowledge" | "/reports" | "/integrations" | "/settings";
 
 const groups: { label: string; items: { to: NavPath; label: string; icon: typeof Inbox; managerOnly?: boolean }[] }[] = [
   { label: "خدمة العملاء", items: [
     { to: "/", label: "لوحة التحكم", icon: LayoutDashboard },
+    { to: "/sales", label: "مسار المبيعات", icon: BarChart3 },
     { to: "/inbox", label: "صندوق الرسائل الموحّد", icon: Inbox },
     { to: "/handoff", label: "تحويل المساعد الذكي", icon: Bot },
     { to: "/moderation", label: "مراجعة التعليقات", icon: MessageSquareWarning },
