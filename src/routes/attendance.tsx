@@ -125,7 +125,8 @@ function AttendancePage() {
   useEffect(() => { void load(); }, [load]);
 
   const todayRecord = useMemo(
-    () => records.find((record) => record.user_id === user?.id && record.work_date === baghdadDate()),
+    () => records.find((record) => record.user_id === user?.id && !record.check_out_at)
+      ?? records.find((record) => record.user_id === user?.id && record.work_date === baghdadDate()),
     [records, user],
   );
   const openRecord = Boolean(todayRecord && !todayRecord.check_out_at);
