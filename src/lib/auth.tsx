@@ -85,15 +85,14 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     };
   }, [refreshMembership]);
 
-  const createWorkspaceForUser = useCallback(async (userId: string, name: string) => {
+  const createWorkspaceForUser = useCallback(async (name: string) => {
     const cleanName = name.trim();
     if (cleanName.length < 2) throw new Error("اكتب اسم الشركة بشكل صحيح");
-    const { data, error } = await supabase.from("companies")
-      .insert({ name: cleanName, created_by: userId })
-      .select("id, name")
-      .single();
+    const { data, error } = await supabase.rpc("create_company_workspace", { p_company_name: cleanName });
     if (error) throw error;
-    const created = { companyId: data.id, companyName: data.name, role: "manager" as const };
+    const row = Array.isArray(data) ? data[0] : data;
+    if (!row?.company_id || !row?.company_name) throw new Error("تعذر استلام مساحة الشركة بعد إنشائها");
+    const created = { companyId: row.company_id, companyName: row.company_name, role: "manager" as const };
     setMembership(created);
     setWorkspaces((current) => [created, ...current.filter((item) => item.companyId !== created.companyId)]);
     window.localStorage.setItem("socialbiz.activeCompanyId", created.companyId);
@@ -102,7 +101,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   const createWorkspace = useCallback(async (name: string) => {
     if (!session?.user) throw new Error("سجّل الدخول أولاً");
-    await createWorkspaceForUser(session.user.id, name);
+    await createWorkspaceForUser(name);
   }, [session, createWorkspaceForUser]);
 
   const switchWorkspace = useCallback((companyId: string) => {
@@ -121,7 +120,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       const pendingName = window.localStorage.getItem("socialbiz.pendingCompanyName");
       if (pendingName) {
         const { data: existing } = await supabase.from("company_members").select("company_id").eq("user_id", data.user.id).limit(1).maybeSingle();
-        if (!existing) await createWorkspaceForUser(data.user.id, pendingName);
+        if (!existing) await createWorkspaceForUser(pendingName);
       }
       if (!data.session) setLoading(false);
     }
@@ -137,7 +136,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     if (error) throw error;
     setSession(data.session);
     if (data.session?.user) {
-      await createWorkspaceForUser(data.session.user.id, companyName);
+      await createWorkspaceForUser(companyName);
       return false;
     }
     return true;
