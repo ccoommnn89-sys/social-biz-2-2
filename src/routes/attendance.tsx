@@ -57,7 +57,8 @@ function getPosition(): Promise<{ latitude: number; longitude: number; accuracy:
 }
 
 function AttendancePage() {
-  const { membership, user } = useAuth();\n  const isElectronic = membership?.employeeType === "electronic";
+  const { membership, user } = useAuth();
+  const isElectronic = membership?.employeeType === "electronic";
   const { role } = useRole();
   const isManager = role === "manager";
   const canViewTeam = role === "manager" || role === "supervisor";
