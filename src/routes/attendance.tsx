@@ -112,6 +112,7 @@ function AttendancePage() {
     setMembers(memberRows.map((item: { user_id: string; role: string }) => ({
       user_id: item.user_id,
       role: item.role,
+      employee_type: item.employee_type === "electronic" ? "electronic" : "onsite",
       display_name: profiles?.find((profile) => profile.id === item.user_id)?.display_name || "عضو فريق",
       username: profiles?.find((profile) => profile.id === item.user_id)?.username ?? null,
     })));
