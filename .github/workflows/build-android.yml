@@ -14,7 +14,6 @@ jobs:
   build-apk:
     runs-on: ubuntu-latest
     steps:
-      - name: Create Android WebView app
       - uses: actions/checkout@v4
       - name: Create Android WebView app
         run: |
