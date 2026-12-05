@@ -58,20 +58,38 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   useEffect(() => {
     let active = true;
-    supabase.auth.getSession().then(async ({ data, error }) => {
-      if (!active) return;
-      if (error) {
-        setLoading(false);
-        return;
+    let syncing = false;
+
+    const restoreSession = async () => {
+      if (syncing) return;
+      syncing = true;
+      try {
+        const { data, error } = await supabase.auth.getSession();
+        if (!active || error) return;
+
+        setSession(data.session);
+        if (data.session?.user) {
+          try {
+            await refreshMembership(data.session.user.id);
+          } catch {
+            if (active) {
+              setMembership(null);
+              setWorkspaces([]);
+              setLoading(false);
+            }
+          }
+        } else {
+          setMembership(null);
+          setWorkspaces([]);
+          setLoading(false);
+        }
+      } finally {
+        syncing = false;
       }
-      setSession(data.session);
-      if (data.session?.user) {
-        try { await refreshMembership(data.session.user.id); }
-        catch { setMembership(null); setLoading(false); }
-      } else {
-        setLoading(false);
-      }
-    });
+    };
+
+    void restoreSession();
+
     const { data: listener } = supabase.auth.onAuthStateChange((_event, nextSession) => {
       if (!active) return;
       setSession(nextSession);
@@ -81,8 +99,19 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         setLoading(false);
       }
     });
+
+    // iOS home-screen web apps can be suspended while backgrounded.
+    // Re-read the persisted Supabase session when the app becomes active again.
+    const handleResume = () => {
+      if (document.visibilityState === "visible") void restoreSession();
+    };
+    window.addEventListener("pageshow", handleResume);
+    document.addEventListener("visibilitychange", handleResume);
+
     return () => {
       active = false;
+      window.removeEventListener("pageshow", handleResume);
+      document.removeEventListener("visibilitychange", handleResume);
       listener.subscription.unsubscribe();
     };
   }, [refreshMembership]);
