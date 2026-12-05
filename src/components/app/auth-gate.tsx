@@ -4,7 +4,7 @@ import { useAuth, type WorkspaceMembership } from "@/lib/auth";
 const roles: { id: WorkspaceMembership["role"]; employeeType?: "electronic" | "onsite"; title: string; detail: string; icon: typeof ShieldCheck }[] = [
  {id:"manager",title:"دخول المدير",detail:"كامل صلاحيات الشركة والإدارة",icon:ShieldCheck},
  {id:"supervisor",title:"دخول المشرف",detail:"إدارة الموظفين ومتابعة التشغيل",icon:Users},
- {id:"agent",employeeType:"electronic",title:"موظف إلكتروني",detail:"إدارة الصفحات عن بُعد — بصمة بلا موقع",icon:BriefcaseBusiness},
+ {id:"agent",employeeType:"electronic",title:"موظف أونلاين",detail:"إدارة الصفحات عن بُعد — بصمة بلا موقع",icon:BriefcaseBusiness},
  {id:"agent",employeeType:"onsite",title:"موظف حضوري",detail:"دوام داخل الشركة أو المتجر — بصمة GPS",icon:BriefcaseBusiness},
 ];
 export function AuthGate({children}:{children:ReactNode}){
