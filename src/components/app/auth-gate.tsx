@@ -1,10 +1,11 @@
 import { useState, type FormEvent, type ReactNode } from "react";
 import { Building2, LockKeyhole, Mail, UserRound, ShieldCheck, BriefcaseBusiness, Users } from "lucide-react";
 import { useAuth, type WorkspaceMembership } from "@/lib/auth";
-const roles: { id: WorkspaceMembership["role"]; title: string; detail: string; icon: typeof ShieldCheck }[] = [
+const roles: { id: WorkspaceMembership["role"]; employeeType?: "electronic" | "onsite"; title: string; detail: string; icon: typeof ShieldCheck }[] = [
  {id:"manager",title:"دخول المدير",detail:"كامل صلاحيات الشركة والإدارة",icon:ShieldCheck},
  {id:"supervisor",title:"دخول المشرف",detail:"إدارة الموظفين ومتابعة التشغيل",icon:Users},
- {id:"agent",title:"دخول الموظف",detail:"مهام الموظف والعمليات المسموحة",icon:BriefcaseBusiness},
+ {id:"agent",employeeType:"electronic",title:"موظف إلكتروني",detail:"إدارة الصفحات عن بُعد — بصمة بلا موقع",icon:BriefcaseBusiness},
+ {id:"agent",employeeType:"onsite",title:"موظف حضوري",detail:"دوام داخل الشركة أو المتجر — بصمة GPS",icon:BriefcaseBusiness},
 ];
 export function AuthGate({children}:{children:ReactNode}){
  const {user,membership,loading,signIn,signUp,createWorkspace}=useAuth();
@@ -29,7 +30,7 @@ export function AuthGate({children}:{children:ReactNode}){
    <p dir="ltr" className="mt-4 text-center text-sm font-extrabold tracking-wide">SOCIAL BIZ IQ 2</p>
    <h1 className="mt-2 text-center text-xl font-bold">{workspaceOnly?"أنشئ مساحة شركتك":mode==="signup"?"إنشاء حساب المدير":"تسجيل الدخول"}</h1>
    <p className="mt-2 text-center text-xs leading-6 text-muted-foreground">كل شخص يدخل بحسابه وصلاحياته الحقيقية المحفوظة في النظام.</p>
-   {!workspaceOnly&&mode==="login"&&<div className="mt-5 grid grid-cols-3 gap-2">{roles.map(item=><button key={`${item.id}-${item.employeeType??"role"}`} type="button" onClick={()=>{setRole(item.id);setEmployeeType(item.employeeType??"onsite");setError("");}} className={`rounded-2xl border p-3 text-center transition ${role===item.id&&(item.id!=="agent"||employeeType===item.employeeType)?"border-primary bg-primary/5":"bg-background hover:bg-muted"}`}>
+   {!workspaceOnly&&mode==="login"&&<div className="mt-5 grid grid-cols-2 gap-2 sm:grid-cols-4">{roles.map(item=><button key={`${item.id}-${item.employeeType??"role"}`} type="button" onClick={()=>{setRole(item.id);setEmployeeType(item.employeeType??"onsite");setError("");}} className={`rounded-2xl border p-3 text-center transition ${role===item.id&&(item.id!=="agent"||employeeType===item.employeeType)?"border-primary bg-primary/5":"bg-background hover:bg-muted"}`}>
     <item.icon className={`mx-auto size-5 ${role===item.id&&(item.id!=="agent"||employeeType===item.employeeType)?"text-primary":"text-muted-foreground"}`}/><span className="mt-2 block text-xs font-bold">{item.title}</span><span className="mt-1 hidden text-[10px] leading-4 text-muted-foreground sm:block">{item.detail}</span>
    </button>)}</div>}
    <form onSubmit={submit} className="mt-5 space-y-3">
