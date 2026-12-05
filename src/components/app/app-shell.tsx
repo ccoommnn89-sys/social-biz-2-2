@@ -26,7 +26,7 @@ const groups: { label: string; items: { to: NavPath; label: string; icon: typeof
   { label: "الفريق والإشراف", items: [
     { to: "/shifts", label: "الورديات والتوزيع", icon: CalendarClock },
     { to: "/leave", label: "طلبات الإجازة", icon: CalendarClock },
-    { to: "/employees", label: "إضافة موظف", icon: UserPlus },
+    { to: "/employees", label: "ملف الموظفين", icon: UserPlus, managerOnly: true },
     { to: "/attendance", label: "الحضور والانصراف", icon: MapPinCheck },
     { to: "/team-chat", label: "دردشة الفريق", icon: MessageCircle },
     { to: "/tasks", label: "إدارة المهام", icon: ClipboardList },
@@ -62,7 +62,7 @@ function Sidebar({ onNavigate, logoUrl }: { onNavigate?: () => void; logoUrl?: s
   const visibleGroups = groups.map((group) => ({
     ...group,
     items: group.items.filter((item) =>
-      (!item.platformAdminOnly || isPlatformAdmin) && (role !== "agent" || employeePaths.includes(item.to))
+      (!item.platformAdminOnly || isPlatformAdmin) && (!item.managerOnly || role === "manager") && (role !== "agent" || employeePaths.includes(item.to))
     ),
   })).filter((group) => group.items.length > 0);
   return <div className="flex h-full flex-col overflow-y-auto px-4 py-6">
