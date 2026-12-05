@@ -24,6 +24,7 @@ import { Route as AttendanceRouteImport } from './routes/attendance'
 import { Route as EmployeesRouteImport } from './routes/employees'
 import { Route as TeamChatRouteImport } from './routes/team-chat'
 import { Route as CommandCenterRouteImport } from './routes/command-center'
+import { Route as BusinessToolsRouteImport } from './routes/business-tools'
 
 const IndexRoute = IndexRouteImport.update({
   id: '/',
@@ -100,6 +101,11 @@ const CommandCenterRoute = CommandCenterRouteImport.update({
   path: '/command-center',
   getParentRoute: () => rootRouteImport,
 } as any)
+const BusinessToolsRoute = BusinessToolsRouteImport.update({
+  id: '/business-tools',
+  path: '/business-tools',
+  getParentRoute: () => rootRouteImport,
+} as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
@@ -117,6 +123,7 @@ export interface FileRoutesByFullPath {
   '/employees': typeof EmployeesRoute
   '/team-chat': typeof TeamChatRoute
   '/command-center': typeof CommandCenterRoute
+  '/business-tools': typeof BusinessToolsRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
@@ -169,6 +176,7 @@ export interface FileRouteTypes {
     | '/employees'
     | '/team-chat'
     | '/command-center'
+    | '/business-tools'
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/'
@@ -219,6 +227,7 @@ export interface RootRouteChildren {
   EmployeesRoute: typeof EmployeesRoute
   TeamChatRoute: typeof TeamChatRoute
   CommandCenterRoute: typeof CommandCenterRoute
+  BusinessToolsRoute: typeof BusinessToolsRoute
 }
 
 declare module '@tanstack/react-router' {
@@ -328,6 +337,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof CommandCenterRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/business-tools': {
+      id: '/business-tools'
+      path: '/business-tools'
+      fullPath: '/business-tools'
+      preLoaderRoute: typeof BusinessToolsRouteImport
+      parentRoute: typeof rootRouteImport
+    }
   }
 }
 
@@ -347,6 +363,7 @@ const rootRouteChildren: RootRouteChildren = {
   EmployeesRoute: EmployeesRoute,
   TeamChatRoute: TeamChatRoute,
   CommandCenterRoute: CommandCenterRoute,
+  BusinessToolsRoute: BusinessToolsRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)
