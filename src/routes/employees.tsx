@@ -203,10 +203,21 @@ function AddEmployeePage() {
         const started = new Date(m.start_date || m.created_at);
         const days = Math.max(0, Math.floor((Date.now() - started.getTime()) / 86400000));
         const tenure = days >= 365 ? `${Math.floor(days / 365)} سنة و${Math.floor((days % 365) / 30)} شهر` : days >= 30 ? `${Math.floor(days / 30)} شهر` : `${days} يوم`;
-        return <div key={m.user_id} className="rounded-xl border p-3">
-          <div className="flex flex-wrap items-start justify-between gap-2"><div><p className="font-bold">{m.display_name}</p><p className="mt-1 text-xs text-muted-foreground">{m.role === "supervisor" ? "مشرف" : "موظف"} · {m.employee_type === "electronic" ? "أونلاين" : "حضوري"}</p></div><button onClick={() => openEditor(m)} className="rounded-lg bg-secondary px-3 py-2 text-xs font-semibold">فتح الملف وتعديله</button></div>
-          <div className="mt-3 grid grid-cols-2 gap-2 text-xs sm:grid-cols-3">
-            <p><span className="text-muted-foreground">اسم المستخدم:</span><br/><b dir="ltr">{m.username}</b></p>
+        return <div key={m.user_id} className="rounded-2xl border bg-card p-4 shadow-sm">
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <div className="flex min-w-0 items-center gap-3">
+              <div className="h-16 w-16 shrink-0 overflow-hidden rounded-full border bg-secondary">
+                {m.photo_url ? <img src={m.photo_url} alt={`صورة ${m.display_name}`} className="h-full w-full object-cover"/> : <div className="flex h-full w-full items-center justify-center text-xl font-bold text-muted-foreground">{m.display_name.slice(0,1)}</div>}
+              </div>
+              <div className="min-w-0">
+                <p className="font-bold">{m.display_name}</p>
+                <p className="mt-1 text-xs text-muted-foreground">اسم المستخدم: <b dir="ltr">{m.username}</b></p>
+                <p className="mt-1 text-xs text-muted-foreground">{m.role === "supervisor" ? "مشرف" : "موظف"} · {m.employee_type === "electronic" ? "أونلاين" : "حضوري"}</p>
+              </div>
+            </div>
+            <button onClick={() => openEditor(m)} className="rounded-lg bg-secondary px-3 py-2 text-xs font-semibold">فتح الملف وتعديله</button>
+          </div>
+          <div className="mt-4 grid grid-cols-2 gap-2 text-xs sm:grid-cols-3">
             <p><span className="text-muted-foreground">الهاتف:</span><br/><b dir="ltr">{m.phone || "غير مسجل"}</b></p>
             <p><span className="text-muted-foreground">مدة العمل:</span><br/><b>{tenure}</b></p>
             <p><span className="text-muted-foreground">تاريخ المباشرة:</span><br/><b>{(m.start_date || m.created_at.slice(0,10))}</b></p>
@@ -221,6 +232,10 @@ function AddEmployeePage() {
     {vaultUnlocked && editing && <div className="fixed inset-0 z-50 flex items-center justify-center overflow-y-auto bg-black/50 p-3"><div className="my-auto max-h-[94vh] w-full max-w-2xl overflow-y-auto rounded-2xl bg-background p-4 shadow-xl sm:p-6">
       <div className="flex items-center justify-between gap-3"><div><h2 className="text-lg font-bold">الملف الوظيفي الكامل</h2><p className="text-xs text-muted-foreground">{editing.display_name} · {editing.role === "supervisor" ? "مشرف" : "موظف"}</p></div><button onClick={() => setEditing(null)} className="rounded-lg border px-3 py-2 text-sm">إغلاق</button></div>
       <form onSubmit={(e) => void saveHr(e)} className="mt-4 grid gap-3 sm:grid-cols-2">
+        <label className="grid gap-1 text-xs font-medium sm:col-span-2">صورة الموظف (JPG أو PNG أو WebP، بحد أقصى 5MB)
+          <input type="file" accept="image/jpeg,image/png,image/webp" onChange={(e) => setPhotoFile(e.target.files?.[0] || null)} className={inputClass}/>
+        </label>
+        {photoFile && <p className="text-xs text-muted-foreground sm:col-span-2">الصورة المحددة: {photoFile.name}</p>}
         <label className="grid gap-1 text-xs font-medium">رقم الهاتف<input value={hr.phone} onChange={(e) => setHr({...hr,phone:e.target.value})} className={inputClass} placeholder="07xxxxxxxxx"/></label>
         <label className="grid gap-1 text-xs font-medium">المسمى الوظيفي<input value={hr.job_title} onChange={(e) => setHr({...hr,job_title:e.target.value})} className={inputClass} placeholder="مثلاً: مشرف محتوى"/></label>
         <label className="grid gap-1 text-xs font-medium">تاريخ المباشرة<input type="date" value={hr.start_date} onChange={(e) => setHr({...hr,start_date:e.target.value})} className={inputClass}/></label>
