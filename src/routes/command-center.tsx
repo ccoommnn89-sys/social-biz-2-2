@@ -1,0 +1,243 @@
+import { createFileRoute, Link } from "@tanstack/react-router";
+import { useCallback, useEffect, useMemo, useState } from "react";
+import { Activity, Award, Bot, Coins, Inbox, RefreshCw, ShoppingCart, Wallet } from "lucide-react";
+import { Card, Page, PageHeader, Pill, SectionTitle } from "@/components/app/ui";
+import { useAuth } from "@/lib/auth";
+import { useRole } from "@/lib/role";
+import { supabase } from "@/lib/supabase";
+import { recordAudit } from "@/lib/audit";
+import { pageHead } from "@/lib/seo";
+
+export const Route = createFileRoute("/command-center")({
+  head: () => pageHead("مركز السيطرة", "متابعة الطلبات والرسائل والفريق والولاء والحسابات."),
+  component: CommandCenterPage,
+});
+
+type Member = { user_id: string; role: string; display_name: string };
+type Customer = { id: string; full_name: string; phone: string | null };
+type Order = { id: string; order_number: number; status: string; payment_status: string; total_amount: number; currency_code: string; assigned_to: string | null; created_at: string };
+type Task = { id: string; status: string; assigned_to: string | null; due_at: string | null };
+type Attendance = { user_id: string; worked_minutes: number | null; earned_amount: number | null; work_date: string };
+type Conversation = { id: string; status: string; platform: string; last_message_at: string };
+type LoyaltyAccount = { id: string; customer_id: string; points_balance: number; lifetime_points: number; tier: string; updated_at: string };
+type FinanceRow = { id: string; kind: string; amount: number; currency_code: string; category: string; description: string | null; transaction_date: string };
+
+const money = (value: number, currency: string) => `${Number(value || 0).toLocaleString("en-US")} ${currency === "USD" ? "$" : "د.ع"}`;
+const tierName: Record<string, string> = { standard: "عادي", silver: "فضي", gold: "ذهبي", platinum: "بلاتيني" };
+
+function CommandCenterPage() {
+  const { membership, user } = useAuth();
+  const { role } = useRole();
+  const manager = role === "manager";
+  const teamAccess = role === "manager" || role === "supervisor";
+  const [members, setMembers] = useState<Member[]>([]);
+  const [customers, setCustomers] = useState<Customer[]>([]);
+  const [orders, setOrders] = useState<Order[]>([]);
+  const [tasks, setTasks] = useState<Task[]>([]);
+  const [attendance, setAttendance] = useState<Attendance[]>([]);
+  const [conversations, setConversations] = useState<Conversation[]>([]);
+  const [loyalty, setLoyalty] = useState<LoyaltyAccount[]>([]);
+  const [finance, setFinance] = useState<FinanceRow[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState("");
+  const [notice, setNotice] = useState("");
+
+  const [loyaltyCustomer, setLoyaltyCustomer] = useState("");
+  const [loyaltyPoints, setLoyaltyPoints] = useState("10");
+  const [loyaltyAction, setLoyaltyAction] = useState<"earn" | "redeem">("earn");
+  const [loyaltyNote, setLoyaltyNote] = useState("");
+
+  const [financeKind, setFinanceKind] = useState<"income" | "expense">("income");
+  const [financeAmount, setFinanceAmount] = useState("");
+  const [financeCurrency, setFinanceCurrency] = useState("IQD");
+  const [financeCategory, setFinanceCategory] = useState("");
+  const [financeDescription, setFinanceDescription] = useState("");
+  const [financeDate, setFinanceDate] = useState(() => new Date(Date.now() + 3 * 60 * 60 * 1000).toISOString().slice(0, 10));
+  const [saving, setSaving] = useState(false);
+
+  const load = useCallback(async () => {
+    if (!membership) return;
+    setLoading(true);
+    setError("");
+    const companyId = membership.companyId;
+    const [memberRes, customerRes, orderRes, taskRes, attendanceRes, conversationRes, loyaltyRes, financeRes] = await Promise.all([
+      supabase.from("company_members").select("user_id,role").eq("company_id", companyId),
+      supabase.from("customers").select("id,full_name,phone").eq("company_id", companyId).order("created_at", { ascending: false }).limit(300),
+      supabase.from("orders").select("id,order_number,status,payment_status,total_amount,currency_code,assigned_to,created_at").eq("company_id", companyId).order("created_at", { ascending: false }).limit(500),
+      supabase.from("company_tasks").select("id,status,assigned_to,due_at").eq("company_id", companyId).limit(500),
+      supabase.from("attendance_records").select("user_id,worked_minutes,earned_amount,work_date").eq("company_id", companyId).limit(1000),
+      supabase.from("conversations").select("id,status,platform,last_message_at").eq("company_id", companyId).order("last_message_at", { ascending: false }).limit(500),
+      supabase.from("customer_loyalty_accounts").select("id,customer_id,points_balance,lifetime_points,tier,updated_at").eq("company_id", companyId).order("updated_at", { ascending: false }).limit(300),
+      manager ? supabase.from("company_financial_transactions").select("id,kind,amount,currency_code,category,description,transaction_date").eq("company_id", companyId).order("transaction_date", { ascending: false }).limit(300) : Promise.resolve({ data: [], error: null }),
+    ]);
+    const failures = [memberRes, customerRes, orderRes, taskRes, attendanceRes, conversationRes, loyaltyRes, financeRes].filter((r) => r.error);
+    if (failures.length) setError(failures.map((r) => r.error?.message).join(" — "));
+    const memberRows = (memberRes.data ?? []) as { user_id: string; role: string }[];
+    const ids = memberRows.map((row) => row.user_id);
+    const profileRes = ids.length ? await supabase.from("profiles").select("id,display_name").in("id", ids) : { data: [], error: null };
+    const profiles = (profileRes.data ?? []) as { id: string; display_name: string }[];
+    setMembers(memberRows.map((row) => ({ user_id: row.user_id, role: row.role, display_name: profiles.find((p) => p.id === row.user_id)?.display_name || "عضو فريق" })));
+    setCustomers((customerRes.data ?? []) as Customer[]);
+    setOrders((orderRes.data ?? []) as Order[]);
+    setTasks((taskRes.data ?? []) as Task[]);
+    setAttendance((attendanceRes.data ?? []) as Attendance[]);
+    setConversations((conversationRes.data ?? []) as Conversation[]);
+    setLoyalty((loyaltyRes.data ?? []) as LoyaltyAccount[]);
+    setFinance((financeRes.data ?? []) as FinanceRow[]);
+    setLoading(false);
+  }, [membership, manager]);
+
+  useEffect(() => { void load(); }, [load]);
+
+  const customerNames = useMemo(() => new Map(customers.map((customer) => [customer.id, customer.full_name])), [customers]);
+  const activeOrders = orders.filter((order) => ["new", "processing", "ready"].includes(order.status));
+  const waitingConversations = conversations.filter((conversation) => conversation.status === "waiting");
+  const openTasks = tasks.filter((task) => !["done", "cancelled"].includes(task.status));
+  const overdueTasks = openTasks.filter((task) => task.due_at && new Date(task.due_at).getTime() < Date.now());
+  const completedTasks = tasks.filter((task) => task.status === "done");
+  const loyaltyPointsTotal = loyalty.reduce((sum, account) => sum + account.points_balance, 0);
+  const totalByCurrency = (kind: "income" | "expense", currency: string) => finance.filter((row) => row.kind === kind && row.currency_code === currency).reduce((sum, row) => sum + Number(row.amount), 0);
+  const staffMetrics = members.filter((member) => member.role !== "manager").map((member) => ({
+    ...member,
+    doneTasks: completedTasks.filter((task) => task.assigned_to === member.user_id).length,
+    openTasks: openTasks.filter((task) => task.assigned_to === member.user_id).length,
+    completedOrders: orders.filter((order) => order.assigned_to === member.user_id && order.status === "completed").length,
+    minutes: attendance.filter((row) => row.user_id === member.user_id).reduce((sum, row) => sum + Number(row.worked_minutes || 0), 0),
+  }));
+
+  const insights = useMemo(() => {
+    const list: { title: string; detail: string; tone: "warning" | "success" | "primary" }[] = [];
+    if (waitingConversations.length) list.push({ title: "رسائل تنتظر الرد", detail: `يوجد ${waitingConversations.length} محادثة بحالة انتظار. راجع صندوق الرسائل ووزّعها على الفريق.`, tone: "warning" });
+    if (overdueTasks.length) list.push({ title: "مهام متأخرة", detail: `هناك ${overdueTasks.length} مهمة تجاوزت موعدها. راجع المسؤول والموعد.`, tone: "warning" });
+    if (activeOrders.length) list.push({ title: "طلبات قيد التنفيذ", detail: `${activeOrders.length} طلب لم يُغلق بعد. تابع التجهيز والدفع حتى الإكمال.`, tone: "primary" });
+    if (loyalty.length) list.push({ title: "برنامج الولاء يعمل", detail: `لدى ${loyalty.length} زبون رصيد ولاء بإجمالي ${loyaltyPointsTotal.toLocaleString("en-US")} نقطة.`, tone: "success" });
+    if (!list.length) list.push({ title: "الوضع هادئ حالياً", detail: "لا توجد رسائل انتظار أو مهام متأخرة أو طلبات مفتوحة ظاهرة في البيانات الحالية.", tone: "success" });
+    return list;
+  }, [waitingConversations.length, overdueTasks.length, activeOrders.length, loyalty.length, loyaltyPointsTotal]);
+
+  async function submitLoyalty(event: React.FormEvent) {
+    event.preventDefault();
+    if (!membership || !loyaltyCustomer) return;
+    const points = Number(loyaltyPoints);
+    if (!Number.isInteger(points) || points <= 0) { setError("أدخل عدد نقاط صحيحاً أكبر من صفر."); return; }
+    setSaving(true); setError(""); setNotice("");
+    const { data, error: rpcError } = await supabase.rpc("manage_customer_loyalty", {
+      p_company_id: membership.companyId,
+      p_customer_id: loyaltyCustomer,
+      p_points_delta: loyaltyAction === "earn" ? points : -points,
+      p_note: loyaltyNote.trim() || null,
+    });
+    if (rpcError) setError(rpcError.message);
+    else {
+      await recordAudit(membership.companyId, loyaltyAction === "earn" ? "إضافة نقاط ولاء" : "استبدال نقاط ولاء", "customer", loyaltyCustomer, { points });
+      setNotice(`تم تحديث نقاط الزبون. الرصيد الجديد: ${Number(data).toLocaleString("en-US")} نقطة.`);
+      setLoyaltyPoints("10"); setLoyaltyNote("");
+      await load();
+    }
+    setSaving(false);
+  }
+
+  async function submitFinance(event: React.FormEvent) {
+    event.preventDefault();
+    if (!membership || !manager) return;
+    const amount = Number(financeAmount);
+    if (!Number.isFinite(amount) || amount <= 0 || !financeCategory.trim()) { setError("أدخل مبلغاً وتصنيفاً صحيحين."); return; }
+    setSaving(true); setError(""); setNotice("");
+    const { data, error: rpcError } = await supabase.rpc("create_company_financial_transaction", {
+      p_company_id: membership.companyId,
+      p_kind: financeKind,
+      p_amount: amount,
+      p_currency_code: financeCurrency,
+      p_category: financeCategory.trim(),
+      p_description: financeDescription.trim() || null,
+      p_transaction_date: financeDate,
+    });
+    if (rpcError) setError(rpcError.message);
+    else {
+      await recordAudit(membership.companyId, financeKind === "income" ? "تسجيل إيراد" : "تسجيل مصروف", "finance", data, { amount, currency: financeCurrency, category: financeCategory.trim() });
+      setNotice("تم حفظ الحركة المالية.");
+      setFinanceAmount(""); setFinanceCategory(""); setFinanceDescription("");
+      await load();
+    }
+    setSaving(false);
+  }
+
+  if (!teamAccess) return <Page><PageHeader title="مركز السيطرة" subtitle="هذه الصفحة متاحة للمدير والمشرف فقط."/><Card>لا تملك صلاحية عرض مؤشرات الفريق والإدارة.</Card></Page>;
+
+  return <Page>
+    <div className="flex items-center justify-between gap-3">
+      <PageHeader title="مركز السيطرة" subtitle={`نظرة تشغيلية موحدة لمساحة العمل: ${membership?.companyName ?? ""}`} />
+      <button type="button" onClick={() => void load()} className="inline-flex items-center gap-2 rounded-xl border px-3 py-2 text-xs font-semibold hover:bg-muted"><RefreshCw className="size-4"/> تحديث</button>
+    </div>
+    {error && <p role="alert" className="rounded-xl bg-destructive/10 p-3 text-sm text-destructive">{error}</p>}
+    {notice && <p role="status" className="rounded-xl bg-success-soft p-3 text-sm text-success">{notice}</p>}
+    <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+      <Card><div className="flex items-center justify-between"><p className="text-xs text-muted-foreground">الطلبات المفتوحة</p><ShoppingCart className="size-4 text-muted-foreground"/></div><p className="mt-2 text-2xl font-bold">{activeOrders.length}</p><Link to="/orders" className="mt-2 inline-block text-xs font-semibold text-primary">إدارة الطلبات ←</Link></Card>
+      <Card><div className="flex items-center justify-between"><p className="text-xs text-muted-foreground">رسائل تنتظر الرد</p><Inbox className="size-4 text-muted-foreground"/></div><p className="mt-2 text-2xl font-bold">{waitingConversations.length}</p><Link to="/inbox" className="mt-2 inline-block text-xs font-semibold text-primary">فتح الصندوق ←</Link></Card>
+      <Card><div className="flex items-center justify-between"><p className="text-xs text-muted-foreground">مهام مكتملة</p><Activity className="size-4 text-muted-foreground"/></div><p className="mt-2 text-2xl font-bold">{completedTasks.length}<span className="ms-1 text-xs font-normal text-muted-foreground">/ {tasks.length}</span></p><Link to="/tasks" className="mt-2 inline-block text-xs font-semibold text-primary">إدارة المهام ←</Link></Card>
+      <Card><div className="flex items-center justify-between"><p className="text-xs text-muted-foreground">نقاط الولاء المتداولة</p><Award className="size-4 text-muted-foreground"/></div><p className="mt-2 text-2xl font-bold">{loyaltyPointsTotal.toLocaleString("en-US")}</p><span className="mt-2 inline-block text-xs text-muted-foreground">{loyalty.length} زبون مشترك</span></Card>
+    </div>
+
+    <Card>
+      <SectionTitle title="المساعد الإداري الذكي" hint="مؤشرات تلقائية من بيانات الشركة" />
+      <div className="mb-3 flex items-center gap-2 text-xs text-muted-foreground"><Bot className="size-4"/> توصيات تشغيلية مبنية على الطلبات والرسائل والمهام والولاء المسجل</div>
+      <div className="grid gap-3 md:grid-cols-2">
+        {insights.map((item) => <div key={item.title} className="rounded-xl border p-3">
+          <div className="mb-1 flex items-center gap-2"><Pill tone={item.tone}>{item.tone === "warning" ? "يحتاج متابعة" : item.tone === "success" ? "معلومة" : "متابعة"}</Pill><p className="text-sm font-semibold">{item.title}</p></div>
+          <p className="text-xs leading-6 text-muted-foreground">{item.detail}</p>
+        </div>)}
+      </div>
+      <p className="mt-3 text-[11px] text-muted-foreground">هذه النسخة تحلل البيانات المسجلة بقواعد تشغيلية، وليست اتصالاً بنموذج ذكاء اصطناعي خارجي.</p>
+    </Card>
+
+    <Card>
+      <SectionTitle title="أداء الفريق" hint="من الطلبات والمهام وسجلات الحضور المحفوظة" />
+      {loading ? <p className="text-sm text-muted-foreground">جارٍ تحميل المؤشرات…</p> : staffMetrics.length === 0 ? <p className="text-sm text-muted-foreground">لا يوجد موظفون أو مشرفون مسجلون في هذه المساحة بعد.</p> : <div className="overflow-x-auto">
+        <table className="w-full min-w-[620px] text-right text-xs">
+          <thead><tr className="border-b text-muted-foreground"><th className="p-2">الموظف</th><th className="p-2">الدور</th><th className="p-2">مهام مكتملة</th><th className="p-2">مهام مفتوحة</th><th className="p-2">طلبات مكتملة</th><th className="p-2">ساعات حضور</th></tr></thead>
+          <tbody>{staffMetrics.map((member) => <tr key={member.user_id} className="border-b last:border-0"><td className="p-2 font-semibold">{member.display_name}</td><td className="p-2">{member.role === "supervisor" ? "مشرف" : "موظف"}</td><td className="p-2">{member.doneTasks}</td><td className="p-2">{member.openTasks}</td><td className="p-2">{member.completedOrders}</td><td className="p-2">{(member.minutes / 60).toFixed(1)}</td></tr>)}</tbody>
+        </table>
+      </div>}
+      <p className="mt-3 text-[11px] text-muted-foreground">التقييم الحالي إحصائي، ولا يحسب جودة الردود أو رضا الزبائن لعدم توفر قياسات موثوقة كافية بعد.</p>
+    </Card>
+
+    <Card>
+      <SectionTitle title="ولاء الزبائن" hint="إضافة النقاط أو تسجيل استبدالها" />
+      <form onSubmit={(event) => void submitLoyalty(event)} className="grid gap-2 sm:grid-cols-2">
+        <select required value={loyaltyCustomer} onChange={(event) => setLoyaltyCustomer(event.target.value)} className="rounded-xl border bg-background px-3 py-3 text-sm"><option value="">اختر الزبون</option>{customers.map((customer) => <option key={customer.id} value={customer.id}>{customer.full_name}{customer.phone ? ` — ${customer.phone}` : ""}</option>)}</select>
+        <div className="grid grid-cols-2 gap-2"><select value={loyaltyAction} onChange={(event) => setLoyaltyAction(event.target.value as "earn" | "redeem")} className="rounded-xl border bg-background px-3 py-3 text-sm"><option value="earn">إضافة نقاط</option><option value="redeem">استبدال نقاط</option></select><input required type="number" min="1" max="100000" step="1" value={loyaltyPoints} onChange={(event) => setLoyaltyPoints(event.target.value)} placeholder="عدد النقاط" className="min-w-0 rounded-xl border bg-background px-3 py-3 text-sm"/></div>
+        <input value={loyaltyNote} onChange={(event) => setLoyaltyNote(event.target.value)} maxLength={300} placeholder="ملاحظة (اختياري)" className="rounded-xl border bg-background px-3 py-3 text-sm"/>
+        <button disabled={saving || !customers.length} className="rounded-xl bg-primary px-4 py-3 text-sm font-semibold text-primary-foreground disabled:opacity-50">{saving ? "جارٍ الحفظ…" : "حفظ حركة النقاط"}</button>
+      </form>
+      <div className="mt-4 space-y-2">{loyalty.slice(0, 8).map((account) => <div key={account.id} className="flex items-center justify-between gap-3 rounded-xl bg-muted/50 px-3 py-2 text-xs"><div><p className="font-semibold">{customerNames.get(account.customer_id) ?? "زبون"}</p><p className="text-muted-foreground">{tierName[account.tier] ?? account.tier} · مجموع النقاط المكتسبة {account.lifetime_points.toLocaleString("en-US")}</p></div><p className="font-bold">{account.points_balance.toLocaleString("en-US")} نقطة</p></div>)}
+        {!loyalty.length && <p className="text-xs text-muted-foreground">لا توجد أرصدة ولاء بعد. اختر زبوناً وأضف له أول نقاط.</p>}</div>
+    </Card>
+
+    {manager && <Card>
+      <SectionTitle title="الحسابات والأرباح" hint="تسجيل الإيرادات والمصروفات يدوياً" />
+      <div className="mb-4 grid grid-cols-2 gap-3">
+        <div className="rounded-xl bg-success/10 p-3"><p className="text-xs text-muted-foreground">صافي IQD</p><p className="mt-1 font-bold">{money(totalByCurrency("income","IQD") - totalByCurrency("expense","IQD"),"IQD")}</p></div>
+        <div className="rounded-xl bg-secondary p-3"><p className="text-xs text-muted-foreground">صافي USD</p><p className="mt-1 font-bold">{money(totalByCurrency("income","USD") - totalByCurrency("expense","USD"),"USD")}</p></div>
+      </div>
+      <form onSubmit={(event) => void submitFinance(event)} className="grid gap-2 sm:grid-cols-2">
+        <select value={financeKind} onChange={(event) => setFinanceKind(event.target.value as "income" | "expense")} className="rounded-xl border bg-background px-3 py-3 text-sm"><option value="income">إيراد</option><option value="expense">مصروف</option></select>
+        <input required type="number" min="0.01" step="0.01" value={financeAmount} onChange={(event) => setFinanceAmount(event.target.value)} placeholder="المبلغ" className="rounded-xl border bg-background px-3 py-3 text-sm"/>
+        <select value={financeCurrency} onChange={(event) => setFinanceCurrency(event.target.value)} className="rounded-xl border bg-background px-3 py-3 text-sm"><option value="IQD">دينار عراقي IQD</option><option value="USD">دولار USD</option></select>
+        <input required maxLength={80} value={financeCategory} onChange={(event) => setFinanceCategory(event.target.value)} placeholder="التصنيف: مبيعات، إيجار، رواتب…" className="rounded-xl border bg-background px-3 py-3 text-sm"/>
+        <input type="date" value={financeDate} onChange={(event) => setFinanceDate(event.target.value)} className="rounded-xl border bg-background px-3 py-3 text-sm"/>
+        <input maxLength={500} value={financeDescription} onChange={(event) => setFinanceDescription(event.target.value)} placeholder="تفاصيل إضافية (اختياري)" className="rounded-xl border bg-background px-3 py-3 text-sm"/>
+        <button disabled={saving} className="rounded-xl bg-primary px-4 py-3 text-sm font-semibold text-primary-foreground disabled:opacity-50 sm:col-span-2">{saving ? "جارٍ الحفظ…" : "حفظ الحركة المالية"}</button>
+      </form>
+      <div className="mt-4 space-y-2">{finance.slice(0, 10).map((row) => <div key={row.id} className="flex items-center justify-between gap-3 rounded-xl border px-3 py-2 text-xs"><div><p className="font-semibold">{row.category}</p><p className="text-muted-foreground">{row.transaction_date}{row.description ? ` · ${row.description}` : ""}</p></div><p className={row.kind === "income" ? "font-bold text-success" : "font-bold text-destructive"}>{row.kind === "income" ? "+" : "−"} {money(Number(row.amount),row.currency_code)}</p></div>)}
+        {!finance.length && <p className="text-xs text-muted-foreground">لم تُسجل حركات مالية بعد. ابدأ بإدخال أول إيراد أو مصروف.</p>}</div>
+      <div className="mt-3 flex gap-4 text-xs text-muted-foreground"><span>إجمالي الإيرادات: {money(totalByCurrency("income","IQD"),"IQD")} · {money(totalByCurrency("income","USD"),"USD")}</span><span>إجمالي المصروفات: {money(totalByCurrency("expense","IQD"),"IQD")} · {money(totalByCurrency("expense","USD"),"USD")}</span></div>
+      <p className="mt-3 text-[11px] text-muted-foreground">الأرقام تعتمد على الحركات التي يسجلها المدير هنا؛ لا يتم استيراد كشف البنك أو مطابقة المدفوعات تلقائياً حالياً.</p>
+    </Card>}
+
+    <div className="grid gap-3 sm:grid-cols-2">
+      <Card><div className="flex items-center gap-2"><Inbox className="size-5 text-primary"/><p className="font-semibold">صندوق الرسائل الموحد</p></div><p className="mt-2 text-xs leading-6 text-muted-foreground">إدارة المحادثات المسجلة داخل النظام. استقبال وإرسال رسائل المنصات الخارجية يحتاج إكمال OAuth وربط APIs الرسمية.</p><Link to="/inbox" className="mt-3 inline-block text-sm font-semibold text-primary">الانتقال لصندوق الرسائل ←</Link></Card>
+      <Card><div className="flex items-center gap-2"><ShoppingCart className="size-5 text-primary"/><p className="font-semibold">إدارة الطلبات</p></div><p className="mt-2 text-xs leading-6 text-muted-foreground">متابعة حالة الطلبات والمدفوعات وربطها بالزبائن والمنتجات والموظفين.</p><Link to="/orders" className="mt-3 inline-block text-sm font-semibold text-primary">الانتقال للطلبات ←</Link></Card>
+    </div>
+    {loading && <p className="text-center text-xs text-muted-foreground">جارٍ تحديث بيانات المركز…</p>}
+  </Page>;
+}
