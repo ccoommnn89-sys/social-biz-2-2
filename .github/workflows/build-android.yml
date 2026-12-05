@@ -15,6 +15,8 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - name: Create Android WebView app
+      - uses: actions/checkout@v4
+      - name: Create Android WebView app
         run: |
           mkdir -p app/src/main/java/com/bizora/app app/src/main/res/values app/src/main/res/drawable
           cat > settings.gradle <<'EOF'
@@ -120,7 +122,6 @@ jobs:
               </style>
           </resources>
           EOF
-      - uses: actions/checkout@v4
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
