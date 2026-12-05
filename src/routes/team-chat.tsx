@@ -1,0 +1,185 @@
+import { createFileRoute } from "@tanstack/react-router";
+import { useCallback, useEffect, useMemo, useState, type FormEvent } from "react";
+import { MessageCircle, Send, RefreshCw } from "lucide-react";
+import { Card, Page, PageHeader, Pill } from "@/components/app/ui";
+import { useAuth } from "@/lib/auth";
+import { useRole, roleLabels } from "@/lib/role";
+import { supabase } from "@/lib/supabase";
+import { pageHead } from "@/lib/seo";
+
+export const Route = createFileRoute("/team-chat")({
+  head: () => pageHead("دردشة الفريق", "مراسلات داخلية خاصة بين المدير وأعضاء الفريق."),
+  component: TeamChatPage,
+});
+
+type Contact = { user_id: string; display_name: string; role: "manager" | "supervisor" | "agent" };
+type ChatMessage = {
+  id: string;
+  company_id: string;
+  sender_id: string;
+  recipient_id: string;
+  body: string;
+  created_at: string;
+  read_at: string | null;
+};
+
+function TeamChatPage() {
+  const { membership, user } = useAuth();
+  const { role } = useRole();
+  const [contacts, setContacts] = useState<Contact[]>([]);
+  const [selectedId, setSelectedId] = useState("");
+  const [messages, setMessages] = useState<ChatMessage[]>([]);
+  const [unread, setUnread] = useState<Record<string, number>>({});
+  const [draft, setDraft] = useState("");
+  const [loading, setLoading] = useState(true);
+  const [sending, setSending] = useState(false);
+  const [error, setError] = useState("");
+  const [notice, setNotice] = useState("");
+
+  const selected = useMemo(() => contacts.find((item) => item.user_id === selectedId) ?? null, [contacts, selectedId]);
+
+  const loadContacts = useCallback(async () => {
+    if (!membership || !user) return;
+    const { data, error: queryError } = await supabase.rpc("get_internal_chat_contacts", { p_company_id: membership.companyId });
+    if (queryError) { setError(queryError.message); setLoading(false); return; }
+    const rows = (data ?? []) as Contact[];
+    setContacts(rows);
+    setSelectedId((current) => rows.some((item) => item.user_id === current) ? current : rows[0]?.user_id ?? "");
+    setError("");
+    setLoading(false);
+  }, [membership, user]);
+
+  const loadUnread = useCallback(async () => {
+    if (!membership || !user) return;
+    const { data, error: queryError } = await supabase.from("internal_chat_messages")
+      .select("sender_id")
+      .eq("company_id", membership.companyId)
+      .eq("recipient_id", user.id)
+      .is("read_at", null);
+    if (queryError) { setError(queryError.message); return; }
+    const counts: Record<string, number> = {};
+    for (const row of data ?? []) counts[row.sender_id] = (counts[row.sender_id] ?? 0) + 1;
+    setUnread(counts);
+  }, [membership, user]);
+
+  const loadMessages = useCallback(async (contactId: string) => {
+    if (!membership || !user || !contactId) { setMessages([]); return; }
+    const { data, error: queryError } = await supabase.from("internal_chat_messages")
+      .select("id,company_id,sender_id,recipient_id,body,created_at,read_at")
+      .eq("company_id", membership.companyId)
+      .or(`and(sender_id.eq.${user.id},recipient_id.eq.${contactId}),and(sender_id.eq.${contactId},recipient_id.eq.${user.id})`)
+      .order("created_at", { ascending: true })
+      .limit(300);
+    if (queryError) { setError(queryError.message); return; }
+    setMessages((data ?? []) as ChatMessage[]);
+    const { error: readError } = await supabase.from("internal_chat_messages")
+      .update({ read_at: new Date().toISOString() })
+      .eq("company_id", membership.companyId)
+      .eq("sender_id", contactId)
+      .eq("recipient_id", user.id)
+      .is("read_at", null);
+    if (readError) setError(readError.message);
+    else {
+      setUnread((current) => ({ ...current, [contactId]: 0 }));
+      void loadUnread();
+    }
+    setError((current) => current === queryError?.message ? "" : current);
+  }, [membership, user, loadUnread]);
+
+  useEffect(() => { void loadContacts(); void loadUnread(); }, [loadContacts, loadUnread]);
+  useEffect(() => { if (selectedId) void loadMessages(selectedId); else setMessages([]); }, [selectedId, loadMessages]);
+
+  useEffect(() => {
+    if (!membership || !user) return;
+    const channel = supabase.channel("team-chat-" + membership.companyId + "-" + user.id)
+      .on("postgres_changes", {
+        event: "*", schema: "public", table: "internal_chat_messages",
+        filter: "company_id=eq." + membership.companyId,
+      }, () => {
+        if (selectedId) void loadMessages(selectedId);
+        void loadUnread();
+      })
+      .subscribe();
+    return () => { void supabase.removeChannel(channel); };
+  }, [membership, user, selectedId, loadMessages, loadUnread]);
+
+  async function sendMessage(event: FormEvent) {
+    event.preventDefault();
+    const body = draft.trim();
+    if (!membership || !user || !selected || !body || sending) return;
+    setSending(true); setError(""); setNotice("");
+    const { error: sendError } = await supabase.from("internal_chat_messages").insert({
+      company_id: membership.companyId,
+      sender_id: user.id,
+      recipient_id: selected.user_id,
+      body,
+    });
+    if (sendError) setError(sendError.message);
+    else {
+      setDraft("");
+      await loadMessages(selected.user_id);
+      await loadUnread();
+    }
+    setSending(false);
+  }
+
+  const roleLabel = (value: string) => roleLabels[value as keyof typeof roleLabels] ?? "عضو فريق";
+  const totalUnread = Object.values(unread).reduce((sum, value) => sum + value, 0);
+
+  return <Page>
+    <div className="flex items-start justify-between gap-3">
+      <PageHeader title="دردشة الفريق" subtitle={role === "manager" ? "راسل الموظفين والمشرفين بشكل خاص من داخل التطبيق." : "محادثة خاصة مع إدارة الشركة."} />
+      <Pill tone={totalUnread ? "warning" : "success"}>{totalUnread} جديدة</Pill>
+    </div>
+    {error && <p role="alert" className="rounded-xl bg-destructive/10 px-3 py-2 text-xs text-destructive">{error}</p>}
+    <div className="grid min-h-[560px] gap-3 lg:grid-cols-[280px_minmax(0,1fr)]">
+      <Card className="min-h-0 p-3">
+        <div className="mb-3 flex items-center justify-between gap-2">
+          <p className="font-bold">جهات الاتصال</p>
+          <button type="button" onClick={() => { void loadContacts(); void loadUnread(); }} className="rounded-lg border p-2" aria-label="تحديث"><RefreshCw className="size-4"/></button>
+        </div>
+        {loading ? <p className="p-4 text-center text-sm text-muted-foreground">جارٍ تحميل الفريق...</p> :
+          contacts.length ? <div className="space-y-1">
+            {contacts.map((contact) => <button key={contact.user_id} type="button" onClick={() => setSelectedId(contact.user_id)}
+              className={`flex w-full items-center gap-3 rounded-xl p-3 text-start transition-colors ${selectedId === contact.user_id ? "bg-primary/10 ring-1 ring-primary/20" : "hover:bg-muted"}`}>
+              <span className="grid size-10 shrink-0 place-items-center rounded-full bg-secondary text-sm font-bold">{contact.display_name.slice(0, 1)}</span>
+              <span className="min-w-0 flex-1">
+                <span className="block truncate text-sm font-semibold">{contact.display_name}</span>
+                <span className="mt-1 block text-[11px] text-muted-foreground">{roleLabel(contact.role)}</span>
+              </span>
+              {!!unread[contact.user_id] && <span className="grid min-w-5 place-items-center rounded-full bg-primary px-1.5 py-1 text-[10px] font-bold text-primary-foreground">{unread[contact.user_id]}</span>}
+            </button>)}
+          </div> : <p className="py-8 text-center text-sm leading-6 text-muted-foreground">{role === "manager" ? "ماكو أعضاء فريق آخرين بعد. أضف موظفاً حتى تبدأ المحادثة." : "لا توجد جهة اتصال إدارية متاحة حالياً."}</p>}
+      </Card>
+
+      <Card className="flex min-h-[520px] min-w-0 flex-col p-0">
+        {selected ? <>
+          <div className="flex items-center gap-3 border-b p-4">
+            <span className="grid size-10 place-items-center rounded-full bg-secondary"><MessageCircle className="size-5"/></span>
+            <div className="min-w-0"><p className="truncate font-bold">{selected.display_name}</p><p className="text-xs text-muted-foreground">{roleLabel(selected.role)} · محادثة خاصة</p></div>
+          </div>
+          <div className="flex-1 space-y-3 overflow-y-auto p-4">
+            {messages.map((message) => {
+              const mine = message.sender_id === user?.id;
+              return <div key={message.id} className={`flex ${mine ? "justify-start" : "justify-end"}`}>
+                <div className={`max-w-[85%] rounded-2xl px-4 py-3 ${mine ? "rounded-br-sm bg-primary text-primary-foreground" : "rounded-bl-sm bg-muted text-foreground"}`}>
+                  <p className="whitespace-pre-wrap break-words text-sm leading-6">{message.body}</p>
+                  <p className={`mt-1 text-[10px] ${mine ? "text-primary-foreground/70" : "text-muted-foreground"}`}>{new Date(message.created_at).toLocaleString("ar-IQ", { hour: "2-digit", minute: "2-digit", day: "numeric", month: "short" })}{mine && message.read_at ? " · تمت القراءة" : ""}</p>
+                </div>
+              </div>;
+            })}
+            {!messages.length && <div className="grid h-full min-h-48 place-items-center text-center text-sm text-muted-foreground"><div><MessageCircle className="mx-auto mb-2 size-8 opacity-40"/><p>ابدأ المحادثة برسالة جديدة.</p></div></div>}
+          </div>
+          <form onSubmit={(event) => void sendMessage(event)} className="flex items-end gap-2 border-t p-3">
+            <textarea value={draft} onChange={(event) => setDraft(event.target.value)} rows={2} maxLength={4000}
+              placeholder="اكتب رسالتك..." className="max-h-36 min-h-12 flex-1 resize-y rounded-xl border bg-background px-3 py-3 text-sm outline-none focus:ring-2 focus:ring-primary/30"/>
+            <button type="submit" disabled={sending || !draft.trim()} className="grid size-12 shrink-0 place-items-center rounded-xl bg-primary text-primary-foreground disabled:opacity-50" aria-label="إرسال الرسالة">
+              <Send className="size-4"/>
+            </button>
+          </form>
+        </> : <div className="grid flex-1 place-items-center p-6 text-center text-sm text-muted-foreground"><div><MessageCircle className="mx-auto mb-3 size-10 opacity-40"/><p>{loading ? "جارٍ تحميل الدردشة..." : "اختر شخصاً من القائمة لبدء المحادثة."}</p></div></div>}
+      </Card>
+    </div>
+    <p className="text-xs leading-6 text-muted-foreground">المحادثات خاصة بين المدير وكل عضو من الفريق. الموظف والمشرف لا يستطيعان فتح محادثات الآخرين. الرسائل الجديدة تصل مباشرة عند اتصال التطبيق.</p>
+  </Page>;
+}
