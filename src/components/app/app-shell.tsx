@@ -8,7 +8,7 @@ import { roleLabels, useRole } from "@/lib/role";
 import { useAuth } from "@/lib/auth";
 import { supabase } from "@/lib/supabase";
 
-type NavPath = "/" | "/customers" | "/sales" | "/orders" | "/tasks" | "/notifications" | "/tickets" | "/content" | "/inbox" | "/handoff" | "/shifts" | "/attendance" | "/audit" | "/moderation" | "/companies" | "/employees" | "/team-chat" | "/command-center" | "/business-tools" | "/knowledge" | "/reports" | "/integrations" | "/settings" | "/leave" | "/subscription" | "/platform-admin";
+type NavPath = "/" | "/customers" | "/sales" | "/orders" | "/tasks" | "/notifications" | "/tickets" | "/content" | "/inbox" | "/handoff" | "/shifts" | "/attendance" | "/audit" | "/moderation" | "/companies" | "/employees" | "/team-chat" | "/command-center" | "/business-tools" | "/knowledge" | "/reports" | "/integrations" | "/settings" | "/leave" | "/subscription" | "/platform-admin" | "/debts";
 
 const groups: { label: string; items: { to: NavPath; label: string; icon: typeof Inbox; managerOnly?: boolean; platformAdminOnly?: boolean }[] }[] = [
   { label: "خدمة العملاء", items: [
@@ -34,6 +34,9 @@ const groups: { label: string; items: { to: NavPath; label: string; icon: typeof
     { to: "/tickets", label: "الشكاوى والتذاكر", icon: Headset },
     { to: "/audit", label: "سجل المراقبة", icon: ShieldCheck, managerOnly: true },
     { to: "/reports", label: "التقارير", icon: BarChart3 },
+  ]},
+  { label: "المالية", items: [
+    { to: "/debts", label: "الذمم", icon: Package },
   ]},
   { label: "الشركات والإعدادات", items: [
     { to: "/companies", label: "مساحات الشركات", icon: Building2 },
