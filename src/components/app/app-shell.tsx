@@ -7,12 +7,13 @@ import {
 import { roleLabels, useRole } from "@/lib/role";
 import { useAuth } from "@/lib/auth";
 
-type NavPath = "/" | "/customers" | "/sales" | "/orders" | "/tasks" | "/notifications" | "/tickets" | "/content" | "/inbox" | "/handoff" | "/shifts" | "/attendance" | "/audit" | "/moderation" | "/companies" | "/employees" | "/team-chat" | "/command-center" | "/knowledge" | "/reports" | "/integrations" | "/settings";
+type NavPath = "/" | "/customers" | "/sales" | "/orders" | "/tasks" | "/notifications" | "/tickets" | "/content" | "/inbox" | "/handoff" | "/shifts" | "/attendance" | "/audit" | "/moderation" | "/companies" | "/employees" | "/team-chat" | "/command-center" | "/business-tools" | "/knowledge" | "/reports" | "/integrations" | "/settings";
 
 const groups: { label: string; items: { to: NavPath; label: string; icon: typeof Inbox; managerOnly?: boolean }[] }[] = [
   { label: "خدمة العملاء", items: [
     { to: "/", label: "لوحة التحكم", icon: LayoutDashboard },
     { to: "/command-center", label: "مركز السيطرة", icon: Activity, managerOnly: true },
+    { to: "/business-tools", label: "أدوات إدارة الأعمال", icon: BarChart3, managerOnly: true },
     { to: "/customers", label: "إدارة الزبائن", icon: Users },
     { to: "/sales", label: "مسار المبيعات", icon: BarChart3 },
     { to: "/orders", label: "الطلبات والمبيعات", icon: ShoppingCart },
