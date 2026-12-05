@@ -1,0 +1,127 @@
+import { createFileRoute } from "@tanstack/react-router";
+import { useCallback, useEffect, useState } from "react";
+import { Card, Page, PageHeader, Pill } from "@/components/app/ui";
+import { useAuth } from "@/lib/auth";
+import { useRole } from "@/lib/role";
+import { supabase } from "@/lib/supabase";
+import { pageHead } from "@/lib/seo";
+
+export const Route = createFileRoute("/subscription")({
+  head: () => pageHead("الاشتراك", "حالة اشتراك الشركة وطلبات التجديد."),
+  component: SubscriptionPage,
+});
+
+type Subscription = { status: string; amount_iqd: number; starts_at: string; ends_at: string | null; trial_ends_at: string | null };
+type PaymentRequest = { id: string; amount_iqd: number; payment_reference: string | null; status: string; created_at: string; admin_note: string | null };
+const dateLabel = (value?: string | null) => value ? new Date(value).toLocaleDateString("ar-IQ", { year: "numeric", month: "long", day: "numeric" }) : "—";
+
+function SubscriptionPage() {
+  const { membership, user } = useAuth();
+  const { role } = useRole();
+  const [subscription, setSubscription] = useState<Subscription | null>(null);
+  const [requests, setRequests] = useState<PaymentRequest[]>([]);
+  const [reference, setReference] = useState("");
+  const [loading, setLoading] = useState(true);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+  const [notice, setNotice] = useState("");
+
+  const load = useCallback(async () => {
+    if (!membership) return;
+    setLoading(true);
+    const [subResult, requestResult] = await Promise.all([
+      supabase.from("company_subscriptions").select("status,amount_iqd,starts_at,ends_at,trial_ends_at").eq("company_id", membership.companyId).maybeSingle(),
+      supabase.from("subscription_payment_requests").select("id,amount_iqd,payment_reference,status,created_at,admin_note").eq("company_id", membership.companyId).order("created_at", { ascending: false }).limit(5),
+    ]);
+    if (subResult.error) setError("تعذر قراءة حالة الاشتراك: " + subResult.error.message);
+    else setSubscription(subResult.data as Subscription | null);
+    if (requestResult.error) setError((current) => current || "تعذر قراءة طلبات التجديد: " + requestResult.error.message);
+    else setRequests((requestResult.data ?? []) as PaymentRequest[]);
+    setLoading(false);
+  }, [membership?.companyId]);
+
+  useEffect(() => { void load(); }, [load]);
+
+  async function requestRenewal() {
+    if (!membership || !user || role !== "manager") return;
+    setBusy(true); setError(""); setNotice("");
+    const pending = requests.some((item) => item.status === "pending");
+    if (pending) {
+      setError("لديك طلب تجديد قيد المراجعة بالفعل.");
+      setBusy(false);
+      return;
+    }
+    const { error: insertError } = await supabase.from("subscription_payment_requests").insert({
+      company_id: membership.companyId,
+      requested_by: user.id,
+      payment_reference: reference.trim() || null,
+    });
+    if (insertError) setError("تعذر إرسال الطلب: " + insertError.message);
+    else {
+      setNotice("وصل طلبك إلى إدارة المنصة. الاشتراك لا يتفعّل إلا بعد التحقق من الدفع واعتماده.");
+      setReference("");
+      await load();
+    }
+    setBusy(false);
+  }
+
+  const now = Date.now();
+  const isTrial = subscription?.status === "trial" && !!subscription.trial_ends_at && new Date(subscription.trial_ends_at).getTime() > now;
+  const isPaid = subscription?.status === "active" && !!subscription.ends_at && new Date(subscription.ends_at).getTime() > now;
+  const statusText = isTrial ? "فترة تجريبية" : isPaid ? "اشتراك فعال" : subscription ? "منتهي أو موقوف" : "غير مهيأ";
+  const statusTone = isTrial || isPaid ? "success" : "warning";
+  const expiry = isTrial ? subscription?.trial_ends_at : subscription?.ends_at;
+  const hasPending = requests.some((item) => item.status === "pending");
+
+  return (
+    <Page>
+      <PageHeader title="اشتراك الشركة" subtitle={"إدارة اشتراك مساحة " + (membership?.companyName ?? "") + " — الاشتراك على الشركة ويشمل موظفيها."} />
+      {error && <p role="alert" className="rounded-xl bg-destructive/10 p-3 text-xs text-destructive">{error}</p>}
+      {notice && <p role="status" className="rounded-xl bg-success-soft p-3 text-xs leading-6 text-success">{notice}</p>}
+      {loading ? <Card><p className="text-sm text-muted-foreground">جارٍ تحميل بيانات الاشتراك...</p></Card> : (
+        <>
+          <Card className="space-y-4">
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <div><p className="text-xs text-muted-foreground">الباقة الحالية</p><h2 className="mt-1 text-xl font-bold">باقة الإطلاق</h2></div>
+              <Pill tone={statusTone}>{statusText}</Pill>
+            </div>
+            <div className="rounded-2xl bg-secondary/60 p-4">
+              <p className="text-xs text-muted-foreground">السعر الشهري للشركة</p>
+              <p className="mt-1 text-3xl font-black tabular-nums">10,000 <span className="text-base font-semibold">د.ع</span></p>
+              <p className="mt-1 text-xs text-muted-foreground">اشتراك واحد للشركة، وليس لكل موظف.</p>
+            </div>
+            <div className="grid gap-3 sm:grid-cols-2">
+              <div className="rounded-xl border p-3"><p className="text-xs text-muted-foreground">تاريخ البداية</p><p className="mt-1 text-sm font-semibold">{dateLabel(subscription?.starts_at)}</p></div>
+              <div className="rounded-xl border p-3"><p className="text-xs text-muted-foreground">{isTrial ? "نهاية الفترة التجريبية" : "تاريخ الانتهاء"}</p><p className="mt-1 text-sm font-semibold">{dateLabel(expiry)}</p></div>
+            </div>
+            <ul className="space-y-2 text-sm text-muted-foreground">
+              <li>• إدارة الموظفين والصلاحيات ضمن مساحة الشركة.</li>
+              <li>• استخدام مساحة عمل الشركة حسب الميزات المتاحة فعلياً.</li>
+              <li>• التجديد شهرياً بعد مراجعة الدفع من إدارة المنصة.</li>
+            </ul>
+          </Card>
+          <Card className="space-y-3">
+            <div><h2 className="font-bold">طلب تجديد الاشتراك</h2><p className="mt-1 text-xs leading-6 text-muted-foreground">حالياً الدفع اليدوي قيد التنظيم. تواصل مع إدارة المنصة لمعرفة طريقة الدفع قبل إرسال الطلب.</p></div>
+            <label className="block text-xs font-semibold">رقم وصل الدفع أو مرجع التحويل (اختياري)
+              <input value={reference} onChange={(event) => setReference(event.target.value)} maxLength={120} placeholder="اكتب رقم الوصل إذا دفعت مسبقاً" className="mt-2 w-full rounded-xl border bg-background px-3 py-3 text-sm font-normal"/>
+            </label>
+            <button type="button" disabled={busy || role !== "manager" || hasPending} onClick={() => void requestRenewal()} className="w-full rounded-xl bg-primary px-4 py-3 text-sm font-bold text-primary-foreground disabled:opacity-50">
+              {busy ? "جارٍ إرسال الطلب..." : hasPending ? "طلبك قيد المراجعة" : "إرسال طلب تجديد شهر — 10,000 د.ع"}
+            </button>
+            {role !== "manager" && <p className="text-xs text-muted-foreground">إرسال طلب التجديد متاح لمدير الشركة فقط.</p>}
+            <p className="text-[11px] leading-5 text-muted-foreground">إرسال الطلب لا يسحب أموالاً ولا يفعّل الاشتراك تلقائياً. لا توجد بوابة دفع مرتبطة حالياً.</p>
+          </Card>
+          <Card className="space-y-3">
+            <h2 className="font-bold">سجل طلبات التجديد</h2>
+            {requests.length === 0 ? <p className="text-xs text-muted-foreground">لا توجد طلبات سابقة.</p> : requests.map((item) => (
+              <div key={item.id} className="flex flex-wrap items-center justify-between gap-2 border-b pb-3 last:border-0 last:pb-0">
+                <div><p className="text-sm font-semibold">{item.amount_iqd.toLocaleString("en-US")} د.ع</p><p className="text-[11px] text-muted-foreground">{dateLabel(item.created_at)}{item.payment_reference ? " • " + item.payment_reference : ""}</p>{item.admin_note && <p className="mt-1 text-xs text-destructive">{item.admin_note}</p>}</div>
+                <Pill tone={item.status === "approved" ? "success" : item.status === "rejected" ? "danger" : "warning"}>{item.status === "approved" ? "مقبول" : item.status === "rejected" ? "مرفوض" : "قيد المراجعة"}</Pill>
+              </div>
+            ))}
+          </Card>
+        </>
+      )}
+    </Page>
+  );
+}
