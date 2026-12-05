@@ -16,6 +16,7 @@ import { AppShell } from "@/components/app/app-shell";
 import { RoleProvider } from "@/lib/role";
 import { AuthProvider } from "@/lib/auth";
 import { AuthGate } from "@/components/app/auth-gate";
+import { SubscriptionGate } from "@/components/app/subscription-gate";
 
 function NotFoundComponent() {
   return (
@@ -134,9 +135,11 @@ function RootComponent() {
       <AuthProvider>
         <RoleProvider>
           <AuthGate>
-            <AppShell>
-              <Outlet />
-            </AppShell>
+            <SubscriptionGate>
+              <AppShell>
+                <Outlet />
+              </AppShell>
+            </SubscriptionGate>
           </AuthGate>
         </RoleProvider>
       </AuthProvider>
