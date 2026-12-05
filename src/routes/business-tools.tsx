@@ -1,0 +1,181 @@
+import { createFileRoute } from "@tanstack/react-router";
+import { useCallback, useEffect, useState } from "react";
+import { Card, Page, PageHeader, Pill, SectionTitle } from "@/components/app/ui";
+import { useAuth } from "@/lib/auth";
+import { useRole } from "@/lib/role";
+import { supabase } from "@/lib/supabase";
+import { pageHead } from "@/lib/seo";
+
+export const Route = createFileRoute("/business-tools")({
+  head: () => pageHead("أدوات إدارة الأعمال", "المخزون والعمولات والمنافسون والتقارير والقرارات."),
+  component: BusinessToolsPage,
+});
+
+type Product = { id: string; name: string; stock_quantity: number; low_stock_threshold: number; price: number; currency_code: string };
+type Member = { user_id: string; display_name: string };
+type Competitor = { id: string; name: string; category: string | null };
+type Commission = { id: string; user_id: string; basis_amount: number; rate_percent: number; commission_amount: number; currency_code: string; status: string; created_at: string };
+type Decision = { id: string; title: string; rationale: string | null; priority: string; status: string; created_at: string };
+type Metric = { id: string; platform: string; page_name: string; measured_on: string; followers: number; reach: number; engagement: number; messages: number; ad_spend: number; currency_code: string };
+type Expense = { id: string; title: string; amount: number; currency_code: string; frequency: string; next_due_date: string };
+
+function BusinessToolsPage() {
+  const { membership } = useAuth();
+  const { role } = useRole();
+  const manager = role === "manager";
+  const canOperate = manager || role === "supervisor";
+  const [products,setProducts] = useState<Product[]>([]);
+  const [members,setMembers] = useState<Member[]>([]);
+  const [competitors,setCompetitors] = useState<Competitor[]>([]);
+  const [commissions,setCommissions] = useState<Commission[]>([]);
+  const [decisions,setDecisions] = useState<Decision[]>([]);
+  const [metrics,setMetrics] = useState<Metric[]>([]);
+  const [expenses,setExpenses] = useState<Expense[]>([]);
+  const [busy,setBusy] = useState(false);
+  const [error,setError] = useState("");
+  const [notice,setNotice] = useState("");
+  const [productId,setProductId] = useState("");
+  const [stockDelta,setStockDelta] = useState("");
+  const [stockReason,setStockReason] = useState("");
+  const [memberId,setMemberId] = useState("");
+  const [commissionRate,setCommissionRate] = useState("5");
+  const [commissionBasis,setCommissionBasis] = useState("");
+  const [commissionCurrency,setCommissionCurrency] = useState("IQD");
+  const [competitorName,setCompetitorName] = useState("");
+  const [competitorCategory,setCompetitorCategory] = useState("");
+  const [competitorUrl,setCompetitorUrl] = useState("");
+  const [observationCompetitor,setObservationCompetitor] = useState("");
+  const [observationTitle,setObservationTitle] = useState("");
+  const [observationDetails,setObservationDetails] = useState("");
+  const [observationType,setObservationType] = useState("offer");
+  const [pageName,setPageName] = useState("");
+  const [platform,setPlatform] = useState("facebook");
+  const [followers,setFollowers] = useState("0");
+  const [reach,setReach] = useState("0");
+  const [engagement,setEngagement] = useState("0");
+  const [messages,setMessages] = useState("0");
+  const [adSpend,setAdSpend] = useState("0");
+  const [expenseTitle,setExpenseTitle] = useState("");
+  const [expenseAmount,setExpenseAmount] = useState("");
+  const [expenseFrequency,setExpenseFrequency] = useState("monthly");
+  const [expenseDate,setExpenseDate] = useState(new Date().toISOString().slice(0,10));
+  const [decisionTitle,setDecisionTitle] = useState("");
+  const [decisionRationale,setDecisionRationale] = useState("");
+  const [decisionPriority,setDecisionPriority] = useState("normal");
+
+  const load = useCallback(async () => {
+    if (!membership) return;
+    const companyId = membership.companyId;
+    const [p,m,c,co,d,pm,re] = await Promise.all([
+      supabase.from("products").select("id,name,stock_quantity,low_stock_threshold,price,currency_code").eq("company_id",companyId).order("name"),
+      supabase.from("company_members").select("user_id").eq("company_id",companyId),
+      supabase.from("competitor_profiles").select("id,name,category").eq("company_id",companyId).order("created_at",{ascending:false}),
+      supabase.from("employee_commissions").select("id,user_id,basis_amount,rate_percent,commission_amount,currency_code,status,created_at").eq("company_id",companyId).order("created_at",{ascending:false}).limit(30),
+      supabase.from("manager_decision_items").select("id,title,rationale,priority,status,created_at").eq("company_id",companyId).order("created_at",{ascending:false}).limit(30),
+      supabase.from("page_performance_snapshots").select("id,platform,page_name,measured_on,followers,reach,engagement,messages,ad_spend,currency_code").eq("company_id",companyId).order("measured_on",{ascending:false}).limit(20),
+      manager ? supabase.from("recurring_company_expenses").select("id,title,amount,currency_code,frequency,next_due_date").eq("company_id",companyId).eq("is_active",true).order("next_due_date") : Promise.resolve({data:[],error:null}),
+    ]);
+    const firstError = p.error || m.error || c.error || co.error || d.error || pm.error || re.error;
+    if (firstError) { setError(firstError.message); return; }
+    setProducts((p.data ?? []) as Product[]);
+    setCompetitors((c.data ?? []) as Competitor[]);
+    setCommissions((co.data ?? []) as Commission[]);
+    setDecisions((d.data ?? []) as Decision[]);
+    setMetrics((pm.data ?? []) as Metric[]);
+    setExpenses((re.data ?? []) as Expense[]);
+    const ids=(m.data ?? []).map(x=>x.user_id);
+    if(ids.length){
+      const {data:profiles,error:profileError}=await supabase.from("profiles").select("id,display_name").in("id",ids);
+      if(profileError) setError(profileError.message);
+      else setMembers(ids.map(id=>({user_id:id,display_name:profiles?.find(x=>x.id===id)?.display_name ?? id.slice(0,8)})));
+    } else setMembers([]);
+  },[membership,manager]);
+
+  useEffect(()=>{void load();},[load]);
+  const saveRecord = async (kind:string,payload:Record<string,unknown>) => {
+    if(!membership) return;
+    setBusy(true);setError("");setNotice("");
+    const {error:e}=await supabase.rpc("create_business_tool_record",{p_table:kind,p_company_id:membership.companyId,p_payload:payload});
+    if(e) setError(e.message); else {setNotice("تم حفظ السجل.");await load();}
+    setBusy(false);
+  };
+  async function stockSubmit(e:React.FormEvent){
+    e.preventDefault();if(!membership)return;
+    setBusy(true);setError("");setNotice("");
+    const {error:e2}=await supabase.rpc("record_inventory_movement",{p_company_id:membership.companyId,p_product_id:productId,p_quantity_delta:Number(stockDelta),p_reason:stockReason});
+    if(e2)setError(e2.message);else{setNotice("تم تحديث المخزون وتسجيل الحركة.");setStockDelta("");setStockReason("");await load();}
+    setBusy(false);
+  }
+  async function commissionRateSubmit(e:React.FormEvent){
+    e.preventDefault();if(!membership||!memberId)return;
+    setBusy(true);setError("");setNotice("");
+    const {error:e2}=await supabase.rpc("set_employee_commission_rule",{p_company_id:membership.companyId,p_user_id:memberId,p_rate_percent:Number(commissionRate)});
+    if(e2)setError(e2.message);else setNotice("تم حفظ نسبة العمولة للموظف.");
+    setBusy(false);
+  }
+  async function commissionSubmit(e:React.FormEvent){
+    e.preventDefault();if(!membership||!memberId)return;
+    setBusy(true);setError("");setNotice("");
+    const {error:e2}=await supabase.rpc("create_employee_commission",{p_company_id:membership.companyId,p_user_id:memberId,p_basis_amount:Number(commissionBasis),p_currency_code:commissionCurrency,p_note:"تسجيل يدوي تجريبي"});
+    if(e2)setError(e2.message);else{setNotice("تم احتساب العمولة وتسجيلها.");setCommissionBasis("");await load();}
+    setBusy(false);
+  }
+  async function decide(id:string,status:"approved"|"rejected"|"done"){
+    setBusy(true);setError("");const {data,error:e}=await supabase.rpc("decide_business_item",{p_id:id,p_status:status,p_note:null});
+    if(e||!data)setError(e?.message ?? "تعذر تحديث القرار.");else{setNotice("تم تحديث القرار.");await load();}setBusy(false);
+  }
+  const field="w-full min-w-0 rounded-xl border bg-background px-3 py-3 text-sm";
+  const btn="rounded-xl bg-primary px-4 py-3 text-sm font-semibold text-primary-foreground disabled:opacity-50";
+  const lowStock=products.filter(p=>Number(p.stock_quantity)<=Number(p.low_stock_threshold));
+  const money=(n:number,c:string)=>Number(n).toLocaleString("en-US")+" "+c;
+  return <Page>
+    <PageHeader title="أدوات إدارة الأعمال" subtitle="مركز تجريبي للمخزون والعمولات والمنافسين والتقارير والمصروفات والقرارات."/>
+    <div className="rounded-xl border border-dashed p-3 text-xs text-muted-foreground">كل البيانات هنا تجريبية وتحتاج اختباراً عملياً مع حسابات الشركة. مقارنة المنافسين ومؤشرات الصفحات تُسجل يدوياً حالياً، وليست مراقبة تلقائية أو ربطاً مباشراً بالمنصات.</div>
+    {error&&<p role="alert" className="rounded-xl bg-destructive/10 p-3 text-sm text-destructive">{error}</p>}
+    {notice&&<p role="status" className="rounded-xl bg-success-soft p-3 text-sm text-success">{notice}</p>}
+    <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+      <Card><p className="text-xs text-muted-foreground">المنتجات</p><p className="mt-1 text-2xl font-bold">{products.length}</p></Card>
+      <Card><p className="text-xs text-muted-foreground">تنبيهات انخفاض المخزون</p><p className="mt-1 text-2xl font-bold">{lowStock.length}</p></Card>
+      <Card><p className="text-xs text-muted-foreground">سجلات العمولات</p><p className="mt-1 text-2xl font-bold">{commissions.length}</p></Card>
+      <Card><p className="text-xs text-muted-foreground">قرارات بانتظار الموافقة</p><p className="mt-1 text-2xl font-bold">{decisions.filter(x=>x.status==="pending").length}</p></Card>
+    </div>
+    <Card>
+      <SectionTitle title="إدارة المخزون" hint="إضافة أو سحب كمية مع سبب موثق"/>
+      <div className="mb-3 space-y-2">{lowStock.map(p=><div key={p.id} className="flex justify-between rounded-lg bg-warning/10 px-3 py-2 text-xs"><span>{p.name} · الحد {p.low_stock_threshold}</span><strong>{p.stock_quantity} متبقي</strong></div>)}{!lowStock.length&&<p className="text-xs text-muted-foreground">لا توجد منتجات تحت حد التنبيه.</p>}</div>
+      {canOperate&&<form onSubmit={stockSubmit} className="grid gap-2 sm:grid-cols-2">
+        <select required value={productId} onChange={e=>setProductId(e.target.value)} className={field}><option value="">اختر المنتج</option>{products.map(p=><option key={p.id} value={p.id}>{p.name} · المتوفر {p.stock_quantity}</option>)}</select>
+        <input required type="number" step="0.01" value={stockDelta} onChange={e=>setStockDelta(e.target.value)} placeholder="الكمية (+ إضافة / - سحب)" className={field}/>
+        <input required value={stockReason} onChange={e=>setStockReason(e.target.value)} maxLength={300} placeholder="سبب الحركة" className={field}/>
+        <button disabled={busy||!products.length} className={btn}>تسجيل حركة المخزون</button>
+      </form>}
+      <div className="mt-4 overflow-x-auto"><table className="w-full min-w-[440px] text-right text-xs"><thead><tr className="border-b text-muted-foreground"><th className="p-2">المنتج</th><th className="p-2">المتوفر</th><th className="p-2">حد التنبيه</th><th className="p-2">الحالة</th></tr></thead><tbody>{products.map(p=><tr key={p.id} className="border-b"><td className="p-2">{p.name}</td><td className="p-2">{p.stock_quantity}</td><td className="p-2">{p.low_stock_threshold}</td><td className="p-2"><Pill tone={Number(p.stock_quantity)<=Number(p.low_stock_threshold)?"warning":"success"}>{Number(p.stock_quantity)<=Number(p.low_stock_threshold)?"منخفض":"متوفر"}</Pill></td></tr>)}</tbody></table></div>
+    </Card>
+    <Card>
+      <SectionTitle title="عمولات الموظفين" hint="تحديد نسبة ثم تسجيل مبلغ أساس لحساب العمولة"/>
+      {canOperate&&<><form onSubmit={commissionRateSubmit} className="grid gap-2 sm:grid-cols-3"><select required value={memberId} onChange={e=>setMemberId(e.target.value)} className={field}><option value="">اختر الموظف</option>{members.map(m=><option key={m.user_id} value={m.user_id}>{m.display_name}</option>)}</select><input required type="number" min="0" max="100" step="0.001" value={commissionRate} onChange={e=>setCommissionRate(e.target.value)} placeholder="النسبة %" className={field}/><button disabled={busy||!manager} className={btn}>حفظ النسبة (مدير)</button></form><form onSubmit={commissionSubmit} className="mt-3 grid gap-2 sm:grid-cols-3"><input required type="number" min="0.01" step="0.01" value={commissionBasis} onChange={e=>setCommissionBasis(e.target.value)} placeholder="قيمة المبيعات/الأساس" className={field}/><select value={commissionCurrency} onChange={e=>setCommissionCurrency(e.target.value)} className={field}><option value="IQD">IQD</option><option value="USD">USD</option></select><button disabled={busy||!memberId} className={btn}>احتساب عمولة</button></form></>}
+      <div className="mt-4 space-y-2">{commissions.map(c=><div key={c.id} className="flex justify-between gap-2 rounded-lg border p-3 text-xs"><span>{members.find(m=>m.user_id===c.user_id)?.display_name??"موظف"} · {c.rate_percent}% · {c.status}</span><strong>{money(c.commission_amount,c.currency_code)}</strong></div>)}{!commissions.length&&<p className="text-xs text-muted-foreground">لا توجد عمولات مسجلة.</p>}</div>
+    </Card>
+    <Card>
+      <SectionTitle title="مراقبة المنافسين" hint="تسجيل المنافسين والعروض والأسعار التي يرصدها الفريق"/>
+      {canOperate&&<form onSubmit={e=>{e.preventDefault();void saveRecord("competitor",{name:competitorName,category:competitorCategory,channel_url:competitorUrl});setCompetitorName("");setCompetitorCategory("");setCompetitorUrl("");}} className="grid gap-2 sm:grid-cols-2"><input required value={competitorName} onChange={e=>setCompetitorName(e.target.value)} placeholder="اسم المنافس" className={field}/><input value={competitorCategory} onChange={e=>setCompetitorCategory(e.target.value)} placeholder="المجال" className={field}/><input value={competitorUrl} onChange={e=>setCompetitorUrl(e.target.value)} placeholder="رابط الصفحة (اختياري)" className={field}/><button disabled={busy} className={btn}>إضافة منافس</button></form>}
+      {canOperate&&competitors.length>0&&<form onSubmit={e=>{e.preventDefault();void saveRecord("competitor_observation",{competitor_id:observationCompetitor,observation_type:observationType,title:observationTitle,details:observationDetails});setObservationTitle("");setObservationDetails("");}} className="mt-3 grid gap-2 sm:grid-cols-2"><select required value={observationCompetitor} onChange={e=>setObservationCompetitor(e.target.value)} className={field}><option value="">اختر المنافس</option>{competitors.map(c=><option key={c.id} value={c.id}>{c.name}</option>)}</select><select value={observationType} onChange={e=>setObservationType(e.target.value)} className={field}><option value="offer">عرض</option><option value="price">سعر</option><option value="content">محتوى</option><option value="service">خدمة</option><option value="other">أخرى</option></select><input required value={observationTitle} onChange={e=>setObservationTitle(e.target.value)} placeholder="عنوان الملاحظة" className={field}/><input value={observationDetails} onChange={e=>setObservationDetails(e.target.value)} placeholder="تفاصيل" className={field}/><button disabled={busy} className={btn}>حفظ الملاحظة</button></form>}
+      <div className="mt-3 flex flex-wrap gap-2">{competitors.map(c=><Pill key={c.id}>{c.name}{c.category?" · "+c.category:""}</Pill>)}{!competitors.length&&<p className="text-xs text-muted-foreground">لم تتم إضافة منافسين بعد.</p>}</div>
+    </Card>
+    <Card>
+      <SectionTitle title="تقارير أداء الصفحات" hint="لقطات أداء يضيفها المدير أو المشرف يدوياً"/>
+      {canOperate&&<form onSubmit={e=>{e.preventDefault();void saveRecord("page_metric",{platform,page_name:pageName,followers,reach,engagement,messages,ad_spend:adSpend,currency_code:"IQD"});}} className="grid gap-2 sm:grid-cols-2"><select value={platform} onChange={e=>setPlatform(e.target.value)} className={field}><option value="facebook">Facebook</option><option value="instagram">Instagram</option><option value="tiktok">TikTok</option><option value="other">أخرى</option></select><input required value={pageName} onChange={e=>setPageName(e.target.value)} placeholder="اسم الصفحة" className={field}/>{[[followers,setFollowers,"المتابعون"],[reach,setReach,"الوصول"],[engagement,setEngagement,"التفاعل"],[messages,setMessages,"الرسائل"],[adSpend,setAdSpend,"الإنفاق الإعلاني IQD"]].map(([v,set,label]:any)=><input key={label} type="number" min="0" value={v} onChange={e=>set(e.target.value)} placeholder={label} className={field}/>)}<button disabled={busy} className={btn}>حفظ تقرير الأداء</button></form>}
+      <div className="mt-4 space-y-2">{metrics.map(m=><div key={m.id} className="rounded-lg border p-3 text-xs"><div className="flex justify-between"><strong>{m.page_name} · {m.platform}</strong><span>{m.measured_on}</span></div><p className="mt-2 text-muted-foreground">متابعون {m.followers} · وصول {m.reach} · تفاعل {m.engagement} · رسائل {m.messages} · إعلان {money(m.ad_spend,m.currency_code)}</p></div>)}{!metrics.length&&<p className="text-xs text-muted-foreground">لا توجد تقارير بعد.</p>}</div>
+    </Card>
+    {manager&&<Card><SectionTitle title="المصروفات المتكررة" hint="جدولة الإيجار والرواتب والإنترنت وغيرها"/>
+      <form onSubmit={e=>{e.preventDefault();void saveRecord("recurring_expense",{title:expenseTitle,amount:expenseAmount,currency_code:"IQD",frequency:expenseFrequency,next_due_date:expenseDate});setExpenseTitle("");setExpenseAmount("");}} className="grid gap-2 sm:grid-cols-2"><input required value={expenseTitle} onChange={e=>setExpenseTitle(e.target.value)} placeholder="اسم المصروف" className={field}/><input required type="number" min="0.01" step="0.01" value={expenseAmount} onChange={e=>setExpenseAmount(e.target.value)} placeholder="المبلغ بالدينار" className={field}/><select value={expenseFrequency} onChange={e=>setExpenseFrequency(e.target.value)} className={field}><option value="weekly">أسبوعي</option><option value="monthly">شهري</option><option value="yearly">سنوي</option></select><input required type="date" value={expenseDate} onChange={e=>setExpenseDate(e.target.value)} className={field}/><button disabled={busy} className={btn}>إضافة مصروف متكرر</button></form>
+      <div className="mt-3 space-y-2">{expenses.map(x=><div key={x.id} className="flex justify-between rounded-lg border p-3 text-xs"><span>{x.title} · {x.frequency} · الاستحقاق {x.next_due_date}</span><strong>{money(x.amount,x.currency_code)}</strong></div>)}{!expenses.length&&<p className="text-xs text-muted-foreground">لا توجد مصروفات مجدولة.</p>}</div>
+    </Card>}
+    <Card><SectionTitle title="الشكاوى" hint="نظام التذاكر الحالي معتمد لمعالجة الشكاوى"/>
+      <a href="/tickets" className="inline-block text-sm font-semibold text-primary">فتح مركز الشكاوى والتذاكر ←</a>
+    </Card>
+    {manager&&<Card><SectionTitle title="مركز قرارات المدير" hint="تسجيل القرارات ومراجعتها والموافقة عليها"/>
+      <form onSubmit={e=>{e.preventDefault();void saveRecord("decision",{title:decisionTitle,rationale:decisionRationale,priority:decisionPriority});setDecisionTitle("");setDecisionRationale("");}} className="grid gap-2 sm:grid-cols-2"><input required value={decisionTitle} onChange={e=>setDecisionTitle(e.target.value)} placeholder="عنوان القرار المقترح" className={field}/><select value={decisionPriority} onChange={e=>setDecisionPriority(e.target.value)} className={field}><option value="normal">عادي</option><option value="high">مهم</option><option value="urgent">عاجل</option></select><textarea value={decisionRationale} onChange={e=>setDecisionRationale(e.target.value)} placeholder="الأسباب والتفاصيل" className={field}/><button disabled={busy} className={btn}>إضافة إلى قائمة القرارات</button></form>
+      <div className="mt-4 space-y-2">{decisions.map(d=><div key={d.id} className="rounded-lg border p-3"><div className="flex flex-wrap justify-between gap-2 text-xs"><strong>{d.title}</strong><Pill tone={d.status==="approved"||d.status==="done"?"success":d.status==="rejected"?"danger":"warning"}>{d.status==="pending"?"بانتظار القرار":d.status==="approved"?"موافق عليه":d.status==="rejected"?"مرفوض":"منجز"}</Pill></div>{d.rationale&&<p className="mt-2 text-xs text-muted-foreground">{d.rationale}</p>}{d.status==="pending"&&<div className="mt-3 flex gap-2"><button disabled={busy} onClick={()=>void decide(d.id,"approved")} className="rounded-lg bg-success/10 px-3 py-2 text-xs">موافقة</button><button disabled={busy} onClick={()=>void decide(d.id,"rejected")} className="rounded-lg bg-destructive/10 px-3 py-2 text-xs">رفض</button></div>}</div>)}{!decisions.length&&<p className="text-xs text-muted-foreground">لا توجد قرارات مسجلة.</p>}</div>
+    </Card>}
+  </Page>;
+}
