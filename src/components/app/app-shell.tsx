@@ -1,13 +1,13 @@
 import { Link, useRouterState } from "@tanstack/react-router";
 import { useEffect, useState, type ReactNode } from "react";
 import {
-  LayoutDashboard, Inbox, Bot, CalendarClock, ShieldCheck, MessageSquareWarning, Building2, Users, UserPlus, ShoppingCart, ClipboardList, Bell, Headset, MapPinCheck,
+  LayoutDashboard, Inbox, Bot, CalendarClock, ShieldCheck, MessageSquareWarning, Building2, Users, UserPlus, ShoppingCart, ClipboardList, Bell, Headset, MapPinCheck, MessageCircle,
   BookOpen, BarChart3, Settings, Plug, Menu, X,
 } from "lucide-react";
 import { roleLabels, useRole } from "@/lib/role";
 import { useAuth } from "@/lib/auth";
 
-type NavPath = "/" | "/customers" | "/sales" | "/orders" | "/tasks" | "/notifications" | "/tickets" | "/content" | "/inbox" | "/handoff" | "/shifts" | "/attendance" | "/audit" | "/moderation" | "/companies" | "/employees" | "/knowledge" | "/reports" | "/integrations" | "/settings";
+type NavPath = "/" | "/customers" | "/sales" | "/orders" | "/tasks" | "/notifications" | "/tickets" | "/content" | "/inbox" | "/handoff" | "/shifts" | "/attendance" | "/audit" | "/moderation" | "/companies" | "/employees" | "/team-chat" | "/knowledge" | "/reports" | "/integrations" | "/settings";
 
 const groups: { label: string; items: { to: NavPath; label: string; icon: typeof Inbox; managerOnly?: boolean }[] }[] = [
   { label: "خدمة العملاء", items: [
@@ -24,6 +24,7 @@ const groups: { label: string; items: { to: NavPath; label: string; icon: typeof
     { to: "/shifts", label: "الورديات والتوزيع", icon: CalendarClock },
     { to: "/employees", label: "إضافة موظف", icon: UserPlus },
     { to: "/attendance", label: "الحضور والانصراف GPS", icon: MapPinCheck },
+    { to: "/team-chat", label: "دردشة الفريق", icon: MessageCircle },
     { to: "/tasks", label: "إدارة المهام", icon: ClipboardList },
     { to: "/notifications", label: "التنبيهات", icon: Bell },
     { to: "/tickets", label: "الشكاوى والتذاكر", icon: Headset },
@@ -40,7 +41,7 @@ const groups: { label: string; items: { to: NavPath; label: string; icon: typeof
 
 function Sidebar({ onNavigate }: { onNavigate?: () => void }) {
   const { role } = useRole();
-  const employeePaths: NavPath[] = ["/", "/customers", "/sales", "/orders", "/inbox", "/handoff", "/shifts", "/attendance", "/tasks", "/notifications", "/tickets"];
+  const employeePaths: NavPath[] = ["/", "/customers", "/sales", "/orders", "/inbox", "/handoff", "/shifts", "/attendance", "/team-chat", "/tasks", "/notifications", "/tickets"];
   const visibleGroups = role === "agent" ? groups.map((group) => ({ ...group, items: group.items.filter((item) => employeePaths.includes(item.to)) })).filter((group) => group.items.length > 0) : groups;
   return <div className="flex h-full flex-col overflow-y-auto px-4 py-6">
     <div className="flex items-center gap-3 px-2">
