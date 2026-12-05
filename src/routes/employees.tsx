@@ -18,7 +18,6 @@ function AddEmployeePage() {
   const [username, setUsername] = useState("");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
-  const [memberRole, setMemberRole] = useState<"agent" | "supervisor">("agent");
   const [employeeType, setEmployeeType] = useState<"electronic" | "onsite">("onsite");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
@@ -26,7 +25,7 @@ function AddEmployeePage() {
 
   async function submit(event: React.FormEvent) {
     event.preventDefault();
-    if (!membership || !["manager", "supervisor"].includes(role)) return;
+    if (!membership || role !== "manager") return;
     setBusy(true); setError(""); setNotice("");
     try {
       const { data, error: invokeError } = await supabase.functions.invoke("create-company-member", {
@@ -36,8 +35,8 @@ function AddEmployeePage() {
           email: email.trim() || null,
           password,
           displayName: name.trim(),
-          role: memberRole,
-          employeeType: memberRole === "agent" ? employeeType : "onsite",
+          role: "agent",
+          employeeType,
         },
       });
       if (invokeError) {
@@ -55,8 +54,8 @@ function AddEmployeePage() {
       } else if (data?.error) {
         setError(data.error);
       } else {
-        setNotice(`تم إنشاء الحساب بنجاح (${memberRole === "supervisor" ? "مشرف" : employeeType === "electronic" ? "موظف أونلاين" : "موظف حضوري"}). اسم المستخدم: ${username.trim().toLowerCase()} — سلّم الموظف كلمة المرور بشكل آمن.`);
-        setName(""); setUsername(""); setEmail(""); setPassword(""); setMemberRole("agent"); setEmployeeType("onsite");
+        setNotice(`تم إنشاء حساب الموظف بنجاح (${employeeType === "electronic" ? "موظف أونلاين" : "موظف حضوري"}). اسم المستخدم: ${username.trim().toLowerCase()} — سلّم الموظف كلمة المرور بشكل آمن.`);
+        setName(""); setUsername(""); setEmail(""); setPassword(""); setEmployeeType("onsite");
       }
     } catch (err) {
       setError(err instanceof Error ? err.message : "تعذر إكمال إنشاء الحساب. حاول مرة أخرى.");
@@ -65,7 +64,7 @@ function AddEmployeePage() {
     }
   }
 
-  if (role === "agent") return <Page><PageHeader title="إضافة موظف" subtitle="هذه الصفحة متاحة للمدير والمشرف فقط."/><Card><p className="text-sm text-muted-foreground">ليس لديك صلاحية إنشاء حسابات الفريق.</p></Card></Page>;
+  if (role !== "manager") return <Page><PageHeader title="إضافة موظف" subtitle="إضافة الموظفين متاحة للمدير فقط."/><Card><p className="text-sm text-muted-foreground">ليس لديك صلاحية إنشاء حسابات الفريق. يمكن للمدير فقط إضافة الموظفين.</p></Card></Page>;
   if (!membership) return <Page><PageHeader title="إضافة موظف" subtitle="إنشاء حساب جديد للفريق."/><Card><p className="text-sm text-muted-foreground">لا توجد شركة محددة لحسابك. أنشئ مساحة شركة أو اختر مساحة العمل أولاً.</p></Card></Page>;
 
   return <Page>
@@ -91,13 +90,7 @@ function AddEmployeePage() {
         <label className="grid gap-1.5 text-xs font-medium">كلمة المرور الأولية
           <input required minLength={12} pattern="(?=.*[a-z])(?=.*[A-Z])(?=.*[0-9])(?=.*[^A-Za-z0-9]).{12,}" title="12 حرفاً على الأقل، مع حرف كبير وصغير ورقم ورمز" type="password" autoComplete="new-password" value={password} onChange={(event) => setPassword(event.target.value)} placeholder="12 حرفاً: كبير وصغير ورقم ورمز" className="min-w-0 rounded-xl border bg-background px-3 py-3 text-sm"/>
         </label>
-        <label className="grid gap-1.5 text-xs font-medium sm:col-span-2">نوع الحساب
-          <select value={memberRole} onChange={(event) => setMemberRole(event.target.value as "agent" | "supervisor")} className="rounded-xl border bg-background px-3 py-3 text-sm">
-            <option value="agent">موظف</option>
-            {role === "manager" && <option value="supervisor">مشرف</option>}
-          </select>
-        </label>
-        {memberRole === "agent" && <label className="grid gap-1.5 text-xs font-medium sm:col-span-2">نوع الموظف
+        {<label className="grid gap-1.5 text-xs font-medium sm:col-span-2">نوع الموظف
           <select value={employeeType} onChange={(event) => setEmployeeType(event.target.value as "electronic" | "onsite")} className="rounded-xl border bg-background px-3 py-3 text-sm">
             <option value="electronic">موظف أونلاين — إدارة صفحات عن بُعد بدون GPS</option>
             <option value="onsite">موظف حضوري — دوام داخل المتجر أو الشركة مع GPS</option>
