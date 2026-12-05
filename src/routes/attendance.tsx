@@ -16,8 +16,8 @@ type Site = { id: string; name: string; latitude: number; longitude: number; rad
 type Member = { user_id: string; role: string; display_name: string; username: string | null };
 type Compensation = { user_id: string; daily_wage: number; scheduled_minutes: number; currency_code: "IQD" | "USD" };
 type Attendance = {
-  id: string; user_id: string; site_id: string; work_date: string; check_in_at: string;
-  check_in_distance_m: number; check_out_at: string | null; check_out_distance_m: number | null;
+  id: string; user_id: string; site_id: string | null; work_date: string; check_in_at: string;
+  check_in_distance_m: number | null; check_out_at: string | null; check_out_distance_m: number | null;
   worked_minutes: number | null; earned_amount: number | null; currency_code: "IQD" | "USD";
 };
 const roleName = (role: string) => role === "manager" ? "مدير" : role === "supervisor" ? "مشرف" : "موظف";
@@ -212,18 +212,25 @@ function AttendancePage() {
 
   async function punch(kind: "in" | "out") {
     if (!membership) return;
-    if (kind === "in" && !selectedSite) { setError("المدير لم يحدد موقع عمل فعال بعد."); return; }
+    if (!isElectronic && kind === "in" && !selectedSite) { setError("المدير لم يحدد موقع عمل فعال بعد."); return; }
     setBusy(true); setError(""); setNotice("");
     try {
-      const position = await getPosition();
-      const { data, error: punchError } = kind === "in"
-        ? await supabase.rpc("attendance_punch_in", {
-            p_company_id: membership.companyId, p_site_id: selectedSite,
-            p_lat: position.latitude, p_lon: position.longitude,
-          })
-        : await supabase.rpc("attendance_punch_out", {
-            p_company_id: membership.companyId, p_lat: position.latitude, p_lon: position.longitude,
-          });
+      let data: unknown;
+      let punchError: { message: string } | null = null;
+      if (isElectronic) {
+        const result = kind === "in"
+          ? await supabase.rpc("attendance_electronic_punch_in", { p_company_id: membership.companyId })
+          : await supabase.rpc("attendance_electronic_punch_out", { p_company_id: membership.companyId });
+        data = result.data;
+        punchError = result.error;
+      } else {
+        const position = await getPosition();
+        const result = kind === "in"
+          ? await supabase.rpc("attendance_punch_in", { p_company_id: membership.companyId, p_site_id: selectedSite, p_lat: position.latitude, p_lon: position.longitude })
+          : await supabase.rpc("attendance_punch_out", { p_company_id: membership.companyId, p_lat: position.latitude, p_lon: position.longitude });
+        data = result.data;
+        punchError = result.error;
+      }
       if (punchError) throw punchError;
       if (!data) throw new Error("لم يرجع النظام سجل البصمة. حدّث الصفحة وحاول مجدداً.");
       setNotice(kind === "in" ? "تم تسجيل بصمة الدخول بنجاح." : "تم تسجيل بصمة الخروج وحساب مستحقاتك.");
@@ -237,9 +244,7 @@ function AttendancePage() {
 
   return <Page>
     <PageHeader title={isElectronic ? "بصمة الموظف الإلكتروني" : "بصمة الموظف الحضوري"} subtitle={isElectronic ? "تسجيل حضور وانصراف من أي مكان بدون GPS أو موقع أو نطاق جغرافي." : "تسجيل حضور وانصراف من داخل نطاق موقع العمل المحدد من المدير."} />
-    <div className="rounded-xl border border-warning/30 bg-warning/5 px-3 py-3 text-xs leading-6 text-muted-foreground">
-      <strong className="text-foreground">نسخة تجريبية:</strong> يجب السماح للموقع ودقة GPS لا تتجاوز 100 متر. فحص النطاق يتم على الخادم، لكن GPS في الهاتف قابل للتلاعب ولا يُعد إثباتاً أمنياً كاملاً.
-    </div>
+    {!isElectronic && <div className="rounded-xl border border-warning/30 bg-warning/5 px-3 py-3 text-xs leading-6 text-muted-foreground"><strong className="text-foreground">نسخة تجريبية:</strong> يجب السماح بالموقع ودقة GPS لا تتجاوز 100 متر. فحص النطاق يتم على الخادم.</div>}
     {error && <p role="alert" className="rounded-xl bg-destructive/10 p-3 text-xs text-destructive">{error}</p>}
     {notice && <p role="status" className="rounded-xl bg-success-soft p-3 text-xs text-success">{notice}</p>}
 
@@ -262,13 +267,13 @@ function AttendancePage() {
         </div>}
       </div> : <p className="text-sm text-muted-foreground">ما مسجل حضورك لهذا اليوم بعد.</p>}
       <div className="mt-4 grid gap-2 sm:grid-cols-2">
-        <label className="grid gap-1 text-xs text-muted-foreground">موقع العمل
+        {!isElectronic && <label className="grid gap-1 text-xs text-muted-foreground">موقع العمل
           <select value={selectedSite} onChange={(event) => setSelectedSite(event.target.value)} disabled={openRecord || !activeSites.length}
             className="rounded-xl border bg-background px-3 py-3 text-sm text-foreground">
             <option value="">اختر موقع العمل</option>
             {activeSites.map((site) => <option key={site.id} value={site.id}>{site.name} · نطاق {site.radius_meters}م</option>)}
           </select>
-        </label>
+        </label>}
         <div className="flex items-end gap-2">
           {!todayRecord && <button type="button" disabled={busy || (!isElectronic && !activeSites.length)} onClick={() => void punch("in")}
             className="flex-1 rounded-xl bg-primary px-4 py-3 text-sm font-bold text-primary-foreground disabled:opacity-50">
