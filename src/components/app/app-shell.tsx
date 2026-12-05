@@ -99,15 +99,16 @@ function RoleSwitcher() {
 function BottomNavigation({ path, onMenuClick }: { path: string; onMenuClick: () => void }) {
   const items = [
     { to: "/", label: "الرئيسية", icon: Home, active: path === "/" },
-    { to: "/tickets", label: "تذاكر", icon: Ticket, active: path === "/tickets" },
-    { to: "/attendance", label: "بصمة", icon: Fingerprint, active: path === "/attendance", featured: true },
-    { to: "/subscription", label: "الحركات", icon: CreditCard, active: path === "/subscription" },
+    { to: "/tickets", label: "التذاكر", icon: Ticket, active: path === "/tickets" },
+    { to: "/attendance", label: "البصمة", icon: Fingerprint, active: path === "/attendance", featured: true },
     { to: "/debts", label: "الذمم", icon: Package, active: path === "/debts" },
+    { to: "/subscription", label: "الحركات", icon: CreditCard, active: path === "/subscription" },
+    { to: "/team-chat", label: "الدردشة", icon: MessageCircle, active: path === "/team-chat", chat: true },
   ] as const;
 
   return (
     <nav aria-label="التنقل الرئيسي" className="fixed inset-x-0 bottom-0 z-30 border-t border-border bg-background/95 px-2 pt-2 shadow-[0_-8px_24px_-18px_rgba(0,0,0,0.25)] backdrop-blur-lg pb-[max(env(safe-area-inset-bottom),0.5rem)] lg:hidden">
-      <div className="mx-auto grid max-w-xl grid-cols-6 items-end gap-0.5">
+      <div className="mx-auto grid max-w-xl grid-cols-7 items-end gap-0.5">
         <button type="button" onClick={onMenuClick} aria-label="فتح القائمة" className="flex min-h-[3.5rem] flex-col items-center justify-center gap-1 rounded-xl text-[10px] font-semibold text-muted-foreground transition-colors hover:text-primary">
           <Menu className="size-5" strokeWidth={2.2} />
           <span>القائمة</span>
@@ -118,7 +119,7 @@ function BottomNavigation({ path, onMenuClick }: { path: string; onMenuClick: ()
             <Link key={item.to} to={item.to} aria-current={item.active ? "page" : undefined}
               className={item.featured
                 ? "relative -mt-7 flex min-h-[4.5rem] flex-col items-center justify-end gap-1 text-[10px] font-bold text-primary"
-                : `flex min-h-[3.5rem] flex-col items-center justify-center gap-1 rounded-xl text-[10px] font-semibold transition-colors ${item.active ? "text-primary" : "text-muted-foreground"}`}>
+                : `flex min-h-[3.5rem] flex-col items-center justify-center gap-1 rounded-xl text-[10px] font-semibold transition-colors ${item.active || ("chat" in item && item.chat) ? "text-primary" : "text-muted-foreground"}`}>
               <span className={item.featured
                 ? `grid size-[3.65rem] place-items-center rounded-full border-[5px] border-background shadow-lg ${item.active ? "bg-primary text-primary-foreground" : "bg-primary/10 text-primary"}`
                 : ""}>
