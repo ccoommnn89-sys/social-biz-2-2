@@ -14,12 +14,12 @@ export const Route = createFileRoute("/orders")({
 
 type Product = { id: string; name: string; price: number; currency_code: string; is_active: boolean };
 type Customer = { id: string; full_name: string; phone: string | null };
-type Member = { user_id: string; role: string; display_name: string | null };
+type Member = { user_id: string; role: string; employee_type: "electronic" | "onsite"; display_name: string | null };
 type OrderItem = { id: string; order_id: string; product_name: string; unit_price: number; quantity: number; line_total: number };
 type Order = {
   id: string; order_number: number; customer_id: string | null; status: string;
   payment_status: string; currency_code: string; total_amount: number;
-  notes: string | null; assigned_to: string | null; created_at: string;
+  notes: string | null; assigned_to: string | null; created_by: string; customer_name: string | null; customer_phone: string | null; delivery_address: string | null; created_at: string;
 };
 type DraftItem = { product_id: string; quantity: string };
 const statuses = [
@@ -36,6 +36,8 @@ function OrdersPage() {
   const { membership, user } = useAuth();
   const { role } = useRole();
   const canManage = role === "manager" || role === "supervisor";
+  const isOnlineAgent = role === "agent" && membership?.employeeType === "electronic";
+  const canCreateOrder = canManage || isOnlineAgent;
   const [orders, setOrders] = useState<Order[]>([]);
   const [items, setItems] = useState<OrderItem[]>([]);
   const [products, setProducts] = useState<Product[]>([]);
@@ -52,14 +54,20 @@ function OrdersPage() {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
+  const [handoffCustomer, setHandoffCustomer] = useState("");
+  const [handoffPhone, setHandoffPhone] = useState("");
+  const [handoffAddress, setHandoffAddress] = useState("");
+  const [handoffProduct, setHandoffProduct] = useState("");
+  const [handoffPrice, setHandoffPrice] = useState("0");
+  const [handoffQuantity, setHandoffQuantity] = useState("1");
 
   const load = useCallback(async () => {
     if (!membership) return;
     setLoading(true); setError("");
     let query = supabase.from("orders")
-      .select("id,order_number,customer_id,status,payment_status,currency_code,total_amount,notes,assigned_to,created_at")
+      .select("id,order_number,customer_id,status,payment_status,currency_code,total_amount,notes,assigned_to,created_by,customer_name,customer_phone,delivery_address,created_at")
       .eq("company_id", membership.companyId).order("created_at", { ascending: false }).limit(250);
-    if (role === "agent" && user) query = query.eq("assigned_to", user.id);
+    if (role === "agent" && user) query = query.eq(membership.employeeType === "electronic" ? "created_by" : "assigned_to", user.id);
     const { data, error: fetchError } = await query;
     if (fetchError) { setError(fetchError.message); setOrders([]); setItems([]); setLoading(false); return; }
     const rows = (data ?? []) as Order[];
@@ -76,11 +84,11 @@ function OrdersPage() {
 
   useEffect(() => { void load(); }, [load]);
   useEffect(() => {
-    if (!membership || !canManage) return;
+    if (!membership || !canCreateOrder) return;
     Promise.all([
-      supabase.from("products").select("id,name,price,currency_code,is_active").eq("company_id", membership.companyId).eq("is_active", true).order("name"),
-      supabase.from("customers").select("id,full_name,phone").eq("company_id", membership.companyId).order("full_name").limit(500),
-      supabase.from("company_members").select("user_id,role").eq("company_id", membership.companyId),
+      canManage ? supabase.from("products").select("id,name,price,currency_code,is_active").eq("company_id", membership.companyId).eq("is_active", true).order("name") : Promise.resolve({data:[],error:null}),
+      canManage ? supabase.from("customers").select("id,full_name,phone").eq("company_id", membership.companyId).order("full_name").limit(500) : Promise.resolve({data:[],error:null}),
+      supabase.from("company_members").select("user_id,role,employee_type").eq("company_id", membership.companyId),
     ]).then(async ([p, c, m]) => {
       if (p.error || c.error || m.error) { setError(p.error?.message ?? c.error?.message ?? m.error?.message ?? "تعذر تحميل بيانات الطلب"); return; }
       setProducts((p.data ?? []) as Product[]);
@@ -89,20 +97,20 @@ function OrdersPage() {
       if (ids.length) {
         const { data: profiles } = await supabase.from("profiles").select("id,display_name").in("id", ids);
         setMembers((m.data ?? []).map((row) => ({
-          user_id: row.user_id, role: row.role,
+          user_id: row.user_id, role: row.role, employee_type: row.employee_type,
           display_name: profiles?.find((profile) => profile.id === row.user_id)?.display_name ?? null,
         })) as Member[]);
       }
     });
-  }, [membership, canManage]);
+  }, [membership, canManage, canCreateOrder]);
 
   const visibleOrders = useMemo(() => {
     const term = search.trim().toLocaleLowerCase();
     return orders.filter((order) => {
       const customer = customers.find((item) => item.id === order.customer_id);
       const matchesText = !term || String(order.order_number).includes(term) ||
-        (customer?.full_name ?? "").toLocaleLowerCase().includes(term) ||
-        (customer?.phone ?? "").includes(term);
+        (customer?.full_name ?? order.customer_name ?? "").toLocaleLowerCase().includes(term) ||
+        (customer?.phone ?? order.customer_phone ?? "").includes(term);
       return matchesText && (statusFilter === "all" || order.status === statusFilter);
     });
   }, [orders, customers, search, statusFilter]);
@@ -144,6 +152,29 @@ function OrdersPage() {
     setBusy(false);
   }
 
+  async function createHandoffOrder(event: React.FormEvent) {
+    event.preventDefault();
+    if (!membership || !user || !isOnlineAgent) return;
+    if (!assignedTo || !handoffCustomer.trim() || !handoffProduct.trim()) { setError("أكمل اسم الزبون والمنتج واختر الموظف الحضوري."); return; }
+    const quantity = Number(handoffQuantity), price = Number(handoffPrice);
+    if (!Number.isFinite(quantity) || quantity <= 0 || !Number.isFinite(price) || price < 0) { setError("تأكد من السعر والكمية."); return; }
+    setBusy(true); setError(""); setNotice("");
+    const { data, error: createError } = await supabase.rpc("create_handoff_order", {
+      p_company_id: membership.companyId, p_assigned_to: assignedTo,
+      p_customer_name: handoffCustomer.trim(), p_customer_phone: handoffPhone.trim() || null,
+      p_delivery_address: handoffAddress.trim() || null, p_notes: notes.trim() || null,
+      p_currency_code: currency,
+      p_items: [{ product_name: handoffProduct.trim(), unit_price: price, quantity }],
+    });
+    if (createError) setError(createError.message);
+    else {
+      await recordAudit(membership.companyId, "تحويل طلب من موظف أونلاين إلى موظف حضوري", "order", data, { assigned_to: assignedTo, product: handoffProduct.trim() });
+      setHandoffCustomer(""); setHandoffPhone(""); setHandoffAddress(""); setHandoffProduct(""); setHandoffPrice("0"); setHandoffQuantity("1"); setNotes(""); setAssignedTo("");
+      setNotice("تم تحويل الطلب وإرسال تنبيه للموظف الحضوري."); await load();
+    }
+    setBusy(false);
+  }
+
   async function updateOrder(order: Order, nextStatus: string, nextPayment: string) {
     if (!membership) return;
     setError(""); setNotice("");
@@ -171,6 +202,21 @@ function OrdersPage() {
       <Card><p className="text-xs text-muted-foreground">إجمالي IQD</p><p className="mt-1 text-lg font-extrabold">{sum("IQD").toLocaleString("en-US")}</p></Card>
       <Card><p className="text-xs text-muted-foreground">إجمالي USD</p><p className="mt-1 text-lg font-extrabold">{sum("USD").toLocaleString("en-US")}</p></Card>
     </div>
+    {isOnlineAgent && <Card>
+      <SectionTitle title="تحويل طلب جديد للموظف الحضوري" hint="أدخل تفاصيل طلب الزبون ثم أرسله مباشرة للموظف المسؤول عن التجهيز." />
+      <form onSubmit={(event) => void createHandoffOrder(event)} className="grid gap-3 sm:grid-cols-2">
+        <input required maxLength={120} value={handoffCustomer} onChange={(event) => setHandoffCustomer(event.target.value)} placeholder="اسم الزبون" className="rounded-xl border bg-background px-3 py-3 text-sm" />
+        <input maxLength={40} value={handoffPhone} onChange={(event) => setHandoffPhone(event.target.value)} placeholder="رقم هاتف الزبون" className="rounded-xl border bg-background px-3 py-3 text-sm" />
+        <input required maxLength={160} value={handoffProduct} onChange={(event) => setHandoffProduct(event.target.value)} placeholder="المنتج المطلوب — مثال: حذاء رياضي" className="rounded-xl border bg-background px-3 py-3 text-sm" />
+        <div className="grid grid-cols-2 gap-2"><input type="number" min="0" step="0.01" value={handoffPrice} onChange={(event) => setHandoffPrice(event.target.value)} placeholder="السعر" className="min-w-0 rounded-xl border bg-background px-3 py-3 text-sm" /><input type="number" min="0.01" step="0.01" required value={handoffQuantity} onChange={(event) => setHandoffQuantity(event.target.value)} placeholder="الكمية" className="min-w-0 rounded-xl border bg-background px-3 py-3 text-sm" /></div>
+        <input maxLength={500} value={handoffAddress} onChange={(event) => setHandoffAddress(event.target.value)} placeholder="عنوان التوصيل (اختياري)" className="rounded-xl border bg-background px-3 py-3 text-sm sm:col-span-2" />
+        <select required value={assignedTo} onChange={(event) => setAssignedTo(event.target.value)} className="rounded-xl border bg-background px-3 py-3 text-sm sm:col-span-2"><option value="">اختر الموظف الحضوري المستلم</option>{members.filter((member) => member.role === "agent" && member.employee_type === "onsite").map((member) => <option key={member.user_id} value={member.user_id}>{member.display_name || member.user_id.slice(0, 8)}</option>)}</select>
+        <select value={currency} onChange={(event) => setCurrency(event.target.value)} className="rounded-xl border bg-background px-3 py-3 text-sm"><option value="IQD">دينار عراقي IQD</option><option value="USD">دولار USD</option></select>
+        <input maxLength={1000} value={notes} onChange={(event) => setNotes(event.target.value)} placeholder="القياس، اللون، ملاحظات إضافية" className="rounded-xl border bg-background px-3 py-3 text-sm" />
+        <button disabled={busy || !members.some((member) => member.role === "agent" && member.employee_type === "onsite")} className="rounded-xl bg-primary px-5 py-3 text-sm font-bold text-primary-foreground disabled:opacity-50 sm:col-span-2">{busy ? "جارٍ تحويل الطلب..." : "إرسال الطلب للموظف الحضوري"}</button>
+        {!members.some((member) => member.role === "agent" && member.employee_type === "onsite") && <p className="text-xs text-destructive sm:col-span-2">لا يوجد موظف حضوري مضاف للشركة. أضف موظفاً حضورياً أولاً.</p>}
+      </form>
+    </Card>}
     {canManage && <Card>
       <SectionTitle title="إنشاء طلب جديد" hint="يُحفظ كطلب فعلي داخل قاعدة بيانات الشركة" />
       <form onSubmit={(event) => void createOrder(event)} className="space-y-3">
@@ -222,7 +268,7 @@ function OrdersPage() {
           const orderLines = items.filter((row) => row.order_id === order.id);
           return <Card key={order.id}>
             <div className="flex items-start justify-between gap-2">
-              <div><p className="font-extrabold">طلب #{order.order_number}</p><p className="mt-1 text-xs text-muted-foreground">{customer?.full_name ?? (order.customer_id ? "زبون مرتبط" : "بدون زبون مرتبط")}</p></div>
+              <div><p className="font-extrabold">طلب #{order.order_number}</p><p className="mt-1 text-xs text-muted-foreground">{customer?.full_name ?? order.customer_name ?? (order.customer_id ? "زبون مرتبط" : "بدون زبون مرتبط")}</p></div>
               <Pill tone={statusTone(order.status)}>{statusLabel(order.status)}</Pill>
             </div>
             <div className="mt-3 space-y-1.5 border-y py-3">
@@ -230,12 +276,14 @@ function OrdersPage() {
             </div>
             <div className="mt-3 flex items-center justify-between"><span className="text-xs text-muted-foreground">المجموع</span><strong>{Number(order.total_amount).toLocaleString("en-US")} {order.currency_code}</strong></div>
             <div className="mt-1 flex items-center justify-between"><span className="text-xs text-muted-foreground">الدفع</span><Pill tone={order.payment_status === "paid" ? "success" : "warning"}>{paymentLabel(order.payment_status)}</Pill></div>
+            {order.customer_phone && <p className="mt-1 text-xs text-muted-foreground">الهاتف: {order.customer_phone}</p>}
+            {order.delivery_address && <p className="mt-1 text-xs text-muted-foreground">العنوان: {order.delivery_address}</p>}
             {order.notes && <p className="mt-2 text-xs text-muted-foreground">{order.notes}</p>}
             <p className="mt-2 text-[11px] text-muted-foreground">{new Date(order.created_at).toLocaleString("ar-IQ")}</p>
             <div className="mt-3 grid gap-2 sm:grid-cols-2">
-              <select aria-label="حالة الطلب" value={order.status} onChange={(event) => void updateOrder(order, event.target.value, order.payment_status)} className="rounded-lg border bg-background px-2 py-2 text-xs">
+              {(!isOnlineAgent) && <select aria-label="حالة الطلب" value={order.status} onChange={(event) => void updateOrder(order, event.target.value, order.payment_status)} className="rounded-lg border bg-background px-2 py-2 text-xs">
                 {statuses.map(([value,label]) => <option key={value} value={value}>{label}</option>)}
-              </select>
+              </select>}
               {canManage ? <select aria-label="حالة الدفع" value={order.payment_status} onChange={(event) => void updateOrder(order, order.status, event.target.value)} className="rounded-lg border bg-background px-2 py-2 text-xs">
                 {payments.map(([value,label]) => <option key={value} value={value}>{label}</option>)}
               </select> : <span className="self-center text-xs text-muted-foreground">{order.assigned_to === user?.id ? "مسند إليك" : "للعرض فقط"}</span>}
