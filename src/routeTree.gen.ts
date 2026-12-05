@@ -23,6 +23,7 @@ import { Route as ShiftsRouteImport } from './routes/shifts'
 import { Route as AttendanceRouteImport } from './routes/attendance'
 import { Route as EmployeesRouteImport } from './routes/employees'
 import { Route as TeamChatRouteImport } from './routes/team-chat'
+import { Route as CommandCenterRouteImport } from './routes/command-center'
 
 const IndexRoute = IndexRouteImport.update({
   id: '/',
@@ -94,6 +95,11 @@ const TeamChatRoute = TeamChatRouteImport.update({
   path: '/team-chat',
   getParentRoute: () => rootRouteImport,
 } as any)
+const CommandCenterRoute = CommandCenterRouteImport.update({
+  id: '/command-center',
+  path: '/command-center',
+  getParentRoute: () => rootRouteImport,
+} as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
@@ -110,6 +116,7 @@ export interface FileRoutesByFullPath {
   '/attendance': typeof AttendanceRoute
   '/employees': typeof EmployeesRoute
   '/team-chat': typeof TeamChatRoute
+  '/command-center': typeof CommandCenterRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
@@ -161,6 +168,7 @@ export interface FileRouteTypes {
     | '/attendance'
     | '/employees'
     | '/team-chat'
+    | '/command-center'
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/'
@@ -210,6 +218,7 @@ export interface RootRouteChildren {
   AttendanceRoute: typeof AttendanceRoute
   EmployeesRoute: typeof EmployeesRoute
   TeamChatRoute: typeof TeamChatRoute
+  CommandCenterRoute: typeof CommandCenterRoute
 }
 
 declare module '@tanstack/react-router' {
@@ -312,6 +321,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof TeamChatRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/command-center': {
+      id: '/command-center'
+      path: '/command-center'
+      fullPath: '/command-center'
+      preLoaderRoute: typeof CommandCenterRouteImport
+      parentRoute: typeof rootRouteImport
+    }
   }
 }
 
@@ -330,6 +346,7 @@ const rootRouteChildren: RootRouteChildren = {
   AttendanceRoute: AttendanceRoute,
   EmployeesRoute: EmployeesRoute,
   TeamChatRoute: TeamChatRoute,
+  CommandCenterRoute: CommandCenterRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)
