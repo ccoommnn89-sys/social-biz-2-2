@@ -18,7 +18,8 @@ function AddEmployeePage() {
   const [username, setUsername] = useState("");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
-  const [memberRole, setMemberRole] = useState<"agent" | "supervisor">("agent");\n  const [employeeType, setEmployeeType] = useState<"electronic" | "onsite">("onsite");
+  const [memberRole, setMemberRole] = useState<"agent" | "supervisor">("agent");
+  const [employeeType, setEmployeeType] = useState<"electronic" | "onsite">("onsite");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
@@ -34,7 +35,8 @@ function AddEmployeePage() {
         email: email.trim() || null,
         password,
         displayName: name.trim(),
-        role: memberRole,\n        employeeType: memberRole === "agent" ? employeeType : "onsite",
+        role: memberRole,
+        employeeType: memberRole === "agent" ? employeeType : "onsite",
       },
     });
     if (invokeError) setError(invokeError.message);
@@ -78,6 +80,12 @@ function AddEmployeePage() {
             {role === "manager" && <option value="supervisor">مشرف</option>}
           </select>
         </label>
+        {memberRole === "agent" && <label className="grid gap-1.5 text-xs font-medium sm:col-span-2">نوع الموظف
+          <select value={employeeType} onChange={(event) => setEmployeeType(event.target.value as "electronic" | "onsite")} className="rounded-xl border bg-background px-3 py-3 text-sm">
+            <option value="electronic">موظف إلكتروني — إدارة صفحات عن بُعد بدون GPS</option>
+            <option value="onsite">موظف حضوري — دوام داخل المتجر أو الشركة مع GPS</option>
+          </select>
+        </label>}
         <button disabled={busy} className="rounded-xl bg-primary px-4 py-3 text-sm font-bold text-primary-foreground disabled:opacity-50 sm:col-span-2">
           {busy ? "جارٍ إنشاء الحساب..." : "＋ إنشاء حساب الموظف"}
         </button>
