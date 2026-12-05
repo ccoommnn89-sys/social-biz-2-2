@@ -13,7 +13,7 @@ const groups: { label: string; items: { to: NavPath; label: string; icon: typeof
   { label: "خدمة العملاء", items: [
     { to: "/", label: "لوحة التحكم", icon: LayoutDashboard },
     { to: "/command-center", label: "مركز السيطرة", icon: Activity, managerOnly: true },
-    { to: "/business-tools", label: "أدوات إدارة الأعمال", icon: BarChart3, managerOnly: true },
+    { to: "/business-tools", label: "أدوات إدارة الأعمال", icon: BarChart3 },
     { to: "/customers", label: "إدارة الزبائن", icon: Users },
     { to: "/sales", label: "مسار المبيعات", icon: BarChart3 },
     { to: "/orders", label: "الطلبات والمبيعات", icon: ShoppingCart },
