@@ -1,6 +1,6 @@
 export function pageHead(title: string, description: string) {
   const full = `${title} | BIZORA`;
-  const previewImage = "https://social-biz-2-2.ccoommnn89.workers.dev/social-preview.jpg";
+  const previewImage = "https://social-biz-2-2.ccoommnn89.workers.dev/social-preview.svg";
   return {
     meta: [
       { title: full },
@@ -9,8 +9,8 @@ export function pageHead(title: string, description: string) {
       { property: "og:description", content: description },
       { property: "og:type", content: "website" },
       { property: "og:image", content: previewImage },
-      { property: "og:image:width", content: "188" },
-      { property: "og:image:height", content: "131" },
+      { property: "og:image:width", content: "1200" },
+      { property: "og:image:height", content: "630" },
       { name: "twitter:card", content: "summary_large_image" },
       { name: "twitter:image", content: previewImage },
     ],
