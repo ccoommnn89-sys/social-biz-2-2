@@ -7,7 +7,7 @@ import {
 import { roleLabels, useRole } from "@/lib/role";
 import { useAuth } from "@/lib/auth";
 
-type NavPath = "/" | "/customers" | "/sales" | "/orders" | "/tasks" | "/notifications" | "/tickets" | "/content" | "/inbox" | "/handoff" | "/shifts" | "/attendance" | "/audit" | "/moderation" | "/companies" | "/employees" | "/team-chat" | "/command-center" | "/business-tools" | "/knowledge" | "/reports" | "/integrations" | "/settings";
+type NavPath = "/" | "/customers" | "/sales" | "/orders" | "/tasks" | "/notifications" | "/tickets" | "/content" | "/inbox" | "/handoff" | "/shifts" | "/attendance" | "/audit" | "/moderation" | "/companies" | "/employees" | "/team-chat" | "/command-center" | "/business-tools" | "/knowledge" | "/reports" | "/integrations" | "/settings" | "/leave";
 
 const groups: { label: string; items: { to: NavPath; label: string; icon: typeof Inbox; managerOnly?: boolean }[] }[] = [
   { label: "خدمة العملاء", items: [
@@ -24,6 +24,7 @@ const groups: { label: string; items: { to: NavPath; label: string; icon: typeof
   ]},
   { label: "الفريق والإشراف", items: [
     { to: "/shifts", label: "الورديات والتوزيع", icon: CalendarClock },
+    { to: "/leave", label: "طلبات الإجازة", icon: CalendarClock },
     { to: "/employees", label: "إضافة موظف", icon: UserPlus },
     { to: "/attendance", label: "الحضور والانصراف", icon: MapPinCheck },
     { to: "/team-chat", label: "دردشة الفريق", icon: MessageCircle },
@@ -43,7 +44,7 @@ const groups: { label: string; items: { to: NavPath; label: string; icon: typeof
 
 function Sidebar({ onNavigate, logoUrl }: { onNavigate?: () => void; logoUrl?: string }) {
   const { role } = useRole();
-  const employeePaths: NavPath[] = ["/", "/customers", "/sales", "/orders", "/inbox", "/handoff", "/shifts", "/attendance", "/team-chat", "/tasks", "/notifications", "/tickets"];
+  const employeePaths: NavPath[] = ["/", "/customers", "/sales", "/orders", "/inbox", "/handoff", "/shifts", "/leave", "/attendance", "/team-chat", "/tasks", "/notifications", "/tickets"];
   const visibleGroups = role === "agent" ? groups.map((group) => ({ ...group, items: group.items.filter((item) => employeePaths.includes(item.to)) })).filter((group) => group.items.length > 0) : groups;
   return <div className="flex h-full flex-col overflow-y-auto px-4 py-6">
     <div className="flex items-center gap-3 px-2">
