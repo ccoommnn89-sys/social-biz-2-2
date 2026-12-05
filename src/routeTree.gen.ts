@@ -140,6 +140,7 @@ export interface FileRoutesByTo {
   '/attendance': typeof AttendanceRoute
   '/employees': typeof EmployeesRoute
   '/team-chat': typeof TeamChatRoute
+  '/business-tools': typeof BusinessToolsRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
@@ -157,6 +158,8 @@ export interface FileRoutesById {
   '/attendance': typeof AttendanceRoute
   '/employees': typeof EmployeesRoute
   '/team-chat': typeof TeamChatRoute
+  '/command-center': typeof CommandCenterRoute
+  '/business-tools': typeof BusinessToolsRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
@@ -209,6 +212,7 @@ export interface FileRouteTypes {
     | '/attendance'
     | '/employees'
     | '/team-chat'
+    | '/business-tools'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
