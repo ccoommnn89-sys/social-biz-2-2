@@ -18,7 +18,7 @@ function AddEmployeePage() {
   const [username, setUsername] = useState("");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
-  const [memberRole, setMemberRole] = useState<"agent" | "supervisor">("agent");
+  const [memberRole, setMemberRole] = useState<"agent" | "supervisor">("agent");\n  const [employeeType, setEmployeeType] = useState<"electronic" | "onsite">("onsite");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
@@ -34,14 +34,14 @@ function AddEmployeePage() {
         email: email.trim() || null,
         password,
         displayName: name.trim(),
-        role: memberRole,
+        role: memberRole,\n        employeeType: memberRole === "agent" ? employeeType : "onsite",
       },
     });
     if (invokeError) setError(invokeError.message);
     else if (data?.error) setError(data.error);
     else {
-      setNotice(`تم إنشاء الحساب بنجاح. اسم المستخدم: ${username.trim().toLowerCase()} — سلّم الموظف كلمة المرور بشكل آمن.`);
-      setName(""); setUsername(""); setEmail(""); setPassword(""); setMemberRole("agent");
+      setNotice(`تم إنشاء الحساب بنجاح (${employeeType === "electronic" ? "موظف إلكتروني" : "موظف حضوري"}). اسم المستخدم: ${username.trim().toLowerCase()} — سلّم الموظف كلمة المرور بشكل آمن.`);
+      setName(""); setUsername(""); setEmail(""); setPassword(""); setMemberRole("agent"); setEmployeeType("onsite");
     }
     setBusy(false);
   }
