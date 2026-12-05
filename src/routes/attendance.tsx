@@ -109,7 +109,7 @@ function AttendancePage() {
       ? await supabase.from("profiles").select("id,display_name,username").in("id", ids)
       : { data: [], error: null };
     if (profileError) setError(profileError.message);
-    setMembers(memberRows.map((item: { user_id: string; role: string }) => ({
+    setMembers(memberRows.map((item: { user_id: string; role: string; employee_type?: string }) => ({
       user_id: item.user_id,
       role: item.role,
       employee_type: item.employee_type === "electronic" ? "electronic" : "onsite",
