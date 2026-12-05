@@ -102,8 +102,8 @@ function BottomNavigation({ path, onMenuClick }: { path: string; onMenuClick: ()
     { to: "/tickets", label: "التذاكر", icon: Ticket, active: path === "/tickets" },
     { to: "/attendance", label: "البصمة", icon: Fingerprint, active: path === "/attendance", featured: true },
     { to: "/debts", label: "الذمم", icon: Package, active: path === "/debts" },
-    { to: "/subscription", label: "الحركات", icon: CreditCard, active: path === "/subscription" },
-    { to: "/team-chat", label: "الدردشة", icon: MessageCircle, active: path === "/team-chat", chat: true },
+    { to: "/subscription", label: "الحركات", icon: CreditCard, active: path === "/subscription", purple: true },
+    { to: "/team-chat", label: "الدردشة", icon: MessageCircle, active: path === "/team-chat" },
   ] as const;
 
   return (
@@ -119,7 +119,7 @@ function BottomNavigation({ path, onMenuClick }: { path: string; onMenuClick: ()
             <Link key={item.to} to={item.to} aria-current={item.active ? "page" : undefined}
               className={item.featured
                 ? "relative -mt-7 flex min-h-[4.5rem] flex-col items-center justify-end gap-1 text-[10px] font-bold text-primary"
-                : `flex min-h-[3.5rem] flex-col items-center justify-center gap-1 rounded-xl text-[10px] font-semibold transition-colors ${item.active || ("chat" in item && item.chat) ? "text-primary" : "text-muted-foreground"}`}>
+                : `flex min-h-[3.5rem] flex-col items-center justify-center gap-1 rounded-xl text-[10px] font-semibold transition-colors ${item.active || ("purple" in item && item.purple) ? "text-primary" : "text-muted-foreground"}`}>
               <span className={item.featured
                 ? `grid size-[3.65rem] place-items-center rounded-full border-[5px] border-background shadow-lg ${item.active ? "bg-primary text-primary-foreground" : "bg-primary/10 text-primary"}`
                 : ""}>
