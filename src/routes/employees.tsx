@@ -11,7 +11,7 @@ type Member = {
   display_name: string; username: string; contact_email: string | null;
   phone?: string | null; job_title?: string | null; start_date?: string | null; monthly_salary?: number | null;
   currency_code?: string; cv_summary?: string | null; experience?: string | null; education?: string | null;
-  skills?: string | null; manager_notes?: string | null;
+  skills?: string | null; manager_notes?: string | null; photo_path?: string | null; photo_url?: string | null;
 };
 const inputClass = "min-w-0 rounded-xl border bg-background px-3 py-3 text-sm";
 const today = new Date().toISOString().slice(0, 10);
@@ -46,6 +46,7 @@ function AddEmployeePage() {
   const [editing, setEditing] = useState<Member | null>(null);
   const [hr, setHr] = useState({ phone: "", job_title: "", start_date: today, monthly_salary: "", currency_code: "IQD", cv_summary: "", experience: "", education: "", skills: "", manager_notes: "" });
   const [savingHr, setSavingHr] = useState(false);
+  const [photoFile, setPhotoFile] = useState<File | null>(null);
 
   async function loadCounts() {
     if (!membership) return;
@@ -66,16 +67,22 @@ function AddEmployeePage() {
     if (!ids.length) { setMembers([]); setLoadingDirectory(false); return; }
     const [{ data: profiles, error: profileError }, { data: hrRows, error: hrError }] = await Promise.all([
       supabase.from("profiles").select("id,display_name,username,contact_email").in("id", ids),
-      supabase.from("employee_hr_profiles").select("user_id,phone,job_title,start_date,monthly_salary,currency_code,cv_summary,experience,education,skills,manager_notes").eq("company_id", membership.companyId).in("user_id", ids),
+      supabase.from("employee_hr_profiles").select("user_id,phone,job_title,start_date,monthly_salary,currency_code,cv_summary,experience,education,skills,manager_notes,photo_path").eq("company_id", membership.companyId).in("user_id", ids),
     ]);
     if (profileError || hrError) setError(profileError?.message || hrError?.message || "تعذر تحميل ملفات الفريق.");
     const profileMap = new Map((profiles ?? []).map((p) => [p.id, p]));
     const hrMap = new Map((hrRows ?? []).map((p) => [p.user_id, p]));
-    setMembers((memberRows ?? []).map((m) => {
+    const mapped = (memberRows ?? []).map((m) => {
       const p = profileMap.get(m.user_id) as any;
       const h = hrMap.get(m.user_id) as any;
       return { ...m, display_name: p?.display_name || "بدون اسم", username: p?.username || "غير مسجل", contact_email: p?.contact_email || null, ...h };
+    });
+    const withPhotos = await Promise.all(mapped.map(async (member) => {
+      if (!member.photo_path) return member;
+      const { data } = await supabase.storage.from("employee-photos").createSignedUrl(member.photo_path, 3600);
+      return { ...member, photo_url: data?.signedUrl || null };
     }));
+    setMembers(withPhotos);
     setLoadingDirectory(false);
   }
 
@@ -133,6 +140,7 @@ function AddEmployeePage() {
 
   function openEditor(member: Member) {
     setEditing(member);
+    setPhotoFile(null);
     setHr({
       phone: member.phone || "", job_title: member.job_title || "", start_date: member.start_date || member.created_at.slice(0, 10),
       monthly_salary: member.monthly_salary == null ? "" : String(member.monthly_salary), currency_code: member.currency_code || "IQD",
@@ -144,8 +152,15 @@ function AddEmployeePage() {
     event.preventDefault();
     if (!membership || !editing || role !== "manager") return;
     setSavingHr(true); setError("");
+    let photoPath = editing.photo_path || null;
+    if (photoFile) {
+      const extension = photoFile.type === "image/png" ? "png" : photoFile.type === "image/webp" ? "webp" : "jpg";
+      photoPath = `${membership.companyId}/${editing.user_id}/profile.${extension}`;
+      const { error: uploadError } = await supabase.storage.from("employee-photos").upload(photoPath, photoFile, { upsert: true, contentType: photoFile.type });
+      if (uploadError) { setError(uploadError.message); setSavingHr(false); return; }
+    }
     const { error: e } = await supabase.from("employee_hr_profiles").upsert({
-      company_id: membership.companyId, user_id: editing.user_id, phone: hr.phone.trim() || null, job_title: hr.job_title.trim() || null,
+      company_id: membership.companyId, user_id: editing.user_id, photo_path: photoPath, phone: hr.phone.trim() || null, job_title: hr.job_title.trim() || null,
       start_date: hr.start_date || null, monthly_salary: hr.monthly_salary === "" ? null : Number(hr.monthly_salary),
       currency_code: hr.currency_code, cv_summary: hr.cv_summary || null, experience: hr.experience || null,
       education: hr.education || null, skills: hr.skills || null, manager_notes: hr.manager_notes || null,
