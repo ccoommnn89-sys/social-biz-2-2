@@ -2,14 +2,15 @@ import { Link, useRouterState } from "@tanstack/react-router";
 import { useEffect, useState, type ReactNode } from "react";
 import {
   LayoutDashboard, Inbox, Bot, CalendarClock, ShieldCheck, MessageSquareWarning, Building2, Users, UserPlus, ShoppingCart, ClipboardList, Bell, Headset, MapPinCheck, MessageCircle, Activity,
-  BookOpen, BarChart3, Settings, Plug, Menu, X,
+  BookOpen, BarChart3, Settings, Plug, CreditCard, Menu, X,
 } from "lucide-react";
 import { roleLabels, useRole } from "@/lib/role";
 import { useAuth } from "@/lib/auth";
+import { supabase } from "@/lib/supabase";
 
-type NavPath = "/" | "/customers" | "/sales" | "/orders" | "/tasks" | "/notifications" | "/tickets" | "/content" | "/inbox" | "/handoff" | "/shifts" | "/attendance" | "/audit" | "/moderation" | "/companies" | "/employees" | "/team-chat" | "/command-center" | "/business-tools" | "/knowledge" | "/reports" | "/integrations" | "/settings" | "/leave";
+type NavPath = "/" | "/customers" | "/sales" | "/orders" | "/tasks" | "/notifications" | "/tickets" | "/content" | "/inbox" | "/handoff" | "/shifts" | "/attendance" | "/audit" | "/moderation" | "/companies" | "/employees" | "/team-chat" | "/command-center" | "/business-tools" | "/knowledge" | "/reports" | "/integrations" | "/settings" | "/leave" | "/subscription" | "/platform-admin";
 
-const groups: { label: string; items: { to: NavPath; label: string; icon: typeof Inbox; managerOnly?: boolean }[] }[] = [
+const groups: { label: string; items: { to: NavPath; label: string; icon: typeof Inbox; managerOnly?: boolean; platformAdminOnly?: boolean }[] }[] = [
   { label: "خدمة العملاء", items: [
     { to: "/", label: "لوحة التحكم", icon: LayoutDashboard },
     { to: "/command-center", label: "مركز السيطرة", icon: Activity, managerOnly: true },
@@ -40,12 +41,30 @@ const groups: { label: string; items: { to: NavPath; label: string; icon: typeof
     { to: "/integrations", label: "الربط مع المنصات", icon: Plug, managerOnly: true },
     { to: "/settings", label: "الإعدادات", icon: Settings },
   ]},
+  { label: "الاشتراكات والمنصة", items: [
+    { to: "/subscription", label: "اشتراك الشركة", icon: CreditCard },
+    { to: "/platform-admin", label: "إدارة اشتراكات المنصة", icon: ShieldCheck, platformAdminOnly: true },
+  ]},
 ];
 
 function Sidebar({ onNavigate, logoUrl }: { onNavigate?: () => void; logoUrl?: string }) {
   const { role } = useRole();
-  const employeePaths: NavPath[] = ["/", "/customers", "/sales", "/orders", "/inbox", "/handoff", "/shifts", "/leave", "/attendance", "/team-chat", "/tasks", "/notifications", "/tickets"];
-  const visibleGroups = role === "agent" ? groups.map((group) => ({ ...group, items: group.items.filter((item) => employeePaths.includes(item.to)) })).filter((group) => group.items.length > 0) : groups;
+  const { user } = useAuth();
+  const [isPlatformAdmin, setIsPlatformAdmin] = useState(false);
+  useEffect(() => {
+    let active = true;
+    if (!user) { setIsPlatformAdmin(false); return; }
+    void supabase.from("platform_admins").select("user_id").eq("user_id", user.id).maybeSingle()
+      .then(({ data }) => { if (active) setIsPlatformAdmin(Boolean(data)); });
+    return () => { active = false; };
+  }, [user?.id]);
+  const employeePaths: NavPath[] = ["/", "/customers", "/sales", "/orders", "/inbox", "/handoff", "/shifts", "/leave", "/attendance", "/team-chat", "/tasks", "/notifications", "/tickets", "/subscription"];
+  const visibleGroups = groups.map((group) => ({
+    ...group,
+    items: group.items.filter((item) =>
+      (!item.platformAdminOnly || isPlatformAdmin) && (role !== "agent" || employeePaths.includes(item.to))
+    ),
+  })).filter((group) => group.items.length > 0);
   return <div className="flex h-full flex-col overflow-y-auto px-4 py-6">
     <div className="flex items-center gap-3 px-2">
       <div className="bg-hero grid size-11 shrink-0 place-items-center overflow-hidden rounded-xl text-lg font-bold text-primary-foreground">{logoUrl ? <img src={logoUrl} alt="شعار الشركة" className="size-full object-contain bg-white"/> : "S"}</div>
