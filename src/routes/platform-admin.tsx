@@ -33,7 +33,7 @@ function PlatformAdminPage() {
     setIsAdmin(Boolean(admin));
     if (!admin) { setChecked(true); return; }
     const [companyResult, requestResult] = await Promise.all([
-      supabase.from("companies").select("id,name,created_at,company_subscriptions(status,amount_iqd,ends_at,trial_ends_at)").order("created_at", { ascending: false }),
+      supabase.from("companies").select("id,name,created_at,company_subscriptions(plan_code,status,amount_iqd,ends_at,trial_ends_at)").order("created_at", { ascending: false }),
       supabase.from("subscription_payment_requests").select("id,company_id,plan_code,amount_iqd,payment_reference,created_at,requested_by").eq("status", "pending").order("created_at", { ascending: true }),
     ]);
     if (companyResult.error) setError(companyResult.error.message);
@@ -73,7 +73,7 @@ function PlatformAdminPage() {
       <div className="grid gap-3 sm:grid-cols-3">
         <Card><p className="text-xs text-muted-foreground">عدد الشركات</p><p className="mt-1 text-2xl font-black">{companies.length}</p></Card>
         <Card><p className="text-xs text-muted-foreground">طلبات تنتظر المراجعة</p><p className="mt-1 text-2xl font-black">{requests.length}</p></Card>
-        <Card><p className="text-xs text-muted-foreground">سعر باقة الإطلاق</p><p className="mt-1 text-2xl font-black">10,000 د.ع</p><p className="text-[11px] text-muted-foreground">شهرياً لكل شركة</p></Card>
+        <Card><p className="text-xs text-muted-foreground">باقات الاشتراك الشهرية</p><p className="mt-1 text-sm font-bold">الإطلاق: 10,000 د.ع</p><p className="text-sm font-bold">الاحترافية: 20,000 د.ع</p><p className="text-sm font-bold">الوكالات: 35,000 د.ع</p><p className="text-[11px] text-muted-foreground">لكل شركة شهرياً</p></Card>
       </div>
       <Card className="space-y-3">
         <div><h2 className="font-bold">طلبات الدفع المعلقة</h2><p className="mt-1 text-xs leading-6 text-muted-foreground">تحقق من استلام المبلغ خارج التطبيق قبل الضغط على اعتماد وتفعيل.</p></div>
