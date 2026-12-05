@@ -85,6 +85,7 @@ function Sidebar({ onNavigate, logoUrl }: { onNavigate?: () => void; logoUrl?: s
 function RoleSwitcher() {
   const { role } = useRole();
   const { membership, workspaces, switchWorkspace, signOut } = useAuth();
+  if (!role) return null;
   return <div className="flex items-center gap-2">
     {workspaces.length > 1 ? <select aria-label="تبديل الشركة" value={membership?.companyId ?? ""} onChange={(e) => switchWorkspace(e.target.value)} className="max-w-36 rounded-xl bg-secondary px-2 py-2 text-xs font-semibold text-secondary-foreground">{workspaces.map((item) => <option key={item.companyId} value={item.companyId}>{item.companyName}</option>)}</select> : <span className="hidden max-w-36 truncate rounded-xl bg-secondary px-3 py-2 text-xs font-semibold text-secondary-foreground sm:inline">{membership?.companyName ?? ""}</span>}
     <span className="rounded-xl bg-secondary px-3 py-2 text-xs font-semibold text-secondary-foreground">{roleLabels[role]}</span>
@@ -94,6 +95,7 @@ function RoleSwitcher() {
 
 export function AppShell({ children }: { children: ReactNode }) {
   const { user } = useAuth();
+  const { role } = useRole();
   const [open, setOpen] = useState(false);
   const [logoUrl, setLogoUrl] = useState("");
   useEffect(() => {
@@ -113,6 +115,7 @@ export function AppShell({ children }: { children: ReactNode }) {
   }, [user?.id]);
   const path = useRouterState({ select: (s) => s.location.pathname });
   useEffect(() => setOpen(false), [path]);
+  if (!role) return null;
   return <div dir="rtl" className="min-h-screen bg-background font-sans text-foreground">
     <aside className="fixed inset-y-0 start-0 z-30 hidden w-64 border-e border-sidebar-border bg-sidebar lg:block"><Sidebar logoUrl={logoUrl}/></aside>
     {open&&<div className="fixed inset-0 z-40 lg:hidden"><button aria-label="إغلاق القائمة" className="absolute inset-0 bg-foreground/30" onClick={()=>setOpen(false)}/><aside className="absolute inset-y-0 start-0 w-72 max-w-[85vw] bg-sidebar shadow-card"><button aria-label="إغلاق" onClick={()=>setOpen(false)} className="absolute end-3 top-3 rounded-lg p-2 hover:bg-muted"><X className="size-4"/></button><Sidebar onNavigate={()=>setOpen(false)} logoUrl={logoUrl}/></aside></div>}
