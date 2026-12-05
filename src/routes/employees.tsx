@@ -1,13 +1,23 @@
 import { createFileRoute } from "@tanstack/react-router";
-import { useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { Card, Page, PageHeader } from "@/components/app/ui";
 import { useAuth } from "@/lib/auth";
 import { useRole } from "@/lib/role";
 import { pageHead } from "@/lib/seo";
 import { supabase } from "@/lib/supabase";
 
+type Member = {
+  user_id: string; role: "manager" | "supervisor" | "agent"; employee_type: "electronic" | "onsite"; created_at: string;
+  display_name: string; username: string; contact_email: string | null;
+  phone?: string | null; job_title?: string | null; start_date?: string | null; monthly_salary?: number | null;
+  currency_code?: string; cv_summary?: string | null; experience?: string | null; education?: string | null;
+  skills?: string | null; manager_notes?: string | null;
+};
+const inputClass = "min-w-0 rounded-xl border bg-background px-3 py-3 text-sm";
+const today = new Date().toISOString().slice(0, 10);
+
 export const Route = createFileRoute("/employees")({
-  head: () => pageHead("إضافة موظف", "إنشاء حساب دخول مستقل وربطه بفريق الشركة."),
+  head: () => pageHead("ملف الموظفين", "إدارة ملفات الموظفين والمشرفين والرواتب."),
   component: AddEmployeePage,
 });
 
@@ -23,82 +33,202 @@ function AddEmployeePage() {
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
 
+  const [members, setMembers] = useState<Member[]>([]);
+  const [counts, setCounts] = useState({ employees: 0, supervisors: 0 });
+  const [loadingDirectory, setLoadingDirectory] = useState(false);
+  const [vaultConfigured, setVaultConfigured] = useState(false);
+  const [vaultUnlocked, setVaultUnlocked] = useState(false);
+  const [phrase, setPhrase] = useState("");
+  const [phraseConfirm, setPhraseConfirm] = useState("");
+  const [phraseError, setPhraseError] = useState("");
+  const [phraseBusy, setPhraseBusy] = useState(false);
+  const [search, setSearch] = useState("");
+  const [editing, setEditing] = useState<Member | null>(null);
+  const [hr, setHr] = useState({ phone: "", job_title: "", start_date: today, monthly_salary: "", currency_code: "IQD", cv_summary: "", experience: "", education: "", skills: "", manager_notes: "" });
+  const [savingHr, setSavingHr] = useState(false);
+
+  async function loadCounts() {
+    if (!membership) return;
+    const { data, error: e } = await supabase.from("company_members").select("role").eq("company_id", membership.companyId);
+    if (e) { setError(e.message); return; }
+    const rows = data ?? [];
+    setCounts({ employees: rows.filter((x) => x.role === "agent").length, supervisors: rows.filter((x) => x.role === "supervisor").length });
+  }
+
+  async function loadDirectory() {
+    if (!membership || role !== "manager") return;
+    setLoadingDirectory(true);
+    const { data: memberRows, error: memberError } = await supabase.from("company_members")
+      .select("user_id,role,employee_type,created_at").eq("company_id", membership.companyId)
+      .in("role", ["agent", "supervisor"]).order("created_at", { ascending: true });
+    if (memberError) { setError(memberError.message); setLoadingDirectory(false); return; }
+    const ids = (memberRows ?? []).map((x) => x.user_id);
+    if (!ids.length) { setMembers([]); setLoadingDirectory(false); return; }
+    const [{ data: profiles, error: profileError }, { data: hrRows, error: hrError }] = await Promise.all([
+      supabase.from("profiles").select("id,display_name,username,contact_email").in("id", ids),
+      supabase.from("employee_hr_profiles").select("user_id,phone,job_title,start_date,monthly_salary,currency_code,cv_summary,experience,education,skills,manager_notes").eq("company_id", membership.companyId).in("user_id", ids),
+    ]);
+    if (profileError || hrError) setError(profileError?.message || hrError?.message || "تعذر تحميل ملفات الفريق.");
+    const profileMap = new Map((profiles ?? []).map((p) => [p.id, p]));
+    const hrMap = new Map((hrRows ?? []).map((p) => [p.user_id, p]));
+    setMembers((memberRows ?? []).map((m) => {
+      const p = profileMap.get(m.user_id) as any;
+      const h = hrMap.get(m.user_id) as any;
+      return { ...m, display_name: p?.display_name || "بدون اسم", username: p?.username || "غير مسجل", contact_email: p?.contact_email || null, ...h };
+    }));
+    setLoadingDirectory(false);
+  }
+
+  useEffect(() => {
+    if (!membership || role !== "manager") return;
+    void loadCounts();
+    void supabase.rpc("has_employee_access_phrase", { p_company_id: membership.companyId })
+      .then(({ data }) => setVaultConfigured(Boolean(data)));
+  }, [membership?.companyId, role]);
+
+  async function unlockVault(event: React.FormEvent) {
+    event.preventDefault();
+    if (!membership) return;
+    setPhraseBusy(true); setPhraseError("");
+    if (!vaultConfigured) {
+      if (phrase.length < 10) { setPhraseError("اجعل العبارة السرية 10 أحرف على الأقل."); setPhraseBusy(false); return; }
+      if (phrase !== phraseConfirm) { setPhraseError("تأكيد العبارة غير مطابق."); setPhraseBusy(false); return; }
+      const { error: e } = await supabase.rpc("set_employee_access_phrase", { p_company_id: membership.companyId, p_phrase: phrase });
+      if (e) setPhraseError(e.message);
+      else { setVaultConfigured(true); setVaultUnlocked(true); setPhrase(""); setPhraseConfirm(""); await loadDirectory(); }
+    } else {
+      const { data, error: e } = await supabase.rpc("verify_employee_access_phrase", { p_company_id: membership.companyId, p_phrase: phrase });
+      if (e) setPhraseError(e.message);
+      else if (!data) setPhraseError("العبارة السرية غير صحيحة.");
+      else { setVaultUnlocked(true); setPhrase(""); await loadDirectory(); }
+    }
+    setPhraseBusy(false);
+  }
+
   async function submit(event: React.FormEvent) {
     event.preventDefault();
     if (!membership || role !== "manager") return;
     setBusy(true); setError(""); setNotice("");
     try {
       const { data, error: invokeError } = await supabase.functions.invoke("create-company-member", {
-        body: {
-          companyId: membership.companyId,
-          username: username.trim().toLowerCase(),
-          email: email.trim() || null,
-          password,
-          displayName: name.trim(),
-          role: "agent",
-          employeeType,
-        },
+        body: { companyId: membership.companyId, username: username.trim().toLowerCase(), email: email.trim() || null, password, displayName: name.trim(), role: "agent", employeeType },
       });
       if (invokeError) {
         let message = invokeError.message;
         const responseContext = (invokeError as unknown as { context?: Response }).context;
         if (responseContext instanceof Response) {
-          try {
-            const payload = await responseContext.clone().json() as { error?: string; message?: string };
-            message = payload.error || payload.message || message;
-          } catch {
-            // Keep the original network/function error if the response is not JSON.
-          }
+          try { const payload = await responseContext.clone().json() as { error?: string; message?: string }; message = payload.error || payload.message || message; } catch { /* retain original error */ }
         }
         setError(message);
-      } else if (data?.error) {
-        setError(data.error);
-      } else {
-        setNotice(`تم إنشاء حساب الموظف بنجاح (${employeeType === "electronic" ? "موظف أونلاين" : "موظف حضوري"}). اسم المستخدم: ${username.trim().toLowerCase()} — سلّم الموظف كلمة المرور بشكل آمن.`);
+      } else if (data?.error) setError(data.error);
+      else {
+        setNotice(`تم إنشاء حساب الموظف بنجاح. اسم المستخدم: ${username.trim().toLowerCase()} — احتفظ بكلمة المرور الأولية خارج التطبيق.`);
         setName(""); setUsername(""); setEmail(""); setPassword(""); setEmployeeType("onsite");
+        await loadCounts();
+        if (vaultUnlocked) await loadDirectory();
       }
-    } catch (err) {
-      setError(err instanceof Error ? err.message : "تعذر إكمال إنشاء الحساب. حاول مرة أخرى.");
-    } finally {
-      setBusy(false);
-    }
+    } catch (err) { setError(err instanceof Error ? err.message : "تعذر إكمال إنشاء الحساب."); }
+    finally { setBusy(false); }
   }
 
-  if (role !== "manager") return <Page><PageHeader title="إضافة موظف" subtitle="إضافة الموظفين متاحة للمدير فقط."/><Card><p className="text-sm text-muted-foreground">ليس لديك صلاحية إنشاء حسابات الفريق. يمكن للمدير فقط إضافة الموظفين.</p></Card></Page>;
-  if (!membership) return <Page><PageHeader title="إضافة موظف" subtitle="إنشاء حساب جديد للفريق."/><Card><p className="text-sm text-muted-foreground">لا توجد شركة محددة لحسابك. أنشئ مساحة شركة أو اختر مساحة العمل أولاً.</p></Card></Page>;
+  function openEditor(member: Member) {
+    setEditing(member);
+    setHr({
+      phone: member.phone || "", job_title: member.job_title || "", start_date: member.start_date || member.created_at.slice(0, 10),
+      monthly_salary: member.monthly_salary == null ? "" : String(member.monthly_salary), currency_code: member.currency_code || "IQD",
+      cv_summary: member.cv_summary || "", experience: member.experience || "", education: member.education || "", skills: member.skills || "", manager_notes: member.manager_notes || "",
+    });
+  }
+
+  async function saveHr(event: React.FormEvent) {
+    event.preventDefault();
+    if (!membership || !editing || role !== "manager") return;
+    setSavingHr(true); setError("");
+    const { error: e } = await supabase.from("employee_hr_profiles").upsert({
+      company_id: membership.companyId, user_id: editing.user_id, phone: hr.phone.trim() || null, job_title: hr.job_title.trim() || null,
+      start_date: hr.start_date || null, monthly_salary: hr.monthly_salary === "" ? null : Number(hr.monthly_salary),
+      currency_code: hr.currency_code, cv_summary: hr.cv_summary || null, experience: hr.experience || null,
+      education: hr.education || null, skills: hr.skills || null, manager_notes: hr.manager_notes || null,
+      updated_by: (await supabase.auth.getUser()).data.user?.id,
+    }, { onConflict: "company_id,user_id" });
+    if (e) setError(e.message);
+    else { setEditing(null); await loadDirectory(); }
+    setSavingHr(false);
+  }
+
+  const filtered = useMemo(() => members.filter((m) => `${m.display_name} ${m.username} ${m.phone || ""}`.toLowerCase().includes(search.toLowerCase())), [members, search]);
+
+  if (role !== "manager") return <Page><PageHeader title="ملف الموظفين" subtitle="إدارة ملفات الفريق متاحة للمدير فقط."/><Card><p className="text-sm text-muted-foreground">ليس لديك صلاحية عرض الرواتب أو الملفات الإدارية.</p></Card></Page>;
+  if (!membership) return <Page><PageHeader title="ملف الموظفين" subtitle="لا توجد مساحة عمل محددة."/><Card>اختر مساحة العمل أولاً.</Card></Page>;
 
   return <Page>
-    <PageHeader title="إضافة موظف" subtitle={`إنشاء حساب جديد وربطه بمساحة العمل: ${membership.companyName}`} />
+    <PageHeader title="ملف الموظفين" subtitle={`إدارة فريق ${membership.companyName} — بيانات إدارية خاصة بالمدير`} />
     {error && <p role="alert" className="rounded-xl bg-destructive/10 p-3 text-sm text-destructive">{error}</p>}
     {notice && <p role="status" className="rounded-xl bg-success-soft p-3 text-sm text-success">{notice}</p>}
+    <div className="grid gap-3 sm:grid-cols-2">
+      <Card><p className="text-xs text-muted-foreground">عدد الموظفين</p><p className="mt-1 text-3xl font-extrabold">{counts.employees}</p></Card>
+      <Card><p className="text-xs text-muted-foreground">عدد المشرفين</p><p className="mt-1 text-3xl font-extrabold">{counts.supervisors}</p></Card>
+    </div>
+
     <Card>
-      <div className="mb-4">
-        <p className="font-semibold">بيانات حساب الموظف</p>
-        <p className="mt-1 text-xs leading-5 text-muted-foreground">أنشئ لكل شخص حساباً مستقلاً. اسم المستخدم هو الذي سيستعمله لتسجيل الدخول، والبريد الإلكتروني اختياري.</p>
-      </div>
+      <div className="flex flex-wrap items-center justify-between gap-2"><div><p className="font-semibold">الخزنة الإدارية للملفات والرواتب</p><p className="mt-1 text-xs text-muted-foreground">تحتاج عبارة سرية مستقلة. لا تشاركها مع المشرفين أو الموظفين.</p></div><span className="rounded-full bg-secondary px-3 py-1 text-xs">{vaultUnlocked ? "مفتوحة" : "مقفلة"}</span></div>
+      {!vaultUnlocked ? <form onSubmit={(e) => void unlockVault(e)} className="mt-4 grid gap-3">
+        <label className="grid gap-1.5 text-xs font-medium">{vaultConfigured ? "العبارة السرية لفتح الملفات" : "أنشئ العبارة السرية لأول مرة"}
+          <input required minLength={10} type="password" autoComplete="off" value={phrase} onChange={(e) => setPhrase(e.target.value)} className={inputClass} placeholder="10 أحرف على الأقل"/>
+        </label>
+        {!vaultConfigured && <label className="grid gap-1.5 text-xs font-medium">تأكيد العبارة السرية<input required type="password" autoComplete="off" value={phraseConfirm} onChange={(e) => setPhraseConfirm(e.target.value)} className={inputClass}/></label>}
+        {phraseError && <p className="text-xs text-destructive">{phraseError}</p>}
+        <button disabled={phraseBusy} className="rounded-xl bg-primary px-4 py-3 text-sm font-bold text-primary-foreground disabled:opacity-50">{phraseBusy ? "جارٍ التحقق..." : vaultConfigured ? "فتح الملفات الإدارية" : "حفظ العبارة وفتح الملفات"}</button>
+      </form> : <div className="mt-4 flex flex-wrap gap-2"><button onClick={() => { setVaultUnlocked(false); setMembers([]); }} className="rounded-xl border px-4 py-2 text-sm">قفل الملفات الآن</button><button onClick={() => void loadDirectory()} className="rounded-xl border px-4 py-2 text-sm">تحديث البيانات</button></div>}
+    </Card>
+
+    {vaultUnlocked && <Card>
+      <div className="flex flex-wrap items-center justify-between gap-3"><div><p className="font-semibold">السجل الكامل للفريق</p><p className="mt-1 text-xs text-muted-foreground">الرواتب والبيانات الشخصية لا تظهر إلا بعد فتح الخزنة.</p></div><input value={search} onChange={(e) => setSearch(e.target.value)} placeholder="ابحث بالاسم أو اسم المستخدم أو الهاتف" className={inputClass + " sm:max-w-xs"}/></div>
+      {loadingDirectory ? <p className="py-6 text-center text-sm text-muted-foreground">جارٍ تحميل الملفات...</p> : filtered.length === 0 ? <p className="py-6 text-center text-sm text-muted-foreground">لا توجد ملفات مطابقة.</p> : <div className="mt-4 space-y-3">{filtered.map((m) => {
+        const started = new Date(m.start_date || m.created_at);
+        const days = Math.max(0, Math.floor((Date.now() - started.getTime()) / 86400000));
+        const tenure = days >= 365 ? `${Math.floor(days / 365)} سنة و${Math.floor((days % 365) / 30)} شهر` : days >= 30 ? `${Math.floor(days / 30)} شهر` : `${days} يوم`;
+        return <div key={m.user_id} className="rounded-xl border p-3">
+          <div className="flex flex-wrap items-start justify-between gap-2"><div><p className="font-bold">{m.display_name}</p><p className="mt-1 text-xs text-muted-foreground">{m.role === "supervisor" ? "مشرف" : "موظف"} · {m.employee_type === "electronic" ? "أونلاين" : "حضوري"}</p></div><button onClick={() => openEditor(m)} className="rounded-lg bg-secondary px-3 py-2 text-xs font-semibold">فتح الملف وتعديله</button></div>
+          <div className="mt-3 grid grid-cols-2 gap-2 text-xs sm:grid-cols-3">
+            <p><span className="text-muted-foreground">اسم المستخدم:</span><br/><b dir="ltr">{m.username}</b></p>
+            <p><span className="text-muted-foreground">الهاتف:</span><br/><b dir="ltr">{m.phone || "غير مسجل"}</b></p>
+            <p><span className="text-muted-foreground">مدة العمل:</span><br/><b>{tenure}</b></p>
+            <p><span className="text-muted-foreground">تاريخ المباشرة:</span><br/><b>{(m.start_date || m.created_at.slice(0,10))}</b></p>
+            <p><span className="text-muted-foreground">الراتب الشهري:</span><br/><b>{m.monthly_salary == null ? "غير محدد" : `${Number(m.monthly_salary).toLocaleString("en-US")} ${m.currency_code || "IQD"}`}</b></p>
+            <p><span className="text-muted-foreground">البريد:</span><br/><b>{m.contact_email || "غير مسجل"}</b></p>
+          </div>
+          {m.cv_summary && <p className="mt-3 whitespace-pre-wrap text-xs"><b>نبذة:</b> {m.cv_summary}</p>}
+        </div>;
+      })}</div>}
+    </Card>}
+
+    {vaultUnlocked && editing && <div className="fixed inset-0 z-50 flex items-center justify-center overflow-y-auto bg-black/50 p-3"><div className="my-auto max-h-[94vh] w-full max-w-2xl overflow-y-auto rounded-2xl bg-background p-4 shadow-xl sm:p-6">
+      <div className="flex items-center justify-between gap-3"><div><h2 className="text-lg font-bold">الملف الوظيفي الكامل</h2><p className="text-xs text-muted-foreground">{editing.display_name} · {editing.role === "supervisor" ? "مشرف" : "موظف"}</p></div><button onClick={() => setEditing(null)} className="rounded-lg border px-3 py-2 text-sm">إغلاق</button></div>
+      <form onSubmit={(e) => void saveHr(e)} className="mt-4 grid gap-3 sm:grid-cols-2">
+        <label className="grid gap-1 text-xs font-medium">رقم الهاتف<input value={hr.phone} onChange={(e) => setHr({...hr,phone:e.target.value})} className={inputClass} placeholder="07xxxxxxxxx"/></label>
+        <label className="grid gap-1 text-xs font-medium">المسمى الوظيفي<input value={hr.job_title} onChange={(e) => setHr({...hr,job_title:e.target.value})} className={inputClass} placeholder="مثلاً: مشرف محتوى"/></label>
+        <label className="grid gap-1 text-xs font-medium">تاريخ المباشرة<input type="date" value={hr.start_date} onChange={(e) => setHr({...hr,start_date:e.target.value})} className={inputClass}/></label>
+        <label className="grid gap-1 text-xs font-medium">الراتب الشهري<input type="number" min="0" step="0.01" value={hr.monthly_salary} onChange={(e) => setHr({...hr,monthly_salary:e.target.value})} className={inputClass} placeholder="اتركه فارغاً إذا لم يحدد"/></label>
+        <label className="grid gap-1 text-xs font-medium">العملة<select value={hr.currency_code} onChange={(e) => setHr({...hr,currency_code:e.target.value})} className={inputClass}><option value="IQD">دينار عراقي IQD</option><option value="USD">دولار USD</option></select></label>
+        <label className="grid gap-1 text-xs font-medium sm:col-span-2">نبذة مهنية<textarea rows={2} value={hr.cv_summary} onChange={(e) => setHr({...hr,cv_summary:e.target.value})} className={inputClass}/></label>
+        <label className="grid gap-1 text-xs font-medium sm:col-span-2">الخبرات السابقة<textarea rows={3} value={hr.experience} onChange={(e) => setHr({...hr,experience:e.target.value})} className={inputClass}/></label>
+        <label className="grid gap-1 text-xs font-medium sm:col-span-2">التحصيل الدراسي<textarea rows={2} value={hr.education} onChange={(e) => setHr({...hr,education:e.target.value})} className={inputClass}/></label>
+        <label className="grid gap-1 text-xs font-medium sm:col-span-2">المهارات<textarea rows={2} value={hr.skills} onChange={(e) => setHr({...hr,skills:e.target.value})} className={inputClass}/></label>
+        <label className="grid gap-1 text-xs font-medium sm:col-span-2">ملاحظات المدير<textarea rows={2} value={hr.manager_notes} onChange={(e) => setHr({...hr,manager_notes:e.target.value})} className={inputClass}/></label>
+        <button disabled={savingHr} className="rounded-xl bg-primary px-4 py-3 text-sm font-bold text-primary-foreground disabled:opacity-50 sm:col-span-2">{savingHr ? "جارٍ الحفظ..." : "حفظ الملف الوظيفي"}</button>
+      </form>
+    </div></div>}
+
+    <Card>
+      <div className="mb-4"><p className="font-semibold">إضافة موظف جديد</p><p className="mt-1 text-xs text-muted-foreground">إضافة الحسابات للمدير فقط. بعد الإنشاء افتح ملف الموظف لإكمال الهاتف والراتب والسيرة المهنية.</p></div>
       <form onSubmit={(event) => void submit(event)} className="grid gap-3 sm:grid-cols-2">
-        <label className="grid gap-1.5 text-xs font-medium">الاسم الكامل
-          <input required minLength={2} maxLength={80} value={name} onChange={(event) => setName(event.target.value)} placeholder="اسم الموظف الكامل" className="min-w-0 rounded-xl border bg-background px-3 py-3 text-sm"/>
-        </label>
-        <label className="grid gap-1.5 text-xs font-medium">اسم المستخدم
-          <input required minLength={3} maxLength={24} pattern="[A-Za-z0-9][A-Za-z0-9._-]{2,23}" autoCapitalize="none" value={username} onChange={(event) => setUsername(event.target.value.toLowerCase())} placeholder="مثال: ahmed.staff" className="min-w-0 rounded-xl border bg-background px-3 py-3 text-sm"/>
-          <span className="text-[10px] font-normal text-muted-foreground">3–24 حرفاً إنجليزياً أو رقماً، ويمكن استخدام النقطة والشرطة</span>
-        </label>
-        <label className="grid gap-1.5 text-xs font-medium">البريد الإلكتروني (اختياري)
-          <input type="email" value={email} onChange={(event) => setEmail(event.target.value)} placeholder="للتواصل فقط" className="min-w-0 rounded-xl border bg-background px-3 py-3 text-sm"/>
-        </label>
-        <label className="grid gap-1.5 text-xs font-medium">كلمة المرور الأولية
-          <input required minLength={12} pattern="(?=.*[a-z])(?=.*[A-Z])(?=.*[0-9])(?=.*[^A-Za-z0-9]).{12,}" title="12 حرفاً على الأقل، مع حرف كبير وصغير ورقم ورمز" type="password" autoComplete="new-password" value={password} onChange={(event) => setPassword(event.target.value)} placeholder="12 حرفاً: كبير وصغير ورقم ورمز" className="min-w-0 rounded-xl border bg-background px-3 py-3 text-sm"/>
-        </label>
-        {<label className="grid gap-1.5 text-xs font-medium sm:col-span-2">نوع الموظف
-          <select value={employeeType} onChange={(event) => setEmployeeType(event.target.value as "electronic" | "onsite")} className="rounded-xl border bg-background px-3 py-3 text-sm">
-            <option value="electronic">موظف أونلاين — إدارة صفحات عن بُعد بدون GPS</option>
-            <option value="onsite">موظف حضوري — دوام داخل المتجر أو الشركة مع GPS</option>
-          </select>
-        </label>}
-        <button disabled={busy} className="rounded-xl bg-primary px-4 py-3 text-sm font-bold text-primary-foreground disabled:opacity-50 sm:col-span-2">
-          {busy ? "جارٍ إنشاء الحساب..." : "＋ إنشاء حساب الموظف"}
-        </button>
+        <label className="grid gap-1.5 text-xs font-medium">الاسم الكامل<input required minLength={2} maxLength={80} value={name} onChange={(event) => setName(event.target.value)} placeholder="اسم الموظف الكامل" className={inputClass}/></label>
+        <label className="grid gap-1.5 text-xs font-medium">اسم المستخدم<input required minLength={3} maxLength={24} pattern="[A-Za-z0-9][A-Za-z0-9._-]{2,23}" autoCapitalize="none" value={username} onChange={(event) => setUsername(event.target.value.toLowerCase())} placeholder="مثال: ahmed.staff" className={inputClass}/></label>
+        <label className="grid gap-1.5 text-xs font-medium">البريد الإلكتروني (اختياري)<input type="email" value={email} onChange={(event) => setEmail(event.target.value)} placeholder="للتواصل فقط" className={inputClass}/></label>
+        <label className="grid gap-1.5 text-xs font-medium">كلمة المرور الأولية<input required minLength={12} pattern="(?=.*[a-z])(?=.*[A-Z])(?=.*[0-9])(?=.*[^A-Za-z0-9]).{12,}" title="12 حرفاً على الأقل، مع حرف كبير وصغير ورقم ورمز" type="password" autoComplete="new-password" value={password} onChange={(event) => setPassword(event.target.value)} placeholder="12 حرفاً: كبير وصغير ورقم ورمز" className={inputClass}/></label>
+        <label className="grid gap-1.5 text-xs font-medium sm:col-span-2">نوع الموظف<select value={employeeType} onChange={(event) => setEmployeeType(event.target.value as "electronic" | "onsite")} className={inputClass}><option value="electronic">موظف أونلاين</option><option value="onsite">موظف حضوري</option></select></label>
+        <button disabled={busy} className="rounded-xl bg-primary px-4 py-3 text-sm font-bold text-primary-foreground disabled:opacity-50 sm:col-span-2">{busy ? "جارٍ إنشاء الحساب..." : "＋ إنشاء حساب الموظف"}</button>
       </form>
     </Card>
   </Page>;
