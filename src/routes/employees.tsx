@@ -42,7 +42,7 @@ function AddEmployeePage() {
     if (invokeError) setError(invokeError.message);
     else if (data?.error) setError(data.error);
     else {
-      setNotice(`تم إنشاء الحساب بنجاح (${memberRole === "supervisor" ? "مشرف" : employeeType === "electronic" ? "موظف إلكتروني" : "موظف حضوري"}). اسم المستخدم: ${username.trim().toLowerCase()} — سلّم الموظف كلمة المرور بشكل آمن.`);
+      setNotice(`تم إنشاء الحساب بنجاح (${memberRole === "supervisor" ? "مشرف" : employeeType === "electronic" ? "موظف أونلاين" : "موظف حضوري"}). اسم المستخدم: ${username.trim().toLowerCase()} — سلّم الموظف كلمة المرور بشكل آمن.`);
       setName(""); setUsername(""); setEmail(""); setPassword(""); setMemberRole("agent"); setEmployeeType("onsite");
     }
     setBusy(false);
@@ -82,7 +82,7 @@ function AddEmployeePage() {
         </label>
         {memberRole === "agent" && <label className="grid gap-1.5 text-xs font-medium sm:col-span-2">نوع الموظف
           <select value={employeeType} onChange={(event) => setEmployeeType(event.target.value as "electronic" | "onsite")} className="rounded-xl border bg-background px-3 py-3 text-sm">
-            <option value="electronic">موظف إلكتروني — إدارة صفحات عن بُعد بدون GPS</option>
+            <option value="electronic">موظف أونلاين — إدارة صفحات عن بُعد بدون GPS</option>
             <option value="onsite">موظف حضوري — دوام داخل المتجر أو الشركة مع GPS</option>
           </select>
         </label>}
