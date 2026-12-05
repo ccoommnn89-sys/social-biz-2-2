@@ -2,7 +2,7 @@ import { createContext, useCallback, useContext, useEffect, useState, type React
 import type { Session, User } from "@supabase/supabase-js";
 import { supabase } from "@/lib/supabase";
 
-export type WorkspaceMembership = { companyId: string; companyName: string; role: "manager" | "supervisor" | "agent" };
+export type WorkspaceMembership = { companyId: string; companyName: string; role: "manager" | "supervisor" | "agent"; employeeType: "electronic" | "onsite" };
 type AuthContextValue = {
   session: Session | null;
   user: User | null;
@@ -10,7 +10,7 @@ type AuthContextValue = {
   workspaces: WorkspaceMembership[];
   switchWorkspace: (companyId: string) => void;
   loading: boolean;
-  signIn: (email: string, password: string, expectedRole: WorkspaceMembership["role"]) => Promise<void>;
+  signIn: (email: string, password: string, expectedRole: WorkspaceMembership["role"], expectedEmployeeType?: "electronic" | "onsite") => Promise<void>;
   signInWithPasskey: (expectedRole: WorkspaceMembership["role"]) => Promise<void>;
   signUp: (name: string, email: string, password: string, companyName: string) => Promise<boolean>;
   createWorkspace: (name: string) => Promise<void>;
@@ -27,7 +27,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const refreshMembership = useCallback(async (userId: string): Promise<WorkspaceMembership[]> => {
     const { data: memberRows, error } = await supabase
       .from("company_members")
-      .select("company_id, role, created_at")
+      .select("company_id, role, created_at, employee_type")
       .eq("user_id", userId)
       .order("created_at", { ascending: true });
     if (error) throw error;
@@ -45,7 +45,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     if (companyError) throw companyError;
     const available = (memberRows ?? []).map((row) => {
       const company = companies?.find((item) => item.id === row.company_id);
-      return company ? { companyId: company.id, companyName: company.name, role: row.role as WorkspaceMembership["role"] } : null;
+      return company ? { companyId: company.id, companyName: company.name, role: row.role as WorkspaceMembership["role"], employeeType: (row.employee_type ?? "onsite") as "electronic" | "onsite" } : null;
     }).filter((item): item is WorkspaceMembership => item !== null);
     setWorkspaces(available);
     const preferred = window.localStorage.getItem("socialbiz.activeCompanyId");
@@ -94,7 +94,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     if (error) throw error;
     const row = Array.isArray(data) ? data[0] : data;
     if (!row?.company_id || !row?.company_name) throw new Error("تعذر استلام مساحة الشركة بعد إنشائها");
-    const created = { companyId: row.company_id, companyName: row.company_name, role: "manager" as const };
+    const created = { companyId: row.company_id, companyName: row.company_name, role: "manager" as const, employeeType: "onsite" as const };
     setMembership(created);
     setWorkspaces((current) => [created, ...current.filter((item) => item.companyId !== created.companyId)]);
     window.localStorage.setItem("socialbiz.activeCompanyId", created.companyId);
@@ -113,7 +113,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     window.localStorage.setItem("socialbiz.activeCompanyId", companyId);
   }, [workspaces]);
 
-  const signIn = useCallback(async (email: string, password: string, expectedRole: WorkspaceMembership["role"]) => {
+  const signIn = useCallback(async (email: string, password: string, expectedRole: WorkspaceMembership["role"], expectedEmployeeType?: "electronic" | "onsite") => {
     const identifier = email.trim().toLowerCase();
     const loginEmail = identifier.includes("@") ? identifier : `${identifier}@staff.socialbiziq.invalid`;
     const { data, error } = await supabase.auth.signInWithPassword({ email: loginEmail, password });
@@ -121,7 +121,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     setSession(data.session);
     if (!data.user) throw new Error("تعذر التحقق من الحساب");
     const available = await refreshMembership(data.user.id);
-    const selected = available.find((item) => item.role === expectedRole);
+    const selected = available.find((item) => item.role === expectedRole && (expectedRole !== "agent" || !expectedEmployeeType || item.employeeType === expectedEmployeeType));
     if (!selected) {
       await supabase.auth.signOut();
       setSession(null); setMembership(null); setWorkspaces([]);
