@@ -2,7 +2,7 @@ import { Link, useRouterState } from "@tanstack/react-router";
 import { useEffect, useState, type ReactNode } from "react";
 import {
   LayoutDashboard, Inbox, Bot, CalendarClock, ShieldCheck, MessageSquareWarning, Building2, Users, UserPlus, ShoppingCart, ClipboardList, Bell, Headset, MapPinCheck, MessageCircle, Activity,
-  BookOpen, BarChart3, Settings, Plug, CreditCard, Menu, X, Home, Ticket, Fingerprint,
+  BookOpen, BarChart3, Settings, Plug, CreditCard, Menu, X, Home, Ticket, Fingerprint, Package,
 } from "lucide-react";
 import { roleLabels, useRole } from "@/lib/role";
 import { useAuth } from "@/lib/auth";
@@ -93,28 +93,29 @@ function RoleSwitcher() {
   </div>;
 }
 
-function BottomNavigation({ path }: { path: string }) {
+function BottomNavigation({ path, onMenuClick }: { path: string; onMenuClick: () => void }) {
   const items = [
     { to: "/", label: "الرئيسية", icon: Home, active: path === "/" },
     { to: "/tickets", label: "تذاكر", icon: Ticket, active: path === "/tickets" },
     { to: "/attendance", label: "بصمة", icon: Fingerprint, active: path === "/attendance", featured: true },
     { to: "/subscription", label: "الحركات", icon: CreditCard, active: path === "/subscription" },
+    { to: "/debts", label: "الذمم", icon: Package, active: path === "/debts" },
   ] as const;
 
   return (
-    <nav aria-label="التنقل الرئيسي" className="fixed inset-x-0 bottom-0 z-30 border-t border-border bg-background/95 px-3 pt-2 shadow-[0_-8px_24px_-18px_rgba(0,0,0,0.25)] backdrop-blur-lg pb-[max(env(safe-area-inset-bottom),0.5rem)] lg:hidden">
-      <div className="mx-auto grid max-w-xl grid-cols-4 items-end gap-1">
+    <nav aria-label="التنقل الرئيسي" className="fixed inset-x-0 bottom-0 z-30 border-t border-border bg-background/95 px-2 pt-2 shadow-[0_-8px_24px_-18px_rgba(0,0,0,0.25)] backdrop-blur-lg pb-[max(env(safe-area-inset-bottom),0.5rem)] lg:hidden">
+      <div className="mx-auto grid max-w-xl grid-cols-6 items-end gap-0.5">
+        <button type="button" onClick={onMenuClick} aria-label="فتح القائمة" className="flex min-h-[3.5rem] flex-col items-center justify-center gap-1 rounded-xl text-[10px] font-semibold text-muted-foreground transition-colors hover:text-primary">
+          <Menu className="size-5" strokeWidth={2.2} />
+          <span>القائمة</span>
+        </button>
         {items.map((item) => {
           const Icon = item.icon;
           return (
-            <Link
-              key={item.to}
-              to={item.to}
-              aria-current={item.active ? "page" : undefined}
+            <Link key={item.to} to={item.to} aria-current={item.active ? "page" : undefined}
               className={item.featured
-                ? "relative -mt-7 flex min-h-[4.5rem] flex-col items-center justify-end gap-1 text-[11px] font-bold text-primary"
-                : `flex min-h-[3.5rem] flex-col items-center justify-center gap-1 rounded-xl text-[11px] font-semibold transition-colors ${item.active ? "text-primary" : "text-muted-foreground"}`}
-            >
+                ? "relative -mt-7 flex min-h-[4.5rem] flex-col items-center justify-end gap-1 text-[10px] font-bold text-primary"
+                : `flex min-h-[3.5rem] flex-col items-center justify-center gap-1 rounded-xl text-[10px] font-semibold transition-colors ${item.active ? "text-primary" : "text-muted-foreground"}`}>
               <span className={item.featured
                 ? `grid size-[3.65rem] place-items-center rounded-full border-[5px] border-background shadow-lg ${item.active ? "bg-primary text-primary-foreground" : "bg-primary/10 text-primary"}`
                 : ""}>
@@ -155,5 +156,5 @@ export function AppShell({ children }: { children: ReactNode }) {
   return <div dir="rtl" className="min-h-screen bg-background font-sans text-foreground">
     <aside className="fixed inset-y-0 start-0 z-30 hidden w-64 border-e border-sidebar-border bg-sidebar lg:block"><Sidebar logoUrl={logoUrl}/></aside>
     {open&&<div className="fixed inset-0 z-40 lg:hidden"><button aria-label="إغلاق القائمة" className="absolute inset-0 bg-foreground/30" onClick={()=>setOpen(false)}/><aside className="absolute inset-y-0 start-0 w-72 max-w-[85vw] bg-sidebar shadow-card"><button aria-label="إغلاق" onClick={()=>setOpen(false)} className="absolute end-3 top-3 rounded-lg p-2 hover:bg-muted"><X className="size-4"/></button><Sidebar onNavigate={()=>setOpen(false)} logoUrl={logoUrl}/></aside></div>}
-    <div className="min-w-0 overflow-x-clip lg:ps-64"><header className="sticky top-0 z-20 border-b bg-background/85 backdrop-blur-md lg:border-0 lg:bg-transparent lg:backdrop-blur-none lg:static"><div className="mx-auto flex max-w-6xl items-center justify-between gap-3 px-4 py-3 sm:px-6 lg:px-8 lg:pt-6"><div className="flex min-w-0 items-center gap-2"><button aria-label="فتح القائمة" onClick={()=>setOpen(true)} className="rounded-xl p-2 hover:bg-muted lg:hidden"><Menu className="size-5"/></button><div className="flex min-w-0 items-center gap-2 lg:hidden"><img src="/bizora-logo.svg" alt="BIZORA" className="size-7 shrink-0 object-contain"/><span dir="ltr" className="truncate text-sm font-extrabold">BIZORA – بيزورا</span></div></div><div className="flex shrink-0 items-center gap-2"><RoleSwitcher/><span dir="ltr" className="hidden rounded-xl bg-secondary px-3 py-2 text-xs font-extrabold text-secondary-foreground sm:inline">BETA</span></div></div></header><main className="mx-auto max-w-6xl px-4 pb-28 pt-4 sm:px-6 lg:px-8 lg:pb-16">{children}</main></div><BottomNavigation path={path}/></div>;
+    <div className="min-w-0 overflow-x-clip lg:ps-64"><header className="sticky top-0 z-20 border-b bg-background/85 backdrop-blur-md lg:border-0 lg:bg-transparent lg:backdrop-blur-none lg:static"><div className="mx-auto flex max-w-6xl items-center justify-between gap-3 px-4 py-3 sm:px-6 lg:px-8 lg:pt-6"><div className="flex min-w-0 items-center gap-2"><button aria-label="فتح القائمة" onClick={()=>setOpen(true)} className="rounded-xl p-2 hover:bg-muted lg:hidden"><Menu className="size-5"/></button><div className="flex min-w-0 items-center gap-2 lg:hidden"><img src="/bizora-logo.svg" alt="BIZORA" className="size-7 shrink-0 object-contain"/><span dir="ltr" className="truncate text-sm font-extrabold">BIZORA – بيزورا</span></div></div><div className="flex shrink-0 items-center gap-2"><RoleSwitcher/><span dir="ltr" className="hidden rounded-xl bg-secondary px-3 py-2 text-xs font-extrabold text-secondary-foreground sm:inline">BETA</span></div></div></header><main className="mx-auto max-w-6xl px-4 pb-28 pt-4 sm:px-6 lg:px-8 lg:pb-16">{children}</main></div><BottomNavigation path={path} onMenuClick={()=>setOpen(true)}/></div>;
 }
