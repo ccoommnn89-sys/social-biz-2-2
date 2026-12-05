@@ -28,24 +28,41 @@ function AddEmployeePage() {
     event.preventDefault();
     if (!membership || !["manager", "supervisor"].includes(role)) return;
     setBusy(true); setError(""); setNotice("");
-    const { data, error: invokeError } = await supabase.functions.invoke("create-company-member", {
-      body: {
-        companyId: membership.companyId,
-        username: username.trim().toLowerCase(),
-        email: email.trim() || null,
-        password,
-        displayName: name.trim(),
-        role: memberRole,
-        employeeType: memberRole === "agent" ? employeeType : "onsite",
-      },
-    });
-    if (invokeError) setError(invokeError.message);
-    else if (data?.error) setError(data.error);
-    else {
-      setNotice(`تم إنشاء الحساب بنجاح (${memberRole === "supervisor" ? "مشرف" : employeeType === "electronic" ? "موظف أونلاين" : "موظف حضوري"}). اسم المستخدم: ${username.trim().toLowerCase()} — سلّم الموظف كلمة المرور بشكل آمن.`);
-      setName(""); setUsername(""); setEmail(""); setPassword(""); setMemberRole("agent"); setEmployeeType("onsite");
+    try {
+      const { data, error: invokeError } = await supabase.functions.invoke("create-company-member", {
+        body: {
+          companyId: membership.companyId,
+          username: username.trim().toLowerCase(),
+          email: email.trim() || null,
+          password,
+          displayName: name.trim(),
+          role: memberRole,
+          employeeType: memberRole === "agent" ? employeeType : "onsite",
+        },
+      });
+      if (invokeError) {
+        let message = invokeError.message;
+        const responseContext = (invokeError as unknown as { context?: Response }).context;
+        if (responseContext instanceof Response) {
+          try {
+            const payload = await responseContext.clone().json() as { error?: string; message?: string };
+            message = payload.error || payload.message || message;
+          } catch {
+            // Keep the original network/function error if the response is not JSON.
+          }
+        }
+        setError(message);
+      } else if (data?.error) {
+        setError(data.error);
+      } else {
+        setNotice(`تم إنشاء الحساب بنجاح (${memberRole === "supervisor" ? "مشرف" : employeeType === "electronic" ? "موظف أونلاين" : "موظف حضوري"}). اسم المستخدم: ${username.trim().toLowerCase()} — سلّم الموظف كلمة المرور بشكل آمن.`);
+        setName(""); setUsername(""); setEmail(""); setPassword(""); setMemberRole("agent"); setEmployeeType("onsite");
+      }
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "تعذر إكمال إنشاء الحساب. حاول مرة أخرى.");
+    } finally {
+      setBusy(false);
     }
-    setBusy(false);
   }
 
   if (role === "agent") return <Page><PageHeader title="إضافة موظف" subtitle="هذه الصفحة متاحة للمدير والمشرف فقط."/><Card><p className="text-sm text-muted-foreground">ليس لديك صلاحية إنشاء حسابات الفريق.</p></Card></Page>;
