@@ -22,6 +22,7 @@ import { Route as SettingsRouteImport } from './routes/settings'
 import { Route as ShiftsRouteImport } from './routes/shifts'
 import { Route as AttendanceRouteImport } from './routes/attendance'
 import { Route as EmployeesRouteImport } from './routes/employees'
+import { Route as TeamChatRouteImport } from './routes/team-chat'
 
 const IndexRoute = IndexRouteImport.update({
   id: '/',
@@ -88,6 +89,11 @@ const EmployeesRoute = EmployeesRouteImport.update({
   path: '/employees',
   getParentRoute: () => rootRouteImport,
 } as any)
+const TeamChatRoute = TeamChatRouteImport.update({
+  id: '/team-chat',
+  path: '/team-chat',
+  getParentRoute: () => rootRouteImport,
+} as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
@@ -103,6 +109,7 @@ export interface FileRoutesByFullPath {
   '/shifts': typeof ShiftsRoute
   '/attendance': typeof AttendanceRoute
   '/employees': typeof EmployeesRoute
+  '/team-chat': typeof TeamChatRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
@@ -117,6 +124,8 @@ export interface FileRoutesByTo {
   '/settings': typeof SettingsRoute
   '/shifts': typeof ShiftsRoute
   '/attendance': typeof AttendanceRoute
+  '/employees': typeof EmployeesRoute
+  '/team-chat': typeof TeamChatRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
@@ -132,6 +141,8 @@ export interface FileRoutesById {
   '/settings': typeof SettingsRoute
   '/shifts': typeof ShiftsRoute
   '/attendance': typeof AttendanceRoute
+  '/employees': typeof EmployeesRoute
+  '/team-chat': typeof TeamChatRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
@@ -149,6 +160,7 @@ export interface FileRouteTypes {
     | '/shifts'
     | '/attendance'
     | '/employees'
+    | '/team-chat'
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/'
@@ -163,6 +175,8 @@ export interface FileRouteTypes {
     | '/settings'
     | '/shifts'
     | '/attendance'
+    | '/employees'
+    | '/team-chat'
   id:
     | '__root__'
     | '/'
@@ -177,6 +191,8 @@ export interface FileRouteTypes {
     | '/settings'
     | '/shifts'
     | '/attendance'
+    | '/employees'
+    | '/team-chat'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
@@ -193,6 +209,7 @@ export interface RootRouteChildren {
   ShiftsRoute: typeof ShiftsRoute
   AttendanceRoute: typeof AttendanceRoute
   EmployeesRoute: typeof EmployeesRoute
+  TeamChatRoute: typeof TeamChatRoute
 }
 
 declare module '@tanstack/react-router' {
@@ -288,6 +305,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof EmployeesRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/team-chat': {
+      id: '/team-chat'
+      path: '/team-chat'
+      fullPath: '/team-chat'
+      preLoaderRoute: typeof TeamChatRouteImport
+      parentRoute: typeof rootRouteImport
+    }
   }
 }
 
@@ -305,6 +329,7 @@ const rootRouteChildren: RootRouteChildren = {
   ShiftsRoute: ShiftsRoute,
   AttendanceRoute: AttendanceRoute,
   EmployeesRoute: EmployeesRoute,
+  TeamChatRoute: TeamChatRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)
