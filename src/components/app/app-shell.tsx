@@ -73,7 +73,24 @@ function RoleSwitcher() {
 }
 
 export function AppShell({ children }: { children: ReactNode }) {
+  const { user } = useAuth();
   const [open, setOpen] = useState(false);
+  const [logoUrl, setLogoUrl] = useState("");
+  useEffect(() => {
+    const key = `socialbiz.appearance.${user?.id ?? "guest"}`;
+    const loadAppearance = () => {
+      try {
+        const saved = localStorage.getItem(key);
+        const preferences = saved ? JSON.parse(saved) as { logoUrl?: unknown } : {};
+        setLogoUrl(typeof preferences.logoUrl === "string" ? preferences.logoUrl : "");
+      } catch {
+        setLogoUrl("");
+      }
+    };
+    loadAppearance();
+    window.addEventListener("socialbiz-appearance-change", loadAppearance);
+    return () => window.removeEventListener("socialbiz-appearance-change", loadAppearance);
+  }, [user?.id]);
   const path = useRouterState({ select: (s) => s.location.pathname });
   useEffect(() => setOpen(false), [path]);
   return <div dir="rtl" className="min-h-screen bg-background font-sans text-foreground">
