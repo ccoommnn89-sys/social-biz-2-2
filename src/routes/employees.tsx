@@ -89,7 +89,7 @@ function AddEmployeePage() {
           <input type="email" value={email} onChange={(event) => setEmail(event.target.value)} placeholder="للتواصل فقط" className="min-w-0 rounded-xl border bg-background px-3 py-3 text-sm"/>
         </label>
         <label className="grid gap-1.5 text-xs font-medium">كلمة المرور الأولية
-          <input required minLength={8} type="password" autoComplete="new-password" value={password} onChange={(event) => setPassword(event.target.value)} placeholder="8 أحرف على الأقل" className="min-w-0 rounded-xl border bg-background px-3 py-3 text-sm"/>
+          <input required minLength={12} pattern="(?=.*[a-z])(?=.*[A-Z])(?=.*[0-9])(?=.*[^A-Za-z0-9]).{12,}" title="12 حرفاً على الأقل، مع حرف كبير وصغير ورقم ورمز" type="password" autoComplete="new-password" value={password} onChange={(event) => setPassword(event.target.value)} placeholder="12 حرفاً: كبير وصغير ورقم ورمز" className="min-w-0 rounded-xl border bg-background px-3 py-3 text-sm"/>
         </label>
         <label className="grid gap-1.5 text-xs font-medium sm:col-span-2">نوع الحساب
           <select value={memberRole} onChange={(event) => setMemberRole(event.target.value as "agent" | "supervisor")} className="rounded-xl border bg-background px-3 py-3 text-sm">
