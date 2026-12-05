@@ -64,7 +64,11 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
       { property: "og:title", content: "BIZORA – بيزورا" },
       { property: "og:description", content: "منصة إدارة خدمة العملاء والمبيعات عبر السوشيال ميديا لعدة شركات — نسخة تجريبية" },
       { property: "og:type", content: "website" },
+      { property: "og:image", content: "https://social-biz-2-2.ccoommnn89.workers.dev/social-preview.svg" },
+      { property: "og:image:width", content: "1200" },
+      { property: "og:image:height", content: "630" },
       { name: "twitter:card", content: "summary_large_image" },
+      { name: "twitter:image", content: "https://social-biz-2-2.ccoommnn89.workers.dev/social-preview.svg" },
     ],
     links: [
       { rel: "stylesheet", href: appCss },
