@@ -41,13 +41,13 @@ const groups: { label: string; items: { to: NavPath; label: string; icon: typeof
   ]},
 ];
 
-function Sidebar({ onNavigate }: { onNavigate?: () => void }) {
+function Sidebar({ onNavigate, logoUrl }: { onNavigate?: () => void; logoUrl?: string }) {
   const { role } = useRole();
   const employeePaths: NavPath[] = ["/", "/customers", "/sales", "/orders", "/inbox", "/handoff", "/shifts", "/attendance", "/team-chat", "/tasks", "/notifications", "/tickets"];
   const visibleGroups = role === "agent" ? groups.map((group) => ({ ...group, items: group.items.filter((item) => employeePaths.includes(item.to)) })).filter((group) => group.items.length > 0) : groups;
   return <div className="flex h-full flex-col overflow-y-auto px-4 py-6">
     <div className="flex items-center gap-3 px-2">
-      <div className="bg-hero grid size-11 shrink-0 place-items-center rounded-xl text-lg font-bold text-primary-foreground">S</div>
+      <div className="bg-hero grid size-11 shrink-0 place-items-center overflow-hidden rounded-xl text-lg font-bold text-primary-foreground">{logoUrl ? <img src={logoUrl} alt="شعار الشركة" className="size-full object-contain bg-white"/> : "S"}</div>
       <div className="min-w-0"><p dir="ltr" className="truncate text-right text-sm font-extrabold tracking-wide">SOCIAL BIZ IQ 2</p><p className="text-[11px] text-muted-foreground">خدمة عملاء ومبيعات السوشيال</p></div>
     </div>
     <nav className="mt-8 space-y-6">{visibleGroups.map((g) => <div key={g.label}>
@@ -77,8 +77,8 @@ export function AppShell({ children }: { children: ReactNode }) {
   const path = useRouterState({ select: (s) => s.location.pathname });
   useEffect(() => setOpen(false), [path]);
   return <div dir="rtl" className="min-h-screen bg-background font-sans text-foreground">
-    <aside className="fixed inset-y-0 start-0 z-30 hidden w-64 border-e border-sidebar-border bg-sidebar lg:block"><Sidebar/></aside>
-    {open&&<div className="fixed inset-0 z-40 lg:hidden"><button aria-label="إغلاق القائمة" className="absolute inset-0 bg-foreground/30" onClick={()=>setOpen(false)}/><aside className="absolute inset-y-0 start-0 w-72 max-w-[85vw] bg-sidebar shadow-card"><button aria-label="إغلاق" onClick={()=>setOpen(false)} className="absolute end-3 top-3 rounded-lg p-2 hover:bg-muted"><X className="size-4"/></button><Sidebar onNavigate={()=>setOpen(false)}/></aside></div>}
+    <aside className="fixed inset-y-0 start-0 z-30 hidden w-64 border-e border-sidebar-border bg-sidebar lg:block"><Sidebar logoUrl={logoUrl}/></aside>
+    {open&&<div className="fixed inset-0 z-40 lg:hidden"><button aria-label="إغلاق القائمة" className="absolute inset-0 bg-foreground/30" onClick={()=>setOpen(false)}/><aside className="absolute inset-y-0 start-0 w-72 max-w-[85vw] bg-sidebar shadow-card"><button aria-label="إغلاق" onClick={()=>setOpen(false)} className="absolute end-3 top-3 rounded-lg p-2 hover:bg-muted"><X className="size-4"/></button><Sidebar onNavigate={()=>setOpen(false)} logoUrl={logoUrl}/></aside></div>}
     <div className="min-w-0 overflow-x-clip lg:ps-64"><header className="sticky top-0 z-20 border-b bg-background/85 backdrop-blur-md lg:border-0 lg:bg-transparent lg:backdrop-blur-none lg:static"><div className="mx-auto flex max-w-6xl items-center justify-between gap-3 px-4 py-3 sm:px-6 lg:px-8 lg:pt-6"><div className="flex min-w-0 items-center gap-2"><button aria-label="فتح القائمة" onClick={()=>setOpen(true)} className="rounded-xl p-2 hover:bg-muted lg:hidden"><Menu className="size-5"/></button><span dir="ltr" className="truncate text-sm font-extrabold lg:hidden">SOCIAL BIZ IQ 2</span></div><div className="flex shrink-0 items-center gap-2"><RoleSwitcher/><span dir="ltr" className="hidden rounded-xl bg-secondary px-3 py-2 text-xs font-extrabold text-secondary-foreground sm:inline">BETA</span></div></div></header><main className="mx-auto max-w-6xl px-4 pb-16 pt-4 sm:px-6 lg:px-8">{children}</main></div>
   </div>;
 }
