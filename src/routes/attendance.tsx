@@ -8,7 +8,7 @@ import { recordAudit } from "@/lib/audit";
 import { pageHead } from "@/lib/seo";
 
 export const Route = createFileRoute("/attendance")({
-  head: () => pageHead("الحضور والانصراف GPS", "تسجيل حضور وانصراف الفريق ضمن نطاق موقع العمل."),
+  head: () => pageHead("الحضور والانصراف", "بصمة إلكترونية بلا موقع أو بصمة حضورية ضمن نطاق GPS."),
   component: AttendancePage,
 });
 
@@ -57,7 +57,7 @@ function getPosition(): Promise<{ latitude: number; longitude: number; accuracy:
 }
 
 function AttendancePage() {
-  const { membership, user } = useAuth();
+  const { membership, user } = useAuth();\n  const isElectronic = membership?.employeeType === "electronic";
   const { role } = useRole();
   const isManager = role === "manager";
   const canViewTeam = role === "manager" || role === "supervisor";
@@ -90,7 +90,7 @@ function AttendancePage() {
       .select("id,user_id,site_id,work_date,check_in_at,check_in_distance_m,check_out_at,check_out_distance_m,worked_minutes,earned_amount,currency_code")
       .eq("company_id", membership.companyId).order("work_date", { ascending: false }).limit(100);
     const memberQuery = canViewTeam
-      ? supabase.from("company_members").select("user_id,role").eq("company_id", membership.companyId)
+      ? supabase.from("company_members").select("user_id,role,employee_type").eq("company_id", membership.companyId)
       : Promise.resolve({ data: [{ user_id: user.id, role }], error: null } as any);
     const compensationQuery = supabase.from("employee_compensation")
       .select("user_id,daily_wage,scheduled_minutes,currency_code").eq("company_id", membership.companyId);
@@ -235,7 +235,7 @@ function AttendancePage() {
   }
 
   return <Page>
-    <PageHeader title="الحضور والانصراف GPS" subtitle="بصمة دخول وخروج من داخل نطاق موقع العمل المحدد من المدير." />
+    <PageHeader title={isElectronic ? "بصمة الموظف الإلكتروني" : "بصمة الموظف الحضوري"} subtitle={isElectronic ? "تسجيل حضور وانصراف من أي مكان بدون GPS أو موقع أو نطاق جغرافي." : "تسجيل حضور وانصراف من داخل نطاق موقع العمل المحدد من المدير."} />
     <div className="rounded-xl border border-warning/30 bg-warning/5 px-3 py-3 text-xs leading-6 text-muted-foreground">
       <strong className="text-foreground">نسخة تجريبية:</strong> يجب السماح للموقع ودقة GPS لا تتجاوز 100 متر. فحص النطاق يتم على الخادم، لكن GPS في الهاتف قابل للتلاعب ولا يُعد إثباتاً أمنياً كاملاً.
     </div>
@@ -248,7 +248,7 @@ function AttendancePage() {
         <div className="rounded-xl bg-secondary/60 p-3">
           <p className="text-xs text-muted-foreground">وقت الدخول</p>
           <p className="mt-1 font-bold">{new Date(todayRecord.check_in_at).toLocaleTimeString("ar-IQ")}</p>
-          <p className="mt-1 text-[11px] text-muted-foreground">يبعد عن الموقع {todayRecord.check_in_distance_m} متر</p>
+          <p className="mt-1 text-[11px] text-muted-foreground">{todayRecord.check_in_distance_m == null ? "بصمة إلكترونية — بدون تحديد موقع" : `يبعد عن الموقع ${todayRecord.check_in_distance_m} متر`}</p>
         </div>
         <div className="rounded-xl bg-secondary/60 p-3">
           <p className="text-xs text-muted-foreground">وقت الخروج</p>
@@ -269,18 +269,18 @@ function AttendancePage() {
           </select>
         </label>
         <div className="flex items-end gap-2">
-          {!todayRecord && <button type="button" disabled={busy || !activeSites.length} onClick={() => void punch("in")}
+          {!todayRecord && <button type="button" disabled={busy || (!isElectronic && !activeSites.length)} onClick={() => void punch("in")}
             className="flex-1 rounded-xl bg-primary px-4 py-3 text-sm font-bold text-primary-foreground disabled:opacity-50">
-            {busy ? "جارٍ تحديد الموقع..." : "بصمة دخول"}
+            {busy ? (isElectronic ? "جارٍ التسجيل..." : "جارٍ تحديد الموقع...") : "بصمة دخول"}
           </button>}
           {openRecord && <button type="button" disabled={busy} onClick={() => void punch("out")}
             className="flex-1 rounded-xl bg-destructive px-4 py-3 text-sm font-bold text-destructive-foreground disabled:opacity-50">
-            {busy ? "جارٍ تحديد الموقع..." : "بصمة خروج"}
+            {busy ? (isElectronic ? "جارٍ التسجيل..." : "جارٍ تحديد الموقع...") : "بصمة خروج"}
           </button>}
           {todayRecord?.check_out_at && <Pill tone="success">اكتمل دوام اليوم</Pill>}
         </div>
       </div>
-      {!activeSites.length && <p className="mt-3 text-xs text-muted-foreground">لا يوجد موقع عمل فعال. على المدير إضافة الموقع أولاً.</p>}
+      {!isElectronic && !activeSites.length && <p className="mt-3 text-xs text-muted-foreground">لا يوجد موقع عمل فعال. على المدير إضافة الموقع أولاً.</p>}
       {ownCompensation && <p className="mt-3 text-xs text-muted-foreground">الأجر اليومي: {money(ownCompensation.daily_wage, ownCompensation.currency_code)} · ساعات الدوام: {(ownCompensation.scheduled_minutes / 60).toLocaleString("ar-IQ")} ساعة</p>}
     </Card>
 
