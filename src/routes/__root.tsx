@@ -86,10 +86,10 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
     meta: [
       { charSet: "utf-8" },
       { name: "viewport", content: "width=device-width, initial-scale=1" },
-      { title: "BIZORA" },
+      { title: "BIZORA – بيزورا" },
       { name: "description", content: "منصة إدارة خدمة العملاء والمبيعات عبر السوشيال ميديا لعدة شركات" },
       { name: "author", content: "BIZORA" },
-      { property: "og:title", content: "BIZORA" },
+      { property: "og:title", content: "BIZORA – بيزورا" },
       { property: "og:description", content: "منصة إدارة خدمة العملاء والمبيعات عبر السوشيال ميديا لعدة شركات — نسخة تجريبية" },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary_large_image" },
