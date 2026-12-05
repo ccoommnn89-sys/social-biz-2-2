@@ -14,6 +14,7 @@ export const Route = createFileRoute("/business-tools")({
 type Product = { id: string; name: string; stock_quantity: number; low_stock_threshold: number; price: number; currency_code: string };
 type Member = { user_id: string; display_name: string };
 type Competitor = { id: string; name: string; category: string | null };
+type Observation = { id: string; competitor_id: string; title: string; details: string | null; observation_type: string; observed_at: string };
 type Commission = { id: string; user_id: string; basis_amount: number; rate_percent: number; commission_amount: number; currency_code: string; status: string; created_at: string };
 type Decision = { id: string; title: string; rationale: string | null; priority: string; status: string; created_at: string };
 type Metric = { id: string; platform: string; page_name: string; measured_on: string; followers: number; reach: number; engagement: number; messages: number; ad_spend: number; currency_code: string };
@@ -27,6 +28,7 @@ function BusinessToolsPage() {
   const [products,setProducts] = useState<Product[]>([]);
   const [members,setMembers] = useState<Member[]>([]);
   const [competitors,setCompetitors] = useState<Competitor[]>([]);
+  const [observations,setObservations] = useState<Observation[]>([]);
   const [commissions,setCommissions] = useState<Commission[]>([]);
   const [decisions,setDecisions] = useState<Decision[]>([]);
   const [metrics,setMetrics] = useState<Metric[]>([]);
@@ -66,19 +68,21 @@ function BusinessToolsPage() {
   const load = useCallback(async () => {
     if (!membership) return;
     const companyId = membership.companyId;
-    const [p,m,c,co,d,pm,re] = await Promise.all([
+    const [p,m,c,ob,co,d,pm,re] = await Promise.all([
       supabase.from("products").select("id,name,stock_quantity,low_stock_threshold,price,currency_code").eq("company_id",companyId).order("name"),
       supabase.from("company_members").select("user_id").eq("company_id",companyId),
       supabase.from("competitor_profiles").select("id,name,category").eq("company_id",companyId).order("created_at",{ascending:false}),
+      supabase.from("competitor_observations").select("id,competitor_id,title,details,observation_type,observed_at").eq("company_id",companyId).order("observed_at",{ascending:false}).limit(30),
       supabase.from("employee_commissions").select("id,user_id,basis_amount,rate_percent,commission_amount,currency_code,status,created_at").eq("company_id",companyId).order("created_at",{ascending:false}).limit(30),
       supabase.from("manager_decision_items").select("id,title,rationale,priority,status,created_at").eq("company_id",companyId).order("created_at",{ascending:false}).limit(30),
       supabase.from("page_performance_snapshots").select("id,platform,page_name,measured_on,followers,reach,engagement,messages,ad_spend,currency_code").eq("company_id",companyId).order("measured_on",{ascending:false}).limit(20),
       manager ? supabase.from("recurring_company_expenses").select("id,title,amount,currency_code,frequency,next_due_date").eq("company_id",companyId).eq("is_active",true).order("next_due_date") : Promise.resolve({data:[],error:null}),
     ]);
-    const firstError = p.error || m.error || c.error || co.error || d.error || pm.error || re.error;
+    const firstError = p.error || m.error || c.error || ob.error || co.error || d.error || pm.error || re.error;
     if (firstError) { setError(firstError.message); return; }
     setProducts((p.data ?? []) as Product[]);
     setCompetitors((c.data ?? []) as Competitor[]);
+    setObservations((ob.data ?? []) as Observation[]);
     setCommissions((co.data ?? []) as Commission[]);
     setDecisions((d.data ?? []) as Decision[]);
     setMetrics((pm.data ?? []) as Metric[]);
@@ -160,6 +164,7 @@ function BusinessToolsPage() {
       {canOperate&&<form onSubmit={e=>{e.preventDefault();void saveRecord("competitor",{name:competitorName,category:competitorCategory,channel_url:competitorUrl});setCompetitorName("");setCompetitorCategory("");setCompetitorUrl("");}} className="grid gap-2 sm:grid-cols-2"><input required value={competitorName} onChange={e=>setCompetitorName(e.target.value)} placeholder="اسم المنافس" className={field}/><input value={competitorCategory} onChange={e=>setCompetitorCategory(e.target.value)} placeholder="المجال" className={field}/><input value={competitorUrl} onChange={e=>setCompetitorUrl(e.target.value)} placeholder="رابط الصفحة (اختياري)" className={field}/><button disabled={busy} className={btn}>إضافة منافس</button></form>}
       {canOperate&&competitors.length>0&&<form onSubmit={e=>{e.preventDefault();void saveRecord("competitor_observation",{competitor_id:observationCompetitor,observation_type:observationType,title:observationTitle,details:observationDetails});setObservationTitle("");setObservationDetails("");}} className="mt-3 grid gap-2 sm:grid-cols-2"><select required value={observationCompetitor} onChange={e=>setObservationCompetitor(e.target.value)} className={field}><option value="">اختر المنافس</option>{competitors.map(c=><option key={c.id} value={c.id}>{c.name}</option>)}</select><select value={observationType} onChange={e=>setObservationType(e.target.value)} className={field}><option value="offer">عرض</option><option value="price">سعر</option><option value="content">محتوى</option><option value="service">خدمة</option><option value="other">أخرى</option></select><input required value={observationTitle} onChange={e=>setObservationTitle(e.target.value)} placeholder="عنوان الملاحظة" className={field}/><input value={observationDetails} onChange={e=>setObservationDetails(e.target.value)} placeholder="تفاصيل" className={field}/><button disabled={busy} className={btn}>حفظ الملاحظة</button></form>}
       <div className="mt-3 flex flex-wrap gap-2">{competitors.map(c=><Pill key={c.id}>{c.name}{c.category?" · "+c.category:""}</Pill>)}{!competitors.length&&<p className="text-xs text-muted-foreground">لم تتم إضافة منافسين بعد.</p>}</div>
+      <div className="mt-3 space-y-2">{observations.map(o=><div key={o.id} className="rounded-lg border p-3 text-xs"><strong>{competitors.find(c=>c.id===o.competitor_id)?.name ?? "منافس"} · {o.title}</strong><p className="mt-1 text-muted-foreground">{o.details || "بدون تفاصيل"} · {new Date(o.observed_at).toLocaleDateString("ar-IQ")}</p></div>)}{!observations.length&&<p className="text-xs text-muted-foreground">لا توجد ملاحظات مرصودة بعد.</p>}</div>
     </Card>
     <Card>
       <SectionTitle title="تقارير أداء الصفحات" hint="لقطات أداء يضيفها المدير أو المشرف يدوياً"/>
