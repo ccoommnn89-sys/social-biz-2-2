@@ -42,7 +42,7 @@ function AddEmployeePage() {
     if (invokeError) setError(invokeError.message);
     else if (data?.error) setError(data.error);
     else {
-      setNotice(`تم إنشاء الحساب بنجاح (${employeeType === "electronic" ? "موظف إلكتروني" : "موظف حضوري"}). اسم المستخدم: ${username.trim().toLowerCase()} — سلّم الموظف كلمة المرور بشكل آمن.`);
+      setNotice(`تم إنشاء الحساب بنجاح (${memberRole === "supervisor" ? "مشرف" : employeeType === "electronic" ? "موظف إلكتروني" : "موظف حضوري"}). اسم المستخدم: ${username.trim().toLowerCase()} — سلّم الموظف كلمة المرور بشكل آمن.`);
       setName(""); setUsername(""); setEmail(""); setPassword(""); setMemberRole("agent"); setEmployeeType("onsite");
     }
     setBusy(false);
