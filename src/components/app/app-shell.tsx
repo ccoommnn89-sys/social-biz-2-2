@@ -25,7 +25,7 @@ const groups: { label: string; items: { to: NavPath; label: string; icon: typeof
   { label: "الفريق والإشراف", items: [
     { to: "/shifts", label: "الورديات والتوزيع", icon: CalendarClock },
     { to: "/employees", label: "إضافة موظف", icon: UserPlus },
-    { to: "/attendance", label: "الحضور والانصراف GPS", icon: MapPinCheck },
+    { to: "/attendance", label: "الحضور والانصراف", icon: MapPinCheck },
     { to: "/team-chat", label: "دردشة الفريق", icon: MessageCircle },
     { to: "/tasks", label: "إدارة المهام", icon: ClipboardList },
     { to: "/notifications", label: "التنبيهات", icon: Bell },
