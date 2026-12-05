@@ -10,8 +10,8 @@ export const Route = createFileRoute("/platform-admin")({
   component: PlatformAdminPage,
 });
 
-type CompanyRow = { id: string; name: string; created_at: string; company_subscriptions: { status: string; amount_iqd: number; ends_at: string | null; trial_ends_at: string | null } | null };
-type RequestRow = { id: string; company_id: string; amount_iqd: number; payment_reference: string | null; created_at: string; requested_by: string };
+type CompanyRow = { id: string; name: string; created_at: string; company_subscriptions: { plan_code: string; status: string; amount_iqd: number; ends_at: string | null; trial_ends_at: string | null } | null };
+type RequestRow = { id: string; company_id: string; plan_code: string; amount_iqd: number; payment_reference: string | null; created_at: string; requested_by: string };
 
 const dateLabel = (value?: string | null) => value ? new Date(value).toLocaleDateString("ar-IQ", { year: "numeric", month: "long", day: "numeric" }) : "—";
 
@@ -34,7 +34,7 @@ function PlatformAdminPage() {
     if (!admin) { setChecked(true); return; }
     const [companyResult, requestResult] = await Promise.all([
       supabase.from("companies").select("id,name,created_at,company_subscriptions(status,amount_iqd,ends_at,trial_ends_at)").order("created_at", { ascending: false }),
-      supabase.from("subscription_payment_requests").select("id,company_id,amount_iqd,payment_reference,created_at,requested_by").eq("status", "pending").order("created_at", { ascending: true }),
+      supabase.from("subscription_payment_requests").select("id,company_id,plan_code,amount_iqd,payment_reference,created_at,requested_by").eq("status", "pending").order("created_at", { ascending: true }),
     ]);
     if (companyResult.error) setError(companyResult.error.message);
     else setCompanies((companyResult.data ?? []) as unknown as CompanyRow[]);
@@ -45,9 +45,9 @@ function PlatformAdminPage() {
 
   useEffect(() => { void load(); }, [load]);
 
-  async function activate(companyId: string, paymentId?: string) {
+  async function activate(companyId: string, planCode = "launch", paymentId?: string) {
     setBusyId(paymentId ?? companyId); setError(""); setNotice("");
-    const { error: rpcError } = await supabase.rpc("platform_admin_activate_subscription", { p_company_id: companyId, p_months: 1, p_payment_id: paymentId ?? null });
+    const { error: rpcError } = await supabase.rpc("platform_admin_activate_subscription", { p_company_id: companyId, p_plan_code: planCode, p_months: 1, p_payment_id: paymentId ?? null });
     if (rpcError) setError("تعذر التفعيل: " + rpcError.message);
     else { setNotice("تم اعتماد الدفع وتفعيل شهر للشركة."); await load(); }
     setBusyId("");
@@ -80,10 +80,10 @@ function PlatformAdminPage() {
         {requests.length === 0 ? <p className="text-xs text-muted-foreground">لا توجد طلبات معلقة.</p> : requests.map((request) => (
           <div key={request.id} className="rounded-xl border p-3">
             <div className="flex flex-wrap items-center justify-between gap-2"><p className="font-semibold">{companyNames.get(request.company_id) ?? "شركة غير معروفة"}</p><Pill tone="warning">قيد المراجعة</Pill></div>
-            <p className="mt-1 text-xs text-muted-foreground">{request.amount_iqd.toLocaleString("en-US")} د.ع • {dateLabel(request.created_at)}</p>
+            <p className="mt-1 text-xs text-muted-foreground">{request.plan_code === "agency" ? "باقة الوكالات" : request.plan_code === "pro" ? "الباقة الاحترافية" : "باقة الإطلاق"} • {request.amount_iqd.toLocaleString("en-US")} د.ع • {dateLabel(request.created_at)}</p>
             <p className="mt-1 break-all text-xs text-muted-foreground">مرجع الدفع: {request.payment_reference || "لم يرفق مرجع"}</p>
             <div className="mt-3 flex flex-wrap gap-2">
-              <button disabled={!!busyId} onClick={() => void activate(request.company_id, request.id)} className="rounded-xl bg-primary px-3 py-2 text-xs font-bold text-primary-foreground disabled:opacity-50">{busyId === request.id ? "جارٍ الاعتماد..." : "تأكيد الدفع وتفعيل شهر"}</button>
+              <button disabled={!!busyId} onClick={() => void activate(request.company_id, request.plan_code, request.id)} className="rounded-xl bg-primary px-3 py-2 text-xs font-bold text-primary-foreground disabled:opacity-50">{busyId === request.id ? "جارٍ الاعتماد..." : "تأكيد الدفع وتفعيل شهر"}</button>
               <button disabled={!!busyId} onClick={() => void reject(request.id)} className="rounded-xl border px-3 py-2 text-xs font-semibold disabled:opacity-50">رفض الطلب</button>
             </div>
           </div>
@@ -96,8 +96,8 @@ function PlatformAdminPage() {
           const isActive = sub?.status === "active" && !!sub.ends_at && new Date(sub.ends_at).getTime() > Date.now();
           const isTrial = sub?.status === "trial" && !!sub.trial_ends_at && new Date(sub.trial_ends_at).getTime() > Date.now();
           return <div key={company.id} className="flex flex-wrap items-center justify-between gap-3 border-b pb-3 last:border-0 last:pb-0">
-            <div className="min-w-0"><p className="truncate text-sm font-semibold">{company.name}</p><p className="mt-1 text-xs text-muted-foreground">{isActive ? "ينتهي " + dateLabel(sub?.ends_at) : isTrial ? "تجريبي حتى " + dateLabel(sub?.trial_ends_at) : "منتهي أو موقوف"}</p></div>
-            <div className="flex items-center gap-2"><Pill tone={isActive || isTrial ? "success" : "warning"}>{isActive ? "فعال" : isTrial ? "تجريبي" : "منتهي"}</Pill><button disabled={!!busyId} onClick={() => void activate(company.id)} className="rounded-xl border px-3 py-2 text-xs font-semibold disabled:opacity-50">تفعيل شهر</button></div>
+            <div className="min-w-0"><p className="truncate text-sm font-semibold">{company.name}</p><p className="mt-1 text-xs text-muted-foreground">{sub?.plan_code === "agency" ? "باقة الوكالات" : sub?.plan_code === "pro" ? "الباقة الاحترافية" : "باقة الإطلاق"} • {isActive ? "ينتهي " + dateLabel(sub?.ends_at) : isTrial ? "تجريبي حتى " + dateLabel(sub?.trial_ends_at) : "منتهي أو موقوف"}</p></div>
+            <div className="flex items-center gap-2"><Pill tone={isActive || isTrial ? "success" : "warning"}>{isActive ? "فعال" : isTrial ? "تجريبي" : "منتهي"}</Pill><button disabled={!!busyId} onClick={() => void activate(company.id, sub?.plan_code ?? "launch")} className="rounded-xl border px-3 py-2 text-xs font-semibold disabled:opacity-50">تفعيل شهر</button></div>
           </div>;
         })}
       </Card>
