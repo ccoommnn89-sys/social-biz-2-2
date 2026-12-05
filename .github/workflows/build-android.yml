@@ -137,7 +137,9 @@ jobs:
             echo "Android sdkmanager was not found in $ANDROID_HOME"
             exit 1
           fi
+          set +o pipefail
           yes | "$SDKMANAGER" --licenses >/dev/null
+          set -o pipefail
           "$SDKMANAGER" --install "platform-tools" "platforms;android-35" "build-tools;35.0.0"
       - name: Build APK
         run: gradle assembleDebug --no-daemon
