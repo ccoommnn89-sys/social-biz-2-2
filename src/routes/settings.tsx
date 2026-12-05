@@ -14,6 +14,8 @@ export const Route = createFileRoute("/settings")({
 });
 
 type Settings = { ai_enabled: boolean; auto_close_hours: number; complaint_alerts: boolean; response_tone: "friendly"|"formal"|"iraqi"|"concise" };
+type Appearance = { fontSize: number; primary: string; background: string; logoUrl: string; sounds: boolean };
+const defaultAppearance: Appearance = { fontSize: 16, primary: "#6d28d9", background: "#fafafa", logoUrl: "", sounds: true };
 
 function SettingsPage() {
   const { membership, user } = useAuth();
@@ -25,6 +27,40 @@ function SettingsPage() {
   const [notice,setNotice] = useState("");
   const [passkeyBusy,setPasskeyBusy] = useState(false);
   const [passkeyMessage,setPasskeyMessage] = useState("");
+  const [appearance,setAppearance] = useState<Appearance>(defaultAppearance);
+  const [appearanceNotice,setAppearanceNotice] = useState("");
+  const appearanceKey = `socialbiz.appearance.${user?.id ?? "guest"}`;
+  useEffect(() => {
+    try {
+      const saved = localStorage.getItem(appearanceKey);
+      const next = saved ? { ...defaultAppearance, ...JSON.parse(saved) } as Appearance : defaultAppearance;
+      setAppearance(next);
+      document.documentElement.style.fontSize = `${next.fontSize}px`;
+      document.documentElement.style.setProperty("--primary", next.primary);
+      document.documentElement.style.setProperty("--background", next.background);
+    } catch { /* Keep the default appearance if local preferences are unreadable. */ }
+  }, [appearanceKey]);
+  function saveAppearance() {
+    localStorage.setItem(appearanceKey, JSON.stringify(appearance));
+    document.documentElement.style.fontSize = `${appearance.fontSize}px`;
+    document.documentElement.style.setProperty("--primary", appearance.primary);
+    document.documentElement.style.setProperty("--background", appearance.background);
+    window.dispatchEvent(new Event("socialbiz-appearance-change"));
+    setAppearanceNotice("تم حفظ مظهر هذا الحساب على هذا الجهاز.");
+  }
+  function previewSound() {
+    try {
+      const context = new window.AudioContext();
+      const oscillator = context.createOscillator();
+      const gain = context.createGain();
+      oscillator.type = "sine";
+      oscillator.frequency.value = 660;
+      gain.gain.value = 0.06;
+      oscillator.connect(gain); gain.connect(context.destination);
+      oscillator.start(); oscillator.stop(context.currentTime + 0.18);
+      oscillator.onended = () => void context.close();
+    } catch { setAppearanceNotice("المتصفح لا يدعم معاينة الصوت."); }
+  }
   const canEdit = role === "manager";
   const load = useCallback(async()=>{
     if(!membership)return;
@@ -57,6 +93,37 @@ function SettingsPage() {
         </div>)}
         <div className="flex items-center justify-between gap-4 px-4 py-4"><div><p className="text-sm font-semibold">إغلاق المحادثة الخاملة بعد</p><p className="text-xs text-muted-foreground">عدد الساعات قبل الإغلاق التلقائي (الإعداد محفوظ، التنفيذ لاحقاً).</p></div><select disabled={!canEdit||saving} value={settings.auto_close_hours} onChange={e=>void save({auto_close_hours:Number(e.target.value)})} className="rounded-xl border bg-background px-3 py-2 text-sm"><option value={12}>12 ساعة</option><option value={24}>24 ساعة</option><option value={48}>48 ساعة</option><option value={72}>72 ساعة</option></select></div>
         <div className="flex items-center justify-between gap-4 px-4 py-4"><div><p className="text-sm font-semibold">نبرة الرد المعتمدة</p><p className="text-xs text-muted-foreground">تُستخدم لاحقاً عند ربط المساعد الذكي.</p></div><select disabled={!canEdit||saving} value={settings.response_tone} onChange={e=>void save({response_tone:e.target.value as Settings["response_tone"]})} className="rounded-xl border bg-background px-3 py-2 text-sm"><option value="iraqi">عراقي ودود</option><option value="friendly">ودود</option><option value="formal">رسمي</option><option value="concise">مختصر</option></select></div>
+      </Card>
+    </section>
+    <section><SectionTitle title="تخصيص المظهر" hint="إعدادات خاصة بحسابك وعلى هذا الجهاز"/>
+      <Card className="space-y-4">
+        <div>
+          <div className="flex items-center justify-between gap-3"><label htmlFor="font-size" className="text-sm font-semibold">تكبير وتصغير الكتابة</label><span className="text-xs tabular-nums text-muted-foreground">{appearance.fontSize}px</span></div>
+          <input id="font-size" type="range" min="14" max="22" step="1" value={appearance.fontSize} onChange={e=>setAppearance(v=>({...v,fontSize:Number(e.target.value)}))} className="mt-3 w-full"/>
+          <p className="mt-1 text-xs text-muted-foreground">يتغير حجم النصوص في واجهة التطبيق.</p>
+        </div>
+        <div className="grid gap-3 sm:grid-cols-2">
+          <label className="grid gap-2 text-sm font-semibold">لون الواجهة الرئيسية
+            <input type="color" value={appearance.primary} onChange={e=>setAppearance(v=>({...v,primary:e.target.value}))} className="h-11 w-full rounded-lg border bg-background p-1"/>
+          </label>
+          <label className="grid gap-2 text-sm font-semibold">لون خلفية التطبيق
+            <input type="color" value={appearance.background} onChange={e=>setAppearance(v=>({...v,background:e.target.value}))} className="h-11 w-full rounded-lg border bg-background p-1"/>
+          </label>
+        </div>
+        <label className="grid gap-2 text-sm font-semibold">رابط شعار الشركة أو المتجر
+          <input type="url" value={appearance.logoUrl} onChange={e=>setAppearance(v=>({...v,logoUrl:e.target.value}))} placeholder="https://example.com/logo.png" className="rounded-xl border bg-background px-3 py-3 text-sm font-normal"/>
+        </label>
+        {appearance.logoUrl && <img src={appearance.logoUrl} alt="معاينة الشعار" className="size-16 rounded-xl border bg-white object-contain p-1"/>}
+        <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl bg-secondary/50 p-3">
+          <div><p className="text-sm font-semibold">التنبيهات الصوتية</p><p className="mt-1 text-xs text-muted-foreground">تفضيل الصوت محفوظ، مع زر لتجربة النغمة.</p></div>
+          <input aria-label="تفعيل التنبيهات الصوتية" type="checkbox" checked={appearance.sounds} onChange={e=>setAppearance(v=>({...v,sounds:e.target.checked}))} className="size-5"/>
+        </div>
+        <div className="flex flex-wrap gap-2">
+          <button type="button" onClick={previewSound} className="rounded-xl border px-4 py-2.5 text-sm font-semibold">تجربة الصوت</button>
+          <button type="button" onClick={saveAppearance} className="rounded-xl bg-primary px-4 py-2.5 text-sm font-bold text-primary-foreground">حفظ المظهر</button>
+        </div>
+        {appearanceNotice && <p role="status" className="text-xs text-success">{appearanceNotice}</p>}
+        <p className="text-[11px] leading-5 text-muted-foreground">إعدادات المظهر والشعار تحفظ على جهازك لهذا الحساب. ربط نغمات كل أنواع التنبيهات داخل التطبيق ما زال يحتاج اختباراً مستقلاً.</p>
       </Card>
     </section>
     <section><SectionTitle title="الدخول بالبصمة" hint="Face ID / Touch ID / مفتاح مرور"/>
