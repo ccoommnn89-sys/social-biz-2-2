@@ -7,11 +7,11 @@ export const roleLabels: Record<Role, string> = {
   supervisor: "مشرف",
   agent: "موظف خدمة",
 };
-const RoleContext = createContext<{ role: Role; setRole: (r: Role) => void }>({ role: "manager", setRole: () => {} });
+const RoleContext = createContext<{ role: Role | null; setRole: (r: Role) => void }>({ role: null, setRole: () => {} });
 
 export function RoleProvider({ children }: { children: ReactNode }) {
   const { membership } = useAuth();
-  const role = membership?.role ?? "manager";
+  const role = membership?.role ?? null;
   return <RoleContext.Provider value={{ role, setRole: () => {} }}>{children}</RoleContext.Provider>;
 }
 export const useRole = () => useContext(RoleContext);
