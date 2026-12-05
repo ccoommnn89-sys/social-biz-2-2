@@ -9,7 +9,7 @@ const roles: { id: WorkspaceMembership["role"]; title: string; detail: string; i
 export function AuthGate({children}:{children:ReactNode}){
  const {user,membership,loading,signIn,signUp,createWorkspace}=useAuth();
  const [mode,setMode]=useState<"login"|"signup">("login");
- const [role,setRole]=useState<WorkspaceMembership["role"]>("manager");
+ const [role,setRole]=useState<WorkspaceMembership["role"]>("manager");const [employeeType,setEmployeeType]=useState<"electronic"|"onsite">("onsite");
  const [name,setName]=useState("");const [email,setEmail]=useState("");const [password,setPassword]=useState("");const [companyName,setCompanyName]=useState("");
  const [error,setError]=useState("");const [notice,setNotice]=useState("");const [busy,setBusy]=useState(false);
  async function submit(event:FormEvent){
@@ -17,7 +17,7 @@ export function AuthGate({children}:{children:ReactNode}){
   try{
    if(user&&!membership)await createWorkspace(companyName);
    else if(mode==="signup"){const confirmation=await signUp(name,email,password,companyName);if(confirmation){setMode("login");setNotice("تم إنشاء الحساب. أكّد بريدك الإلكتروني، وبعدها سجّل دخول المدير.");}}
-   else await signIn(email,password,role);
+   else await signIn(email,password,role,role==="agent"?employeeType:undefined);
   }catch(err){setError(err instanceof Error?err.message:"تعذر إكمال العملية");}finally{setBusy(false);}
  }
  if(loading)return <div className="grid min-h-screen place-items-center text-sm text-muted-foreground">جارٍ التحقق من الحساب...</div>;
@@ -29,12 +29,12 @@ export function AuthGate({children}:{children:ReactNode}){
    <p dir="ltr" className="mt-4 text-center text-sm font-extrabold tracking-wide">SOCIAL BIZ IQ 2</p>
    <h1 className="mt-2 text-center text-xl font-bold">{workspaceOnly?"أنشئ مساحة شركتك":mode==="signup"?"إنشاء حساب المدير":"تسجيل الدخول"}</h1>
    <p className="mt-2 text-center text-xs leading-6 text-muted-foreground">كل شخص يدخل بحسابه وصلاحياته الحقيقية المحفوظة في النظام.</p>
-   {!workspaceOnly&&mode==="login"&&<div className="mt-5 grid grid-cols-3 gap-2">{roles.map(item=><button key={item.id} type="button" onClick={()=>{setRole(item.id);setError("");}} className={`rounded-2xl border p-3 text-center transition ${role===item.id?"border-primary bg-primary/5":"bg-background hover:bg-muted"}`}>
-    <item.icon className={`mx-auto size-5 ${role===item.id?"text-primary":"text-muted-foreground"}`}/><span className="mt-2 block text-xs font-bold">{item.title}</span><span className="mt-1 hidden text-[10px] leading-4 text-muted-foreground sm:block">{item.detail}</span>
+   {!workspaceOnly&&mode==="login"&&<div className="mt-5 grid grid-cols-3 gap-2">{roles.map(item=><button key={`${item.id}-${item.employeeType??"role"}`} type="button" onClick={()=>{setRole(item.id);setEmployeeType(item.employeeType??"onsite");setError("");}} className={`rounded-2xl border p-3 text-center transition ${role===item.id&&(item.id!=="agent"||employeeType===item.employeeType)?"border-primary bg-primary/5":"bg-background hover:bg-muted"}`}>
+    <item.icon className={`mx-auto size-5 ${role===item.id&&(item.id!=="agent"||employeeType===item.employeeType)?"text-primary":"text-muted-foreground"}`}/><span className="mt-2 block text-xs font-bold">{item.title}</span><span className="mt-1 hidden text-[10px] leading-4 text-muted-foreground sm:block">{item.detail}</span>
    </button>)}</div>}
    <form onSubmit={submit} className="mt-5 space-y-3">
     {mode==="signup"&&!workspaceOnly&&<label className="block"><span className="mb-1.5 block text-xs font-semibold">اسم المدير</span><span className="flex items-center gap-2 rounded-xl border px-3"><UserRound className="size-4 text-muted-foreground"/><input required value={name} onChange={e=>setName(e.target.value)} placeholder="الاسم الكامل" className="min-w-0 flex-1 bg-transparent py-3 text-sm outline-none"/></span></label>}
-    {!workspaceOnly&&<label className="block"><span className="mb-1.5 block text-xs font-semibold">{role === "agent" ? "اسم المستخدم للموظف أو البريد الإلكتروني" : "البريد الإلكتروني"}</span><span className="flex items-center gap-2 rounded-xl border px-3"><Mail className="size-4 text-muted-foreground"/><input required type="text" autoComplete="username" value={email} onChange={e=>setEmail(e.target.value)} placeholder="اسم المستخدم أو البريد الإلكتروني" className="min-w-0 flex-1 bg-transparent py-3 text-sm outline-none"/></span></label>}
+    {!workspaceOnly&&<label className="block"><span className="mb-1.5 block text-xs font-semibold">{role === "agent" ? "اسم المستخدم للموظف" : "البريد الإلكتروني"}</span><span className="flex items-center gap-2 rounded-xl border px-3"><Mail className="size-4 text-muted-foreground"/><input required type="text" autoComplete="username" value={email} onChange={e=>setEmail(e.target.value)} placeholder="اسم المستخدم أو البريد الإلكتروني" className="min-w-0 flex-1 bg-transparent py-3 text-sm outline-none"/></span></label>}
     {!workspaceOnly&&<label className="block"><span className="mb-1.5 block text-xs font-semibold">كلمة المرور</span><span className="flex items-center gap-2 rounded-xl border px-3"><LockKeyhole className="size-4 text-muted-foreground"/><input required minLength={8} type="password" value={password} onChange={e=>setPassword(e.target.value)} placeholder="٨ أحرف على الأقل" className="min-w-0 flex-1 bg-transparent py-3 text-sm outline-none"/></span></label>}
     {(mode==="signup"||workspaceOnly)&&<label className="block"><span className="mb-1.5 block text-xs font-semibold">اسم الشركة أو المتجر</span><span className="flex items-center gap-2 rounded-xl border px-3"><Building2 className="size-4 text-muted-foreground"/><input required minLength={2} value={companyName} onChange={e=>setCompanyName(e.target.value)} placeholder="اسم الشركة أو المتجر" className="min-w-0 flex-1 bg-transparent py-3 text-sm outline-none"/></span></label>}
     {error&&<p role="alert" className="rounded-xl bg-destructive/10 px-3 py-2 text-xs text-destructive">{error}</p>}
