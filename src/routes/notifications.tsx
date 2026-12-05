@@ -44,7 +44,22 @@ function NotificationsPage() {
       .on("postgres_changes", {
         event: "INSERT", schema: "public", table: "notifications",
         filter: "recipient_user_id=eq." + user.id,
-      }, () => { void load(); })
+      }, () => {
+        try {
+          const prefs = JSON.parse(localStorage.getItem(`socialbiz.appearance.${user.id}`) ?? "{}");
+          if (prefs.sounds !== false && typeof window.AudioContext !== "undefined") {
+            const context = new window.AudioContext();
+            const oscillator = context.createOscillator();
+            const gain = context.createGain();
+            oscillator.type = "sine"; oscillator.frequency.value = 740;
+            gain.gain.value = 0.045;
+            oscillator.connect(gain); gain.connect(context.destination);
+            oscillator.start(); oscillator.stop(context.currentTime + 0.16);
+            oscillator.onended = () => void context.close();
+          }
+        } catch { /* Sound is optional; notification delivery must continue if audio is unavailable. */ }
+        void load();
+      })
       .subscribe();
     return () => { void supabase.removeChannel(channel); };
   }, [membership, user, load]);
