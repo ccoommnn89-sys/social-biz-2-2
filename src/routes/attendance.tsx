@@ -13,7 +13,7 @@ export const Route = createFileRoute("/attendance")({
 });
 
 type Site = { id: string; name: string; latitude: number; longitude: number; radius_meters: number; is_active: boolean };
-type Member = { user_id: string; role: string; display_name: string; username: string | null };
+type Member = { user_id: string; role: string; employee_type: "electronic" | "onsite"; display_name: string; username: string | null };
 type Compensation = { user_id: string; daily_wage: number; scheduled_minutes: number; currency_code: "IQD" | "USD" };
 type Attendance = {
   id: string; user_id: string; site_id: string | null; work_date: string; check_in_at: string;
@@ -352,7 +352,7 @@ function AttendancePage() {
           <tbody className="divide-y">{visibleRecords.map((record) => {
             const member = members.find((item) => item.user_id === record.user_id);
             return <tr key={record.id}>
-              {canViewTeam && <td className="px-4 py-3 font-semibold">{member?.display_name ?? "عضو فريق"}</td>}
+              {canViewTeam && <td className="px-4 py-3 font-semibold">{member?.display_name ?? "عضو فريق"} <span className="text-[10px] text-muted-foreground">({member?.employee_type === "electronic" ? "إلكتروني" : "حضوري"})</span></td>}
               <td className="px-4 py-3">{record.work_date}</td>
               <td className="px-4 py-3">{new Date(record.check_in_at).toLocaleTimeString("ar-IQ")}</td>
               <td className="px-4 py-3">{record.check_out_at ? new Date(record.check_out_at).toLocaleTimeString("ar-IQ") : "—"}</td>
