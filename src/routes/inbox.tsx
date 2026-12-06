@@ -11,6 +11,11 @@ import { useRole } from "@/lib/role";
 import { pageHead } from "@/lib/seo";
 
 export const Route = createFileRoute("/inbox")({
+  validateSearch: (search: Record<string, unknown>) => ({
+    status: (["all", "open", "ai", "waiting", "closed"].includes(String(search.status))
+      ? String(search.status)
+      : "all") as "all" | "open" | "ai" | "waiting" | "closed",
+  }),
   head: () => pageHead("صندوق الرسائل الموحّد", "محادثات مساحة شركتك المحفوظة في قاعدة البيانات."),
   component: InboxPage,
 });
@@ -32,6 +37,8 @@ const statusTone = { ai: "primary", human: "success", waiting: "warning", closed
 function InboxPage() {
   const { membership, user } = useAuth();
   const { role } = useRole();
+  const { status: initialStatus } = Route.useSearch();
+  const [statusFilter, setStatusFilter] = useState<"all" | "open" | "ai" | "waiting" | "closed">(initialStatus);
   const [filter, setFilter] = useState<"all" | Platform>("all");
   const [items, setItems] = useState<Conversation[]>([]);
   const [customerOptions, setCustomerOptions] = useState<CustomerOption[]>([]);
@@ -107,7 +114,11 @@ function InboxPage() {
     return () => { void supabase.removeChannel(channel); };
   }, [selectedId, loadMessages]);
 
-  const visible = useMemo(() => items.filter((c) => filter === "all" || c.platform === filter), [items, filter]);
+  const visible = useMemo(() => items.filter((c) =>
+    (filter === "all" || c.platform === filter) &&
+    (statusFilter === "all" ||
+      (statusFilter === "open" ? c.status !== "closed" : c.status === statusFilter))
+  ), [items, filter, statusFilter]);
   const selected = items.find((c) => c.id === selectedId);
   const filteredMenu = menuItems.filter((item) => item.name.toLocaleLowerCase("ar").includes(menuSearch.trim().toLocaleLowerCase("ar")));
   const cartTotal = cart.reduce((sum, line) => sum + Number(line.item.price) * line.quantity, 0);
@@ -246,8 +257,19 @@ function InboxPage() {
         <PageHeader title="صندوق الرسائل الموحّد" subtitle={membership ? "المحادثات المحفوظة لشركة " + membership.companyName : "قاعدة البيانات"} />
         <button onClick={() => void loadConversations()} className="rounded-xl border p-2 hover:bg-muted" aria-label="تحديث"><RefreshCw className="size-4"/></button>
       </div>
-      <div className="flex gap-2 overflow-x-auto pb-1">
-        {filters.map((f) => <button key={f} onClick={() => setFilter(f)} className={`shrink-0 rounded-full px-3.5 py-1.5 text-xs font-semibold ${filter === f ? "bg-primary text-primary-foreground" : "border bg-card text-muted-foreground"}`}>{f === "all" ? "الكل" : platformLabels[f]}</button>)}
+      <div className="space-y-2">
+        <div className="flex gap-2 overflow-x-auto pb-1">
+          {([
+            ["all", "كل الحالات"],
+            ["open", "مفتوحة"],
+            ["ai", "يتولاها المساعد"],
+            ["waiting", "بانتظار موظف"],
+            ["closed", "مغلقة"],
+          ] as const).map(([value, label]) => <button key={value} onClick={() => setStatusFilter(value)} className={`shrink-0 rounded-full px-3.5 py-1.5 text-xs font-semibold ${statusFilter === value ? "bg-primary text-primary-foreground" : "border bg-card text-muted-foreground"}`}>{label}</button>)}
+        </div>
+        <div className="flex gap-2 overflow-x-auto pb-1">
+          {filters.map((f) => <button key={f} onClick={() => setFilter(f)} className={`shrink-0 rounded-full px-3.5 py-1.5 text-xs font-semibold ${filter === f ? "bg-primary text-primary-foreground" : "border bg-card text-muted-foreground"}`}>{f === "all" ? "كل المنصات" : platformLabels[f]}</button>)}
+        </div>
       </div>
       {error && <p role="alert" className="rounded-xl bg-destructive/10 px-3 py-2 text-xs text-destructive">{error}</p>}
       {notice && <p role="status" className="rounded-xl bg-success-soft px-3 py-2 text-xs leading-6 text-success">{notice}</p>}
