@@ -1,4 +1,5 @@
 import { createFileRoute } from "@tanstack/react-router";
+import { getArabicErrorMessage } from "@/lib/error-messages";
 import { useCallback,useEffect,useState } from "react";
 import { Card,Page,PageHeader,Pill } from "@/components/app/ui";
 import { useAuth } from "@/lib/auth";
@@ -13,7 +14,7 @@ function AuditPage(){
  const load=useCallback(async()=>{
   if(!membership)return;
   const {data,error:err}=await supabase.from("audit_logs").select("id,actor_user_id,action,entity_type,entity_id,details,created_at").eq("company_id",membership.companyId).order("created_at",{ascending:false}).limit(200);
-  if(err){setError(err.message);setLoading(false);return;}
+  if(err){setError(getArabicErrorMessage(err));setLoading(false);return;}
   const rows=(data??[]) as Log[];setLogs(rows);
   const ids=[...new Set(rows.map(x=>x.actor_user_id).filter((x):x is string=>Boolean(x)))];
   if(ids.length){const {data:profiles}=await supabase.from("profiles").select("id,display_name").in("id",ids);setNames(Object.fromEntries((profiles??[]).map(p=>[p.id,p.display_name||"عضو فريق"])));}
