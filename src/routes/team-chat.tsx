@@ -44,8 +44,15 @@ function TeamChatPage() {
   const loadContacts = useCallback(async () => {
     if (!membership || !user) return;
     const { data, error: queryError } = await supabase.rpc("get_internal_chat_contacts", { p_company_id: membership.companyId });
-    if (queryError) { setError(queryError.message); setLoading(false); return; }
-    const rows = (data ?? []) as Contact[];
+    let rows = (data ?? []) as Contact[];
+    if (queryError || !rows.length) {
+      const { data: memberRows, error: memberError } = await supabase.from("company_members").select("user_id,role").eq("company_id", membership.companyId).neq("user_id", user.id);
+      if (memberError) { setError(queryError?.message ?? memberError.message); setLoading(false); return; }
+      const ids = (memberRows ?? []).map((item) => item.user_id);
+      const { data: profiles } = ids.length ? await supabase.from("profiles").select("id,display_name").in("id", ids) : { data: [] };
+      rows = (memberRows ?? []).map((item) => ({ user_id: item.user_id, role: item.role, display_name: profiles?.find((p) => p.id === item.user_id)?.display_name || "عضو فريق" })) as Contact[];
+      if (role !== "manager") rows = rows.filter((item) => item.role === "manager");
+    }
     setContacts(rows);
     setSelectedId((current) => rows.some((item) => item.user_id === current) ? current : rows[0]?.user_id ?? "");
     setError("");
