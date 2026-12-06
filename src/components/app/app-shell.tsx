@@ -82,6 +82,14 @@ function Sidebar({ onNavigate, logoUrl }: { onNavigate?: () => void; logoUrl?: s
     education: { "/business-tools":"إدارة المعهد والدورات", "/knowledge":"الدورات والمواد", "/orders":"التسجيلات والمدفوعات" },
     automotive: { "/business-tools":"إدارة الورشة والخدمات", "/knowledge":"قطع الغيار والخدمات", "/orders":"طلبات الصيانة والمبيعات" },
     electronics: { "/business-tools":"إدارة الصيانة والخدمات", "/knowledge":"الأجهزة وقطع الغيار", "/orders":"طلبات الصيانة والمبيعات" },
+    grocery_retail: { "/business-tools":"إدارة المتجر والمخزون", "/knowledge":"المنتجات والمخزون", "/orders":"المبيعات والطلبات" },
+    home_furniture: { "/business-tools":"إدارة الأثاث والتجهيزات", "/knowledge":"الأثاث والمنتجات", "/orders":"طلبات الأثاث والمبيعات" },
+    healthcare: { "/business-tools":"إدارة المركز والمواعيد", "/knowledge":"الخدمات والمنتجات", "/orders":"الحجوزات والمدفوعات" },
+    construction: { "/business-tools":"إدارة المشاريع والمقاولات", "/knowledge":"المواد والتجهيزات", "/orders":"طلبات المواد والمبيعات" },
+    daily_services: { "/business-tools":"إدارة الخدمات والمهام", "/knowledge":"الخدمات والأسعار", "/orders":"طلبات الخدمات" },
+    ecommerce_wholesale: { "/business-tools":"إدارة التجارة الإلكترونية", "/knowledge":"كتالوج المنتجات", "/orders":"طلبات المتجر" },
+    professional_services: { "/business-tools":"إدارة الشركة والمشاريع", "/knowledge":"الخدمات والأسعار", "/orders":"العقود والفواتير" },
+    other: { "/business-tools":"أدوات إدارة النشاط", "/knowledge":"المنتجات والخدمات", "/orders":"الطلبات والمبيعات" },
   };
   const employeePaths: NavPath[] = ["/", "/customers", "/sales", "/orders", "/inbox", "/handoff", "/shifts", "/leave", "/attendance", "/team-chat", "/tasks", "/notifications", "/tickets", "/subscription"];
   const visibleGroups = groups.map((group) => ({
