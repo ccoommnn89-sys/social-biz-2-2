@@ -55,6 +55,7 @@ function Sidebar({ onNavigate, logoUrl }: { onNavigate?: () => void; logoUrl?: s
   const { user, membership } = useAuth();
   const [isPlatformAdmin, setIsPlatformAdmin] = useState(false);
   const [enabledModules, setEnabledModules] = useState<string[] | null>(null);
+  const [primaryCategory, setPrimaryCategory] = useState<string>("other");
   useEffect(() => {
     let active = true;
     if (!user) { setIsPlatformAdmin(false); return; }
@@ -64,11 +65,24 @@ function Sidebar({ onNavigate, logoUrl }: { onNavigate?: () => void; logoUrl?: s
   }, [user?.id]);
   useEffect(() => {
     let active = true;
-    if (!membership?.companyId) { setEnabledModules(null); return; }
+    if (!membership?.companyId) { setEnabledModules(null); setPrimaryCategory("other"); return; }
+    void supabase.from("company_business_units").select("category_code").eq("company_id", membership.companyId).eq("is_primary", true).maybeSingle()
+      .then(({ data }) => { if (active) setPrimaryCategory(data?.category_code ?? "other"); });
     void supabase.from("company_module_settings").select("module_key").eq("company_id", membership.companyId).eq("enabled", true)
       .then(({ data, error }) => { if (active) setEnabledModules(error ? [] : (data ?? []).map((item) => item.module_key)); });
     return () => { active = false; };
   }, [membership?.companyId]);
+  const activityLabels: Record<string, Partial<Record<NavPath, string>>> = {
+    food_restaurants: { "/business-tools":"إدارة المطعم", "/knowledge":"المنيو والمنتجات", "/orders":"طلبات المطعم" },
+    sports_entertainment: { "/business-tools":"إدارة النادي والاشتراكات", "/knowledge":"الباقات والخدمات", "/orders":"المبيعات والاشتراكات" },
+    hospitality_tourism: { "/business-tools":"إدارة الفندق والحجوزات", "/knowledge":"الغرف والخدمات", "/orders":"الحجوزات والمدفوعات" },
+    fashion: { "/business-tools":"إدارة متجر الأزياء", "/knowledge":"المنتجات والمقاسات والألوان", "/orders":"طلبات ومبيعات الملابس" },
+    beauty: { "/business-tools":"إدارة الصالون والمواعيد", "/knowledge":"الخدمات والمنتجات", "/orders":"المبيعات والحجوزات" },
+    real_estate: { "/business-tools":"إدارة العقارات والعروض", "/knowledge":"الخدمات والعروض", "/orders":"الصفقات والمدفوعات" },
+    education: { "/business-tools":"إدارة المعهد والدورات", "/knowledge":"الدورات والمواد", "/orders":"التسجيلات والمدفوعات" },
+    automotive: { "/business-tools":"إدارة الورشة والخدمات", "/knowledge":"قطع الغيار والخدمات", "/orders":"طلبات الصيانة والمبيعات" },
+    electronics: { "/business-tools":"إدارة الصيانة والخدمات", "/knowledge":"الأجهزة وقطع الغيار", "/orders":"طلبات الصيانة والمبيعات" },
+  };
   const employeePaths: NavPath[] = ["/", "/customers", "/sales", "/orders", "/inbox", "/handoff", "/shifts", "/leave", "/attendance", "/team-chat", "/tasks", "/notifications", "/tickets", "/subscription"];
   const visibleGroups = groups.map((group) => ({
     ...group,
@@ -86,7 +100,7 @@ function Sidebar({ onNavigate, logoUrl }: { onNavigate?: () => void; logoUrl?: s
       <ul className="space-y-1">{g.items.map((it) => {
         const locked = it.managerOnly && role === "agent";
         return <li key={it.to}><Link to={it.to} onClick={onNavigate} activeOptions={{ exact: it.to === "/" }} className="flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm text-sidebar-foreground transition-colors hover:bg-sidebar-accent/60" activeProps={{ className: "bg-sidebar-accent font-semibold text-sidebar-accent-foreground" }}>
-          <it.icon className="size-4 shrink-0"/><span className="min-w-0 flex-1 truncate">{it.label}</span>{locked&&<span className="text-[10px] text-muted-foreground">للمدير</span>}
+          <it.icon className="size-4 shrink-0"/><span className="min-w-0 flex-1 truncate">{activityLabels[primaryCategory]?.[it.to] ?? it.label}</span>{locked&&<span className="text-[10px] text-muted-foreground">للمدير</span>}
         </Link></li>;
       })}</ul>
     </div>)}</nav>
