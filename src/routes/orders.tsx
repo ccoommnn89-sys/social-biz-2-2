@@ -1,4 +1,5 @@
 import { createFileRoute } from "@tanstack/react-router";
+import { getArabicErrorMessage } from "@/lib/error-messages";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { Card, Page, PageHeader, Pill, SectionTitle } from "@/components/app/ui";
 import { useAuth } from "@/lib/auth";
@@ -78,14 +79,14 @@ function OrdersPage() {
       .eq("company_id", membership.companyId).order("created_at", { ascending: false }).limit(250);
     if (role === "agent" && user) query = query.eq(membership.employeeType === "electronic" ? "created_by" : "assigned_to", user.id);
     const { data, error: fetchError } = await query;
-    if (fetchError) { setError(fetchError.message); setOrders([]); setItems([]); setLoading(false); return; }
+    if (fetchError) { setError(getArabicErrorMessage(fetchError)); setOrders([]); setItems([]); setLoading(false); return; }
     const rows = (data ?? []) as Order[];
     setOrders(rows);
     if (rows.length) {
       const { data: itemRows, error: itemError } = await supabase.from("order_items")
         .select("id,order_id,product_name,unit_price,quantity,line_total")
         .eq("company_id", membership.companyId).in("order_id", rows.map((row) => row.id));
-      if (itemError) setError(itemError.message);
+      if (itemError) setError(getArabicErrorMessage(itemError));
       else setItems((itemRows ?? []) as OrderItem[]);
     } else setItems([]);
     setLoading(false);
@@ -155,7 +156,7 @@ function OrdersPage() {
       p_items: cleanItems,
       p_assigned_to: assignedTo || null,
     });
-    if (createError) setError(createError.message);
+    if (createError) setError(getArabicErrorMessage(createError));
     else {
       let serviceDetailsSaved = true;
       if (isRestaurant) {
@@ -191,7 +192,7 @@ function OrdersPage() {
       p_currency_code: currency,
       p_items: [{ product_name: handoffProduct.trim(), unit_price: price, quantity }],
     });
-    if (createError) setError(createError.message);
+    if (createError) setError(getArabicErrorMessage(createError));
     else {
       await recordAudit(membership.companyId, "تحويل طلب من موظف أونلاين إلى موظف حضوري", "order", data, { assigned_to: assignedTo, product: handoffProduct.trim() });
       setHandoffCustomer(""); setHandoffPhone(""); setHandoffAddress(""); setHandoffProduct(""); setHandoffPrice("0"); setHandoffQuantity("1"); setNotes(""); setAssignedTo("");
@@ -206,7 +207,7 @@ function OrdersPage() {
     const { data, error: updateError } = await supabase.rpc("update_restaurant_order_details", {
       p_order_id: order.id, p_fulfillment_type: null, p_table_label: null, p_kitchen_status: nextStatus,
     });
-    if (updateError) setError(updateError.message);
+    if (updateError) setError(getArabicErrorMessage(updateError));
     else if (!data) setError("تعذر تحديث حالة المطبخ.");
     else { setNotice("تم تحديث حالة تجهيز الطلب."); await load(); }
   }
@@ -217,7 +218,7 @@ function OrdersPage() {
     const { data, error: updateError } = await supabase.rpc("update_company_order_status", {
       p_order_id: order.id, p_status: nextStatus, p_payment_status: canManage ? nextPayment : null,
     });
-    if (updateError) setError(updateError.message);
+    if (updateError) setError(getArabicErrorMessage(updateError));
     else if (!data) setError("تعذر تحديث الطلب أو لا تملك صلاحية الوصول إليه.");
     else {
       await recordAudit(membership.companyId, "تحديث حالة الطلب", "order", order.id, {
