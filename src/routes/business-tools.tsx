@@ -18,10 +18,10 @@ type Observation = { id: string; competitor_id: string; title: string; details: 
 type Commission = { id: string; user_id: string; basis_amount: number; rate_percent: number; commission_amount: number; currency_code: string; status: string; created_at: string };
 type Decision = { id: string; title: string; rationale: string | null; priority: string; status: string; created_at: string };
 type Metric = { id: string; platform: string; page_name: string; measured_on: string; followers: number; reach: number; engagement: number; messages: number; ad_spend: number; currency_code: string };
-type Expense = { id: string; title: string; amount: number; currency_code: string; frequency: string; next_due_date: string };
+type Expense = { id: string; title: string; amount: number; currency_code: string; frequency: string; next_due_date: string };\ntype Appointment = { id: string; title: string; customer_name: string; customer_phone: string | null; details: string; starts_at: string; ends_at: string; status: string; assigned_to: string | null };
 
 function BusinessToolsPage() {
-  const { membership } = useAuth();
+  const { membership, user } = useAuth();
   const { role } = useRole();
   const manager = role === "manager";
   const canOperate = manager || role === "supervisor";
@@ -32,7 +32,7 @@ function BusinessToolsPage() {
   const [commissions,setCommissions] = useState<Commission[]>([]);
   const [decisions,setDecisions] = useState<Decision[]>([]);
   const [metrics,setMetrics] = useState<Metric[]>([]);
-  const [expenses,setExpenses] = useState<Expense[]>([]);
+  const [expenses,setExpenses] = useState<Expense[]>([]);\n  const [appointments,setAppointments] = useState<Appointment[]>([]);\n  const [appointmentEnabled,setAppointmentEnabled] = useState(false);\n  const [appointmentTitle,setAppointmentTitle] = useState("");\n  const [appointmentCustomer,setAppointmentCustomer] = useState("");\n  const [appointmentPhone,setAppointmentPhone] = useState("");\n  const [appointmentDetails,setAppointmentDetails] = useState("");\n  const [appointmentStart,setAppointmentStart] = useState("");\n  const [appointmentEnd,setAppointmentEnd] = useState("");\n  const [appointmentAssignee,setAppointmentAssignee] = useState("");
   const [busy,setBusy] = useState(false);
   const [error,setError] = useState("");
   const [notice,setNotice] = useState("");
@@ -68,7 +68,7 @@ function BusinessToolsPage() {
   const load = useCallback(async () => {
     if (!membership) return;
     const companyId = membership.companyId;
-    const [p,m,c,ob,co,d,pm,re] = await Promise.all([
+    const [p,m,c,ob,co,d,pm,re,ap,units] = await Promise.all([
       supabase.from("products").select("id,name,stock_quantity,low_stock_threshold,price,currency_code").eq("company_id",companyId).order("name"),
       supabase.from("company_members").select("user_id").eq("company_id",companyId),
       supabase.from("competitor_profiles").select("id,name,category").eq("company_id",companyId).order("created_at",{ascending:false}),
@@ -77,8 +77,10 @@ function BusinessToolsPage() {
       supabase.from("manager_decision_items").select("id,title,rationale,priority,status,created_at").eq("company_id",companyId).order("created_at",{ascending:false}).limit(30),
       supabase.from("page_performance_snapshots").select("id,platform,page_name,measured_on,followers,reach,engagement,messages,ad_spend,currency_code").eq("company_id",companyId).order("measured_on",{ascending:false}).limit(20),
       manager ? supabase.from("recurring_company_expenses").select("id,title,amount,currency_code,frequency,next_due_date").eq("company_id",companyId).eq("is_active",true).order("next_due_date") : Promise.resolve({data:[],error:null}),
+      supabase.from("company_appointments").select("id,title,customer_name,customer_phone,details,starts_at,ends_at,status,assigned_to").eq("company_id",companyId).order("starts_at",{ascending:true}).limit(100),
+      supabase.from("company_business_units").select("category_code").eq("company_id",companyId),
     ]);
-    const firstError = p.error || m.error || c.error || ob.error || co.error || d.error || pm.error || re.error;
+    const firstError = p.error || m.error || c.error || ob.error || co.error || d.error || pm.error || re.error || ap.error || units.error;
     if (firstError) { setError(firstError.message); return; }
     setProducts((p.data ?? []) as Product[]);
     setCompetitors((c.data ?? []) as Competitor[]);
@@ -86,7 +88,7 @@ function BusinessToolsPage() {
     setCommissions((co.data ?? []) as Commission[]);
     setDecisions((d.data ?? []) as Decision[]);
     setMetrics((pm.data ?? []) as Metric[]);
-    setExpenses((re.data ?? []) as Expense[]);
+    setExpenses((re.data ?? []) as Expense[]);\n    setAppointments((ap.data ?? []) as Appointment[]);\n    setAppointmentEnabled((units.data ?? []).some((unit) => ["beauty","healthcare","education","sports_entertainment","hospitality_tourism","automotive","daily_services","real_estate"].includes(unit.category_code)));
     const ids=(m.data ?? []).map(x=>x.user_id);
     if(ids.length){
       const {data:profiles,error:profileError}=await supabase.from("profiles").select("id,display_name").in("id",ids);
@@ -103,6 +105,28 @@ function BusinessToolsPage() {
     if(e) setError(e.message); else {setNotice("تم حفظ السجل.");await load();}
     setBusy(false);
   };
+  async function createAppointment(e:React.FormEvent){
+    e.preventDefault();if(!membership||!user||!canOperate)return;
+    const start=new Date(appointmentStart),end=new Date(appointmentEnd);
+    if(appointmentTitle.trim().length<2||appointmentCustomer.trim().length<2||!appointmentStart||!appointmentEnd||!Number.isFinite(start.getTime())||!Number.isFinite(end.getTime())||end<=start){setError("تحقق من عنوان الموعد واسم الزبون ووقت البداية والنهاية.");return;}
+    setBusy(true);setError("");setNotice("");
+    const {error:e2}=await supabase.from("company_appointments").insert({
+      company_id:membership.companyId,created_by:user.id,assigned_to:appointmentAssignee||null,
+      title:appointmentTitle.trim(),customer_name:appointmentCustomer.trim(),customer_phone:appointmentPhone.trim()||null,
+      details:appointmentDetails.trim(),starts_at:start.toISOString(),ends_at:end.toISOString(),
+    });
+    if(e2)setError(e2.message);else{
+      setAppointmentTitle("");setAppointmentCustomer("");setAppointmentPhone("");setAppointmentDetails("");setAppointmentStart("");setAppointmentEnd("");setAppointmentAssignee("");
+      setNotice("تم تسجيل الموعد داخل جدول الشركة.");await load();
+    }
+    setBusy(false);
+  }
+  async function updateAppointmentStatus(item:Appointment,status:string){
+    if(!membership||!canOperate)return;setBusy(true);setError("");setNotice("");
+    const {error:e2}=await supabase.from("company_appointments").update({status,updated_at:new Date().toISOString()}).eq("company_id",membership.companyId).eq("id",item.id);
+    if(e2)setError(e2.message);else{setNotice("تم تحديث حالة الموعد.");await load();}
+    setBusy(false);
+  }
   async function stockSubmit(e:React.FormEvent){
     e.preventDefault();if(!membership)return;
     setBusy(true);setError("");setNotice("");
@@ -174,6 +198,25 @@ function BusinessToolsPage() {
     {manager&&<Card><SectionTitle title="المصروفات المتكررة" hint="جدولة الإيجار والرواتب والإنترنت وغيرها"/>
       <form onSubmit={e=>{e.preventDefault();void saveRecord("recurring_expense",{title:expenseTitle,amount:expenseAmount,currency_code:"IQD",frequency:expenseFrequency,next_due_date:expenseDate});setExpenseTitle("");setExpenseAmount("");}} className="grid gap-2 sm:grid-cols-2"><input required value={expenseTitle} onChange={e=>setExpenseTitle(e.target.value)} placeholder="اسم المصروف" className={field}/><input required type="number" min="0.01" step="0.01" value={expenseAmount} onChange={e=>setExpenseAmount(e.target.value)} placeholder="المبلغ بالدينار" className={field}/><select value={expenseFrequency} onChange={e=>setExpenseFrequency(e.target.value)} className={field}><option value="weekly">أسبوعي</option><option value="monthly">شهري</option><option value="yearly">سنوي</option></select><input required type="date" value={expenseDate} onChange={e=>setExpenseDate(e.target.value)} className={field}/><button disabled={busy} className={btn}>إضافة مصروف متكرر</button></form>
       <div className="mt-3 space-y-2">{expenses.map(x=><div key={x.id} className="flex justify-between rounded-lg border p-3 text-xs"><span>{x.title} · {x.frequency} · الاستحقاق {x.next_due_date}</span><strong>{money(x.amount,x.currency_code)}</strong></div>)}{!expenses.length&&<p className="text-xs text-muted-foreground">لا توجد مصروفات مجدولة.</p>}</div>
+    </Card>}
+    {appointmentEnabled&&<Card>
+      <SectionTitle title="المواعيد والحجوزات" hint="جدول موحد للصالونات والعيادات والتدريب والضيافة والخدمات"/>
+      {canOperate&&<form onSubmit={createAppointment} className="grid gap-2 sm:grid-cols-2">
+        <input required minLength={2} value={appointmentTitle} onChange={e=>setAppointmentTitle(e.target.value)} placeholder="نوع الموعد أو الخدمة" className={field}/>
+        <input required minLength={2} value={appointmentCustomer} onChange={e=>setAppointmentCustomer(e.target.value)} placeholder="اسم الزبون أو المراجع" className={field}/>
+        <input value={appointmentPhone} onChange={e=>setAppointmentPhone(e.target.value)} placeholder="رقم الهاتف (اختياري)" className={field}/>
+        <select value={appointmentAssignee} onChange={e=>setAppointmentAssignee(e.target.value)} className={field}><option value="">بدون موظف مسؤول</option>{members.map(m=><option key={m.user_id} value={m.user_id}>{m.display_name}</option>)}</select>
+        <label className="space-y-1 text-xs text-muted-foreground">بداية الموعد<input required type="datetime-local" value={appointmentStart} onChange={e=>setAppointmentStart(e.target.value)} className={field}/></label>
+        <label className="space-y-1 text-xs text-muted-foreground">نهاية الموعد<input required type="datetime-local" value={appointmentEnd} onChange={e=>setAppointmentEnd(e.target.value)} className={field}/></label>
+        <textarea value={appointmentDetails} onChange={e=>setAppointmentDetails(e.target.value)} placeholder="ملاحظات أو تفاصيل إضافية" rows={2} className={field+" sm:col-span-2"}/>
+        <button disabled={busy} className={btn+" sm:col-span-2"}>＋ تسجيل الموعد</button>
+      </form>}
+      <div className="mt-4 space-y-2">{appointments.map(item=><div key={item.id} className="rounded-xl border p-3">
+        <div className="flex flex-wrap items-start justify-between gap-2"><div><p className="text-sm font-semibold">{item.title}</p><p className="mt-1 text-xs text-muted-foreground">{item.customer_name}{item.customer_phone?" · "+item.customer_phone:""}</p></div><Pill tone={item.status==="completed"?"success":item.status==="cancelled"||item.status==="no_show"?"danger":"warning"}>{item.status==="scheduled"?"مجدول":item.status==="confirmed"?"مؤكد":item.status==="completed"?"مكتمل":item.status==="cancelled"?"ملغي":"لم يحضر"}</Pill></div>
+        <p className="mt-2 text-xs text-muted-foreground">{new Date(item.starts_at).toLocaleString("ar-IQ")} – {new Date(item.ends_at).toLocaleTimeString("ar-IQ",{hour:"2-digit",minute:"2-digit"})}</p>
+        {item.details&&<p className="mt-1 text-xs text-muted-foreground">{item.details}</p>}
+        {canOperate&&<select value={item.status} onChange={e=>void updateAppointmentStatus(item,e.target.value)} className={field+" mt-2"}><option value="scheduled">مجدول</option><option value="confirmed">مؤكد</option><option value="completed">مكتمل</option><option value="cancelled">ملغي</option><option value="no_show">لم يحضر</option></select>}
+      </div>)}{!appointments.length&&<p className="py-4 text-center text-xs text-muted-foreground">لا توجد مواعيد أو حجوزات مسجلة بعد.</p>}</div>
     </Card>}
     <Card><SectionTitle title="الشكاوى" hint="نظام التذاكر الحالي معتمد لمعالجة الشكاوى"/>
       <a href="/tickets" className="inline-block text-sm font-semibold text-primary">فتح مركز الشكاوى والتذاكر ←</a>
