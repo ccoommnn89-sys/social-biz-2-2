@@ -66,20 +66,31 @@ end; $$;
 create or replace function public.dispatch_confirmed_restaurant_quote(p_quote_id uuid)
 returns uuid language plpgsql security definer set search_path=''
 as $$
-declare v_quote public.restaurant_order_quotes%rowtype; v_order_id uuid; v_item jsonb; v_assigned uuid;
+declare
+ v_quote public.restaurant_order_quotes%rowtype; v_order_id uuid; v_item jsonb;
+ v_assigned uuid; v_customer_id uuid;
 begin
  select * into v_quote from public.restaurant_order_quotes where id=p_quote_id for update;
- if not found or auth.uid() is null or not private.has_company_role(v_quote.company_id,array['manager','supervisor','agent']::text[]) then raise exception 'عرض الطلب غير موجود أو لا تملك الصلاحية'; end if;
- select assigned_to into v_assigned from public.conversations where id=v_quote.conversation_id and company_id=v_quote.company_id;
- if private.has_company_role(v_quote.company_id,array['agent']::text[]) and not private.has_company_role(v_quote.company_id,array['manager','supervisor']::text[]) and v_assigned is distinct from auth.uid() then raise exception 'يمكن للموظف إرسال طلب المحادثة المسندة إليه فقط'; end if;
+ if not found or auth.uid() is null or not private.has_company_role(v_quote.company_id,array['manager','supervisor','agent']::text[]) then
+  raise exception 'عرض الطلب غير موجود أو لا تملك الصلاحية';
+ end if;
+ select assigned_to,customer_id into v_assigned,v_customer_id
+ from public.conversations where id=v_quote.conversation_id and company_id=v_quote.company_id;
+ if private.has_company_role(v_quote.company_id,array['agent']::text[])
+   and not private.has_company_role(v_quote.company_id,array['manager','supervisor']::text[])
+   and v_assigned is distinct from auth.uid() then
+  raise exception 'يمكن للموظف إرسال طلب المحادثة المسندة إليه فقط';
+ end if;
  if v_quote.order_id is not null then return v_quote.order_id; end if;
  if v_quote.status<>'confirmed' then raise exception 'لا يمكن إرسال الطلب للمطبخ قبل تأكيد الزبون'; end if;
- insert into public.orders(company_id,customer_name,customer_phone,currency_code,notes,created_by,status,kitchen_status)
- values(v_quote.company_id,v_quote.customer_name,v_quote.customer_phone,v_quote.currency_code,'طلب مؤكد من محادثة رقم '||left(v_quote.conversation_id::text,8),auth.uid(),'new','queued')
+ insert into public.orders(company_id,customer_id,customer_name,customer_phone,currency_code,total_amount,notes,created_by,status,kitchen_status)
+ values(v_quote.company_id,v_customer_id,v_quote.customer_name,v_quote.customer_phone,v_quote.currency_code,v_quote.total_amount,
+  'طلب مؤكد من محادثة رقم '||left(v_quote.conversation_id::text,8),auth.uid(),'new','queued')
  returning id into v_order_id;
  for v_item in select value from jsonb_array_elements(v_quote.items_snapshot) loop
   insert into public.order_items(company_id,order_id,product_name,unit_price,quantity,line_total)
-  values(v_quote.company_id,v_order_id,v_item->>'name',(v_item->>'unit_price')::numeric,(v_item->>'quantity')::numeric,(v_item->>'line_total')::numeric);
+  values(v_quote.company_id,v_order_id,v_item->>'name',(v_item->>'unit_price')::numeric,
+   (v_item->>'quantity')::numeric,(v_item->>'line_total')::numeric);
  end loop;
  update public.restaurant_order_quotes set order_id=v_order_id,status='sent_to_kitchen',updated_at=now() where id=v_quote.id;
  return v_order_id;
