@@ -143,8 +143,16 @@
   }
 
   button {
-    border-radius: 0.75rem;
+    border-radius: 0.85rem;
+    border: 1px solid color-mix(in oklab, var(--color-border) 78%, var(--color-ring) 22%);
+    box-shadow: 0 2px 7px color-mix(in oklab, var(--color-foreground) 7%, transparent);
     transition: background-color 180ms ease, border-color 180ms ease, box-shadow 180ms ease, transform 180ms ease;
+  }
+
+  button:hover:not(:disabled) {
+    border-color: color-mix(in oklab, var(--color-ring) 38%, var(--color-border));
+    box-shadow: 0 5px 12px color-mix(in oklab, var(--color-foreground) 10%, transparent);
+    transform: translateY(-1px);
   }
 
   button:focus-visible {
@@ -154,6 +162,7 @@
 
   button:active:not(:disabled) {
     transform: scale(0.985);
+    box-shadow: 0 1px 3px color-mix(in oklab, var(--color-foreground) 8%, transparent);
   }
 }
 
