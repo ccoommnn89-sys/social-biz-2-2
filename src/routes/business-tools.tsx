@@ -18,7 +18,8 @@ type Observation = { id: string; competitor_id: string; title: string; details: 
 type Commission = { id: string; user_id: string; basis_amount: number; rate_percent: number; commission_amount: number; currency_code: string; status: string; created_at: string };
 type Decision = { id: string; title: string; rationale: string | null; priority: string; status: string; created_at: string };
 type Metric = { id: string; platform: string; page_name: string; measured_on: string; followers: number; reach: number; engagement: number; messages: number; ad_spend: number; currency_code: string };
-type Expense = { id: string; title: string; amount: number; currency_code: string; frequency: string; next_due_date: string };\ntype Appointment = { id: string; title: string; customer_name: string; customer_phone: string | null; details: string; starts_at: string; ends_at: string; status: string; assigned_to: string | null };
+type Expense = { id: string; title: string; amount: number; currency_code: string; frequency: string; next_due_date: string };
+type Appointment = { id: string; title: string; customer_name: string; customer_phone: string | null; details: string; starts_at: string; ends_at: string; status: string; assigned_to: string | null };
 
 function BusinessToolsPage() {
   const { membership, user } = useAuth();
@@ -32,7 +33,16 @@ function BusinessToolsPage() {
   const [commissions,setCommissions] = useState<Commission[]>([]);
   const [decisions,setDecisions] = useState<Decision[]>([]);
   const [metrics,setMetrics] = useState<Metric[]>([]);
-  const [expenses,setExpenses] = useState<Expense[]>([]);\n  const [appointments,setAppointments] = useState<Appointment[]>([]);\n  const [appointmentEnabled,setAppointmentEnabled] = useState(false);\n  const [appointmentTitle,setAppointmentTitle] = useState("");\n  const [appointmentCustomer,setAppointmentCustomer] = useState("");\n  const [appointmentPhone,setAppointmentPhone] = useState("");\n  const [appointmentDetails,setAppointmentDetails] = useState("");\n  const [appointmentStart,setAppointmentStart] = useState("");\n  const [appointmentEnd,setAppointmentEnd] = useState("");\n  const [appointmentAssignee,setAppointmentAssignee] = useState("");
+  const [expenses,setExpenses] = useState<Expense[]>([]);
+  const [appointments,setAppointments] = useState<Appointment[]>([]);
+  const [appointmentEnabled,setAppointmentEnabled] = useState(false);
+  const [appointmentTitle,setAppointmentTitle] = useState("");
+  const [appointmentCustomer,setAppointmentCustomer] = useState("");
+  const [appointmentPhone,setAppointmentPhone] = useState("");
+  const [appointmentDetails,setAppointmentDetails] = useState("");
+  const [appointmentStart,setAppointmentStart] = useState("");
+  const [appointmentEnd,setAppointmentEnd] = useState("");
+  const [appointmentAssignee,setAppointmentAssignee] = useState("");
   const [busy,setBusy] = useState(false);
   const [error,setError] = useState("");
   const [notice,setNotice] = useState("");
@@ -88,7 +98,9 @@ function BusinessToolsPage() {
     setCommissions((co.data ?? []) as Commission[]);
     setDecisions((d.data ?? []) as Decision[]);
     setMetrics((pm.data ?? []) as Metric[]);
-    setExpenses((re.data ?? []) as Expense[]);\n    setAppointments((ap.data ?? []) as Appointment[]);\n    setAppointmentEnabled((units.data ?? []).some((unit) => ["beauty","healthcare","education","sports_entertainment","hospitality_tourism","automotive","daily_services","real_estate"].includes(unit.category_code)));
+    setExpenses((re.data ?? []) as Expense[]);
+    setAppointments((ap.data ?? []) as Appointment[]);
+    setAppointmentEnabled((units.data ?? []).some((unit) => ["beauty","healthcare","education","sports_entertainment","hospitality_tourism","automotive","daily_services","real_estate"].includes(unit.category_code)));
     const ids=(m.data ?? []).map(x=>x.user_id);
     if(ids.length){
       const {data:profiles,error:profileError}=await supabase.from("profiles").select("id,display_name").in("id",ids);
