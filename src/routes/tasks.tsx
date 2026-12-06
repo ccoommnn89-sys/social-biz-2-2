@@ -1,4 +1,5 @@
 import { createFileRoute } from "@tanstack/react-router";
+import { getArabicErrorMessage } from "@/lib/error-messages";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { Card, Page, PageHeader, Pill, SectionTitle } from "@/components/app/ui";
 import { useAuth } from "@/lib/auth";
@@ -51,7 +52,7 @@ function TasksPage() {
       .eq("company_id", membership.companyId).order("created_at", { ascending: false }).limit(300);
     if (role === "agent" && user) query = query.eq("assigned_to", user.id);
     const { data, error: fetchError } = await query;
-    if (fetchError) setError(fetchError.message);
+    if (fetchError) setError(getArabicErrorMessage(fetchError));
     else setTasks((data ?? []) as Task[]);
     setLoading(false);
   }, [membership, role, user]);
@@ -61,7 +62,7 @@ function TasksPage() {
     if (!membership || !canManage) return;
     supabase.from("company_members").select("user_id,role").eq("company_id", membership.companyId)
       .then(async ({ data, error: memberError }) => {
-        if (memberError) { setError(memberError.message); return; }
+        if (memberError) { setError(getArabicErrorMessage(memberError)); return; }
         const rows = data ?? [];
         const ids = rows.map((row) => row.user_id);
         const { data: profiles } = ids.length
@@ -94,7 +95,7 @@ function TasksPage() {
       p_due_at: dueAt ? new Date(dueAt).toISOString() : null,
       p_assigned_to: assignedTo || null,
     });
-    if (createError) setError(createError.message);
+    if (createError) setError(getArabicErrorMessage(createError));
     else {
       await recordAudit(membership.companyId, "إنشاء مهمة", "task", data, { priority, assigned_to: assignedTo || null });
       setTitle(""); setDescription(""); setPriority("normal"); setDueAt(""); setAssignedTo("");
@@ -110,7 +111,7 @@ function TasksPage() {
     const { data, error: updateError } = await supabase.rpc("update_company_task_status", {
       p_task_id: task.id, p_status: nextStatus,
     });
-    if (updateError) setError(updateError.message);
+    if (updateError) setError(getArabicErrorMessage(updateError));
     else if (!data) setError("المهمة غير موجودة أو لا تملك صلاحية تحديثها.");
     else {
       await recordAudit(membership.companyId, "تحديث حالة مهمة", "task", task.id, { from: task.status, to: nextStatus });
