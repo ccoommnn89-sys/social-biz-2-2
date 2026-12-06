@@ -16,6 +16,10 @@ export const Route = createFileRoute("/attendance")({
 type Site = { id: string; name: string; latitude: number; longitude: number; radius_meters: number; is_active: boolean };
 type Member = { user_id: string; role: string; employee_type: "electronic" | "onsite"; display_name: string; username: string | null };
 type Compensation = { user_id: string; daily_wage: number; scheduled_minutes: number; currency_code: "IQD" | "USD" };
+type ShiftSchedule = { id?: string; user_id: string; day_of_week: number; is_working_day: boolean; start_time: string | null; end_time: string | null };
+type ShiftDraft = { is_working_day: boolean; start_time: string; end_time: string };
+const weekDays = [{ value: 0, label: "الأحد" }, { value: 1, label: "الاثنين" }, { value: 2, label: "الثلاثاء" }, { value: 3, label: "الأربعاء" }, { value: 4, label: "الخميس" }, { value: 5, label: "الجمعة" }, { value: 6, label: "السبت" }];
+const emptyShiftDraft = (): Record<number, ShiftDraft> => Object.fromEntries(weekDays.map((day) => [day.value, { is_working_day: day.value !== 5, start_time: "09:00", end_time: "17:00" }]));
 type SurpriseCheck = { id: string; recipient_id: string; requested_at: string; responded_at: string | null; status: "pending" | "responded" };
 type Attendance = {
   id: string; user_id: string; site_id: string | null; work_date: string; check_in_at: string;
@@ -67,6 +71,8 @@ function AttendancePage() {
   const [sites, setSites] = useState<Site[]>([]);
   const [members, setMembers] = useState<Member[]>([]);
   const [compensations, setCompensations] = useState<Compensation[]>([]);
+  const [shiftSchedules, setShiftSchedules] = useState<ShiftSchedule[]>([]);
+  const [shiftDraft, setShiftDraft] = useState<Record<number, ShiftDraft>>(emptyShiftDraft);
   const [records, setRecords] = useState<Attendance[]>([]);
   const [selectedSite, setSelectedSite] = useState("");
   const [selectedMember, setSelectedMember] = useState("");
@@ -99,11 +105,13 @@ function AttendancePage() {
       : Promise.resolve({ data: [{ user_id: user.id, role }], error: null } as any);
     const compensationQuery = supabase.from("employee_compensation")
       .select("user_id,daily_wage,scheduled_minutes,currency_code").eq("company_id", membership.companyId);
-    const [siteResult, recordResult, memberResult, compensationResult] = await Promise.all([
-      siteQuery, recordsQuery, memberQuery, compensationQuery,
+    const shiftQuery = supabase.from("employee_shift_schedules")
+      .select("id,user_id,day_of_week,is_working_day,start_time,end_time").eq("company_id", membership.companyId);
+    const [siteResult, recordResult, memberResult, compensationResult, shiftResult] = await Promise.all([
+      siteQuery, recordsQuery, memberQuery, compensationQuery, shiftQuery,
     ]);
-    if (siteResult.error || recordResult.error || memberResult.error || compensationResult.error) {
-      setError(siteResult.error?.message ?? recordResult.error?.message ?? memberResult.error?.message ?? compensationResult.error?.message ?? "تعذر تحميل بيانات الدوام.");
+    if (siteResult.error || recordResult.error || memberResult.error || compensationResult.error || shiftResult.error) {
+      setError(siteResult.error?.message ?? recordResult.error?.message ?? memberResult.error?.message ?? compensationResult.error?.message ?? shiftResult.error?.message ?? "تعذر تحميل بيانات الدوام.");
       setLoading(false);
       return;
     }
@@ -123,6 +131,7 @@ function AttendancePage() {
     setSites((siteResult.data ?? []) as Site[]);
     setRecords((recordResult.data ?? []) as Attendance[]);
     setCompensations((compensationResult.data ?? []) as Compensation[]);
+    setShiftSchedules((shiftResult.data ?? []) as ShiftSchedule[]);
     if (!selectedSite && siteResult.data?.length) setSelectedSite(siteResult.data.find((site) => site.is_active)?.id ?? "");
     if (!selectedMember && ids.length) setSelectedMember(isManager ? ids.find((id: string) => id !== user.id) ?? ids[0] : user.id);
     setLoading(false);
@@ -165,8 +174,22 @@ function AttendancePage() {
   const openRecord = Boolean(todayRecord && !todayRecord.check_out_at);
   const ownCompensation = compensations.find((item) => item.user_id === user?.id);
   const selectedCompensation = compensations.find((item) => item.user_id === selectedMember);
+  const ownShifts = shiftSchedules.filter((item) => item.user_id === user?.id).sort((a, b) => a.day_of_week - b.day_of_week);
+  const selectedShifts = shiftSchedules.filter((item) => item.user_id === selectedMember).sort((a, b) => a.day_of_week - b.day_of_week);
   const activeSites = sites.filter((site) => site.is_active);
   const visibleRecords = canViewTeam ? records : records.filter((record) => record.user_id === user?.id);
+
+  useEffect(() => {
+    const next = emptyShiftDraft();
+    for (const item of selectedShifts) {
+      next[item.day_of_week] = {
+        is_working_day: item.is_working_day,
+        start_time: item.start_time?.slice(0, 5) ?? "09:00",
+        end_time: item.end_time?.slice(0, 5) ?? "17:00",
+      };
+    }
+    setShiftDraft(next);
+  }, [selectedMember, selectedShifts.map((item) => [item.day_of_week, item.is_working_day, item.start_time, item.end_time].join(":")).join("|")]);
 
   useEffect(() => {
     if (!selectedCompensation) return;
@@ -237,6 +260,37 @@ function AttendancePage() {
     else {
       await recordAudit(membership.companyId, "تحديث أجر وساعات دوام", "employee_compensation", selectedMember);
       setNotice("تم حفظ الأجر اليومي وساعات الدوام.");
+      await load();
+    }
+    setBusy(false);
+  }
+
+  async function saveWeeklyShifts(event: React.FormEvent) {
+    event.preventDefault();
+    if (!membership || !isManager || !selectedMember) return;
+    for (const day of weekDays) {
+      const shift = shiftDraft[day.value];
+      if (shift.is_working_day && (!shift.start_time || !shift.end_time || shift.start_time === shift.end_time)) {
+        setError("حدد وقت بداية ونهاية مختلف لكل يوم دوام، أو اجعل اليوم عطلة.");
+        return;
+      }
+    }
+    setBusy(true); setError(""); setNotice("");
+    const rows = weekDays.map((day) => {
+      const shift = shiftDraft[day.value];
+      return {
+        company_id: membership.companyId, user_id: selectedMember, day_of_week: day.value,
+        is_working_day: shift.is_working_day,
+        start_time: shift.is_working_day ? shift.start_time : null,
+        end_time: shift.is_working_day ? shift.end_time : null,
+      };
+    });
+    const { error: saveError } = await supabase.from("employee_shift_schedules")
+      .upsert(rows, { onConflict: "company_id,user_id,day_of_week" });
+    if (saveError) setError(getArabicErrorMessage(saveError));
+    else {
+      await recordAudit(membership.companyId, "تحديث جدول شفتات الموظف", "employee_shift_schedules", selectedMember);
+      setNotice("تم حفظ جدول الشفتات الأسبوعي للموظف.");
       await load();
     }
     setBusy(false);
@@ -356,6 +410,52 @@ function AttendancePage() {
           </div>
         </div>)}
       </div>
+    </Card>}
+
+    {isManager && <Card>
+      <SectionTitle title="جدول شفتات الموظف" hint="تحديد وقت الحضور والانصراف لكل يوم" />
+      <form onSubmit={(event) => void saveWeeklyShifts(event)} className="space-y-3">
+        <select required value={selectedMember} onChange={(event) => setSelectedMember(event.target.value)}
+          className="w-full rounded-xl border bg-background px-3 py-3 text-sm">
+          <option value="">اختر الموظف أو المشرف</option>
+          {members.map((member) => <option key={member.user_id} value={member.user_id}>{member.display_name} · {roleName(member.role)}</option>)}
+        </select>
+        <div className="space-y-2">
+          {weekDays.map((day) => {
+            const shift = shiftDraft[day.value];
+            return <div key={day.value} className="grid grid-cols-[auto_1fr_1fr] items-center gap-2 rounded-xl border p-3">
+              <label className="flex min-w-[82px] items-center gap-2 text-xs font-bold">
+                <input type="checkbox" checked={shift.is_working_day} onChange={(event) => setShiftDraft((current) => ({ ...current, [day.value]: { ...current[day.value], is_working_day: event.target.checked } }))} />
+                {day.label}
+              </label>
+              <label className="text-[10px] text-muted-foreground">من
+                <input aria-label={day.label + " وقت الحضور"} type="time" disabled={!shift.is_working_day} value={shift.start_time} onChange={(event) => setShiftDraft((current) => ({ ...current, [day.value]: { ...current[day.value], start_time: event.target.value } }))} className="mt-1 w-full rounded-lg border bg-background px-2 py-2 text-sm text-foreground disabled:opacity-40" />
+              </label>
+              <label className="text-[10px] text-muted-foreground">إلى
+                <input aria-label={day.label + " وقت الانصراف"} type="time" disabled={!shift.is_working_day} value={shift.end_time} onChange={(event) => setShiftDraft((current) => ({ ...current, [day.value]: { ...current[day.value], end_time: event.target.value } }))} className="mt-1 w-full rounded-lg border bg-background px-2 py-2 text-sm text-foreground disabled:opacity-40" />
+              </label>
+            </div>;
+          })}
+        </div>
+        <button disabled={busy || !selectedMember} className="w-full rounded-xl bg-primary px-4 py-3 text-sm font-bold text-primary-foreground disabled:opacity-50">
+          {busy ? "جارٍ حفظ جدول الشفتات..." : "حفظ جدول الشفتات"}
+        </button>
+      </form>
+      <p className="mt-2 text-[11px] leading-5 text-muted-foreground">تقدر تخصص وقت مختلف لكل يوم وتحدد أيام العطلة. الإعداد يخص الموظف المختار فقط.</p>
+    </Card>}
+
+    {!isManager && <Card>
+      <SectionTitle title="جدول شفتاتي الأسبوعي" hint="المواعيد المحددة من المدير" />
+      {ownShifts.length ? <div className="space-y-2">{weekDays.map((day) => {
+        const shift = ownShifts.find((item) => item.day_of_week === day.value);
+        return <div key={day.value} className="flex items-center justify-between rounded-xl border p-3 text-sm">
+          <span className="font-semibold">{day.label}</span>
+          {shift ? shift.is_working_day
+            ? <span dir="ltr" className="font-bold text-primary">{shift.start_time?.slice(0, 5)} – {shift.end_time?.slice(0, 5)}</span>
+            : <Pill tone="muted">عطلة</Pill>
+            : <span className="text-xs text-muted-foreground">غير محدد</span>}
+        </div>;
+      })}</div> : <p className="rounded-xl border border-dashed p-4 text-center text-xs text-muted-foreground">لم يحدد المدير جدول شفتاتك بعد.</p>}
     </Card>}
 
     {isManager && <Card>
