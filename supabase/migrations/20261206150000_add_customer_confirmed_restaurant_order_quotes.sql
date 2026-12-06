@@ -101,3 +101,28 @@ revoke all on function public.create_restaurant_order_quote(uuid,uuid,jsonb) fro
 grant execute on function public.create_restaurant_order_quote(uuid,uuid,jsonb) to authenticated;
 revoke all on function public.dispatch_confirmed_restaurant_quote(uuid) from public,anon;
 grant execute on function public.dispatch_confirmed_restaurant_quote(uuid) to authenticated;
+
+create or replace function public.cancel_restaurant_order_quote(p_quote_id uuid)
+returns boolean language plpgsql security definer set search_path=''
+as $$
+declare v_quote public.restaurant_order_quotes%rowtype; v_assigned uuid;
+begin
+ select * into v_quote from public.restaurant_order_quotes where id=p_quote_id for update;
+ if not found or auth.uid() is null or not private.has_company_role(v_quote.company_id,array['manager','supervisor','agent']::text[]) then
+  raise exception 'عرض الطلب غير موجود أو لا تملك الصلاحية';
+ end if;
+ select assigned_to into v_assigned from public.conversations where id=v_quote.conversation_id and company_id=v_quote.company_id;
+ if private.has_company_role(v_quote.company_id,array['agent']::text[])
+  and not private.has_company_role(v_quote.company_id,array['manager','supervisor']::text[])
+  and v_assigned is distinct from auth.uid() then
+  raise exception 'يمكن للموظف إلغاء عروض المحادثات المسندة إليه فقط';
+ end if;
+ if v_quote.status='cancelled' then return true; end if;
+ if v_quote.status not in ('pending_customer','confirmed') then
+  raise exception 'لا يمكن إلغاء عرض وصل للمطبخ؛ استخدم إلغاء الطلب من قسم الطلبات';
+ end if;
+ update public.restaurant_order_quotes set status='cancelled',updated_at=now() where id=v_quote.id;
+ return true;
+end; $$;
+revoke all on function public.cancel_restaurant_order_quote(uuid) from public,anon;
+grant execute on function public.cancel_restaurant_order_quote(uuid) to authenticated;
