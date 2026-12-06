@@ -62,7 +62,7 @@ begin
  insert into public.restaurant_order_quotes(company_id,conversation_id,token_hash,customer_name,customer_phone,currency_code,items_snapshot,total_amount,created_by)
  values(p_company_id,p_conversation_id,encode(extensions.digest(convert_to(v_token,'UTF8'),'sha256'),'hex'),coalesce(nullif(trim(v_name),''),'زبون'),v_phone,coalesce(v_currency,'IQD'),v_snapshot,v_total,auth.uid())
  returning id into v_quote_id;
- return jsonb_build_object('quote_id',v_quote_id,'token',v_token,'total_amount',v_total,'currency_code',coalesce(v_currency,'IQD'));
+ return jsonb_build_object('quote_id',v_quote_id,'token',v_token,'total_amount',v_total,'currency_code',coalesce(v_currency,'IQD'),'customer_phone',v_phone);
 end; $$;
 
 create or replace function public.dispatch_confirmed_restaurant_quote(p_quote_id uuid)
