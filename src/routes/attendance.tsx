@@ -19,7 +19,7 @@ type Compensation = { user_id: string; daily_wage: number; scheduled_minutes: nu
 type ShiftSchedule = { id?: string; user_id: string; day_of_week: number; is_working_day: boolean; start_time: string | null; end_time: string | null };
 type ShiftDraft = { is_working_day: boolean; start_time: string; end_time: string };
 const weekDays = [{ value: 0, label: "الأحد" }, { value: 1, label: "الاثنين" }, { value: 2, label: "الثلاثاء" }, { value: 3, label: "الأربعاء" }, { value: 4, label: "الخميس" }, { value: 5, label: "الجمعة" }, { value: 6, label: "السبت" }];
-const emptyShiftDraft = (): Record<number, ShiftDraft> => Object.fromEntries(weekDays.map((day) => [day.value, { is_working_day: day.value !== 5, start_time: "09:00", end_time: "17:00" }]));
+const emptyShiftDraft = (): Record<number, ShiftDraft> => Object.fromEntries(weekDays.map((day) => [day.value, { is_working_day: false, start_time: "", end_time: "" }]));
 type SurpriseCheck = { id: string; recipient_id: string; requested_at: string; responded_at: string | null; status: "pending" | "responded" };
 type Attendance = {
   id: string; user_id: string; site_id: string | null; work_date: string; check_in_at: string;
@@ -348,7 +348,7 @@ function AttendancePage() {
       <div className="relative mt-7 flex flex-col items-center gap-3">
         <button type="button" disabled={busy || loading || Boolean(todayRecord?.check_out_at) || (!isElectronic && !openRecord && !activeSites.length) || (!isElectronic && !openRecord && !selectedSite)}
           onClick={() => void punch(openRecord ? "out" : "in")}
-          className={`group relative grid size-40 place-items-center rounded-full border-[6px] border-white bg-gradient-to-br from-emerald-500 via-emerald-400 to-white p-2 text-center shadow-[0_0_0_10px_rgba(16,185,129,.10),0_18px_55px_rgba(16,185,129,.24)] transition duration-300 hover:scale-[1.03] hover:shadow-[0_0_0_14px_rgba(16,185,129,.14),0_22px_65px_rgba(16,185,129,.32)] active:scale-95 disabled:cursor-not-allowed disabled:opacity-50 sm:size-44`}>
+          className={`group relative grid size-40 place-items-center rounded-full border-[6px] !border-white bg-gradient-to-br from-emerald-600 via-emerald-400 to-white p-2 text-center shadow-[0_0_0_10px_rgba(16,185,129,.10),0_18px_55px_rgba(16,185,129,.24)] transition duration-300 hover:scale-[1.03] hover:shadow-[0_0_0_14px_rgba(16,185,129,.14),0_22px_65px_rgba(16,185,129,.32)] active:scale-95 disabled:cursor-not-allowed disabled:opacity-50 sm:size-44`}>
           <span className="grid size-full place-items-center rounded-full border border-emerald-100 bg-white">
             <span className="flex flex-col items-center gap-1">
               <span className="text-5xl leading-none drop-shadow-md">🫆</span>
