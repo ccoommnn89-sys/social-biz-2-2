@@ -132,7 +132,8 @@ function InboxPage() {
   }, [membership]);
 
   useEffect(() => {
-    if (!selectedId || !membership) { setQuotes([]); setQuoteLink(""); setQuoteWhatsAppUrl(""); return; }
+    setQuoteLink(""); setQuoteWhatsAppUrl("");
+    if (!selectedId || !membership) { setQuotes([]); return; }
     void loadQuotes(selectedId);
   }, [selectedId, membership, loadQuotes]);
 
