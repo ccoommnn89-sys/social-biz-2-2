@@ -43,7 +43,7 @@ begin
  if not exists(select 1 from public.company_business_units where company_id=p_company_id and category_code='food_restaurants') then raise exception 'ميزة قائمة الطعام مخصصة لنشاط المطاعم'; end if;
  select c.assigned_to,c.customer_name,cu.phone into v_assigned,v_name,v_phone
  from public.conversations c left join public.customers cu on cu.id=c.customer_id and cu.company_id=p_company_id
- where c.id=p_conversation_id and c.company_id=p_company_id;
+ where c.id=p_conversation_id and c.company_id=p_company_id for update of c;
  if not found then raise exception 'المحادثة غير موجودة ضمن هذه الشركة'; end if;
  if private.has_company_role(p_company_id,array['agent']::text[]) and not private.has_company_role(p_company_id,array['manager','supervisor']::text[]) and v_assigned is distinct from auth.uid() then raise exception 'يمكن للموظف إنشاء عرض للمحادثات المسندة إليه فقط'; end if;
  if p_items is null or jsonb_typeof(p_items)<>'array' or jsonb_array_length(p_items)<1 or jsonb_array_length(p_items)>50 then raise exception 'أضف وجبة واحدة على الأقل'; end if;
@@ -56,6 +56,8 @@ begin
   v_snapshot:=v_snapshot||jsonb_build_array(jsonb_build_object('item_id',v_menu.id,'name',v_menu.name,'unit_price',v_menu.price,'quantity',(v_item->>'quantity')::numeric,'line_total',v_menu.price*(v_item->>'quantity')::numeric));
   v_total:=v_total+v_menu.price*(v_item->>'quantity')::numeric;
  end loop;
+ update public.restaurant_order_quotes set status='cancelled',updated_at=now()
+ where company_id=p_company_id and conversation_id=p_conversation_id and status in ('pending_customer','confirmed');
  v_token:=replace(gen_random_uuid()::text,'-','')||replace(gen_random_uuid()::text,'-','');
  insert into public.restaurant_order_quotes(company_id,conversation_id,token_hash,customer_name,customer_phone,currency_code,items_snapshot,total_amount,created_by)
  values(p_company_id,p_conversation_id,encode(extensions.digest(convert_to(v_token,'UTF8'),'sha256'),'hex'),coalesce(nullif(trim(v_name),''),'زبون'),v_phone,coalesce(v_currency,'IQD'),v_snapshot,v_total,auth.uid())
