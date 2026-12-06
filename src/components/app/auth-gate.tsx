@@ -1,6 +1,25 @@
 import { useState, type FormEvent, type ReactNode } from "react";
 import { Building2, LockKeyhole, Mail, UserRound, ShieldCheck, BriefcaseBusiness, Users } from "lucide-react";
 import { useAuth, type WorkspaceMembership } from "@/lib/auth";
+const businessActivities = [
+ {code:"food_restaurants",label:"المطاعم والأغذية",subtypes:["مطعم","وجبات سريعة","كافيه","مقهى","مخبز","حلويات","عصائر ومثلجات","مطبخ سحابي","تموين وتجهيز مناسبات"]},
+ {code:"grocery_retail",label:"الأغذية والتجزئة",subtypes:["بقالة","سوبر ماركت","ميني ماركت","مواد غذائية","مياه ومشروبات"]},
+ {code:"fashion",label:"الأزياء والموضة",subtypes:["ملابس","أحذية","حقائب","أقمشة","إكسسوارات","ملابس أطفال","خياطة وتفصيل"]},
+ {code:"beauty",label:"الجمال والعناية الشخصية",subtypes:["مستحضرات تجميل","عطور","صالون","حلاقة","عناية بالبشرة","مركز تجميل"]},
+ {code:"electronics",label:"الإلكترونيات والاتصالات",subtypes:["موبايلات","حاسبات","أجهزة كهربائية","إكسسوارات تقنية","اتصالات","صيانة أجهزة"]},
+ {code:"home_furniture",label:"المنزل والأثاث",subtypes:["أثاث","مفروشات","أدوات منزلية","ديكور","إنارة","مطابخ وتجهيزات"]},
+ {code:"healthcare",label:"الصحة والرعاية",subtypes:["صيدلية","عيادة","مختبر","مركز أسنان","بصريات","علاج وتأهيل","خدمات بيطرية"]},
+ {code:"automotive",label:"السيارات والنقل",subtypes:["معرض سيارات","قطع غيار","زيوت","إطارات","ورشة صيانة","غسيل سيارات","تأجير سيارات"]},
+ {code:"construction",label:"البناء والمقاولات",subtypes:["مواد بناء","أدوات صحية","أدوات كهربائية","مقاولات","تشطيبات","صيانة منزلية"]},
+ {code:"education",label:"التعليم والتدريب",subtypes:["مدرسة","معهد","مركز تدريب","دورات"]},
+ {code:"sports_entertainment",label:"الرياضة والترفيه",subtypes:["نادي رياضي","جيم","ملعب","مركز ترفيه","ألعاب"]},
+ {code:"hospitality_tourism",label:"السياحة والضيافة",subtypes:["فندق","شقق فندقية","مكتب سفر وسياحة","حجوزات"]},
+ {code:"daily_services",label:"الخدمات اليومية",subtypes:["مغسلة ملابس","تنظيف","تصوير","طباعة","دعاية وإعلان","تنظيم مناسبات","توصيل"]},
+ {code:"ecommerce_wholesale",label:"التجارة الإلكترونية والبيع بالجملة",subtypes:["متجر إلكتروني","بيع عبر السوشيال","موزع","وكيل","تجارة جملة"]},
+ {code:"real_estate",label:"العقارات",subtypes:["مكتب عقاري","تسويق عقاري","بيع عقارات","تأجير عقارات","إدارة عقارات"]},
+ {code:"professional_services",label:"الخدمات المهنية والشركات",subtypes:["مكتب محاسبة","استشارات","وكالة تسويق","شركة تقنية","خدمات أعمال"]},
+ {code:"other",label:"نشاط آخر",subtypes:["نشاط عام"]},
+] as const;
 const roles: { id: WorkspaceMembership["role"]; employeeType?: "electronic" | "onsite"; title: string; detail: string; icon: typeof ShieldCheck }[] = [
  {id:"manager",title:"دخول المدير",detail:"كامل صلاحيات الشركة والإدارة",icon:ShieldCheck},
  {id:"supervisor",title:"دخول المشرف",detail:"إدارة الموظفين ومتابعة التشغيل",icon:Users},
@@ -12,12 +31,14 @@ export function AuthGate({children}:{children:ReactNode}){
  const [mode,setMode]=useState<"login"|"signup">("login");
  const [role,setRole]=useState<WorkspaceMembership["role"]>("manager");const [employeeType,setEmployeeType]=useState<"electronic"|"onsite">("onsite");
  const [name,setName]=useState("");const [email,setEmail]=useState("");const [password,setPassword]=useState("");const [companyName,setCompanyName]=useState("");
+ const [businessCategory,setBusinessCategory]=useState("food_restaurants");const [businessSubtype,setBusinessSubtype]=useState("");const [customActivityName,setCustomActivityName]=useState("");
+ const selectedActivity=businessActivities.find(item=>item.code===businessCategory)??businessActivities[0];
  const [error,setError]=useState("");const [notice,setNotice]=useState("");const [busy,setBusy]=useState(false);
  async function submit(event:FormEvent){
   event.preventDefault();setError("");setNotice("");setBusy(true);
   try{
    if(user&&!membership)await createWorkspace(companyName);
-   else if(mode==="signup"){const confirmation=await signUp(name,email,password,companyName);if(confirmation){setMode("login");setNotice("تم إنشاء الحساب. أكّد بريدك الإلكتروني، وبعدها سجّل دخول المدير.");}}
+   else if(mode==="signup"){const confirmation=await signUp(name,email,password,companyName,businessCategory,businessSubtype||undefined,businessCategory==="other"?customActivityName:undefined);if(confirmation){setMode("login");setNotice("تم إنشاء الحساب. أكّد بريدك الإلكتروني، وبعدها سجّل دخول المدير.");}}
    else await signIn(email,password,role,role==="agent"?employeeType:undefined);
   }catch(err){setError(err instanceof Error?err.message:"تعذر إكمال العملية");}finally{setBusy(false);}
  }
@@ -38,7 +59,12 @@ export function AuthGate({children}:{children:ReactNode}){
     {mode==="signup"&&!workspaceOnly&&<label className="block"><span className="mb-1.5 block text-xs font-semibold">اسم المدير</span><span className="flex items-center gap-2 rounded-xl border px-3"><UserRound className="size-4 text-muted-foreground"/><input required value={name} onChange={e=>setName(e.target.value)} placeholder="الاسم الكامل" className="min-w-0 flex-1 bg-transparent py-3 text-sm outline-none"/></span></label>}
     {!workspaceOnly&&<label className="block"><span className="mb-1.5 block text-xs font-semibold">{role === "agent" ? "اسم المستخدم للموظف" : "البريد الإلكتروني"}</span><span className="flex items-center gap-2 rounded-xl border px-3"><Mail className="size-4 text-muted-foreground"/><input required type="text" autoComplete="username" value={email} onChange={e=>setEmail(e.target.value)} placeholder="اسم المستخدم أو البريد الإلكتروني" className="min-w-0 flex-1 bg-transparent py-3 text-sm outline-none"/></span></label>}
     {!workspaceOnly&&<label className="block"><span className="mb-1.5 block text-xs font-semibold">كلمة المرور</span><span className="flex items-center gap-2 rounded-xl border px-3"><LockKeyhole className="size-4 text-muted-foreground"/><input required minLength={8} type="password" value={password} onChange={e=>setPassword(e.target.value)} placeholder="٨ أحرف على الأقل" className="min-w-0 flex-1 bg-transparent py-3 text-sm outline-none"/></span></label>}
-    {(mode==="signup"||workspaceOnly)&&<label className="block"><span className="mb-1.5 block text-xs font-semibold">اسم الشركة أو المتجر</span><span className="flex items-center gap-2 rounded-xl border px-3"><Building2 className="size-4 text-muted-foreground"/><input required minLength={2} value={companyName} onChange={e=>setCompanyName(e.target.value)} placeholder="اسم الشركة أو المتجر" className="min-w-0 flex-1 bg-transparent py-3 text-sm outline-none"/></span></label>}
+    {(mode==="signup"||workspaceOnly)&&<>
+     <label className="block"><span className="mb-1.5 block text-xs font-semibold">اسم الشركة أو المتجر</span><span className="flex items-center gap-2 rounded-xl border px-3"><Building2 className="size-4 text-muted-foreground"/><input required minLength={2} value={companyName} onChange={e=>setCompanyName(e.target.value)} placeholder="اسم الشركة أو المتجر" className="min-w-0 flex-1 bg-transparent py-3 text-sm outline-none"/></span></label>
+     <label className="block"><span className="mb-1.5 block text-xs font-semibold">اختر نشاطك التجاري — 17 نشاطاً</span><select required value={businessCategory} onChange={e=>{setBusinessCategory(e.target.value);setBusinessSubtype("");}} className="w-full rounded-xl border bg-background px-3 py-3 text-sm">{businessActivities.map(item=><option key={item.code} value={item.code}>{item.label}</option>)}</select></label>
+     {businessCategory!=="other"&&<label className="block"><span className="mb-1.5 block text-xs font-semibold">التخصص أو نوع المتجر</span><select value={businessSubtype} onChange={e=>setBusinessSubtype(e.target.value)} className="w-full rounded-xl border bg-background px-3 py-3 text-sm"><option value="">اختر النوع (اختياري)</option>{selectedActivity.subtypes.map(item=><option key={item} value={item}>{item}</option>)}</select></label>}
+     {businessCategory==="other"&&<label className="block"><span className="mb-1.5 block text-xs font-semibold">اكتب اسم النشاط</span><input required minLength={2} maxLength={120} value={customActivityName} onChange={e=>setCustomActivityName(e.target.value)} placeholder="اسم النشاط التجاري" className="w-full rounded-xl border bg-background px-3 py-3 text-sm"/></label>}
+    </>}
     {error&&<p role="alert" className="rounded-xl bg-destructive/10 px-3 py-2 text-xs text-destructive">{error}</p>}
     {notice&&<p role="status" className="rounded-xl bg-success-soft px-3 py-2 text-xs leading-6 text-success">{notice}</p>}
     <button disabled={busy} className="w-full rounded-xl bg-primary px-4 py-3 text-sm font-bold text-primary-foreground disabled:opacity-60">{busy?"جارٍ التنفيذ...":workspaceOnly?"إنشاء مساحة الشركة":mode==="signup"?"إنشاء حساب المدير":"تسجيل الدخول"}</button>
