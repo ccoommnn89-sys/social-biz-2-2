@@ -20,6 +20,7 @@ type Decision = { id: string; title: string; rationale: string | null; priority:
 type Metric = { id: string; platform: string; page_name: string; measured_on: string; followers: number; reach: number; engagement: number; messages: number; ad_spend: number; currency_code: string };
 type Expense = { id: string; title: string; amount: number; currency_code: string; frequency: string; next_due_date: string };
 type Appointment = { id: string; title: string; customer_name: string; customer_phone: string | null; details: string; starts_at: string; ends_at: string; status: string; assigned_to: string | null };
+type ServiceJob = { id: string; job_number: number; customer_name: string; customer_phone: string | null; title: string; details: string; status: string; priority: string; estimated_cost: number; final_cost: number | null; currency_code: string; due_at: string | null; assigned_to: string | null };
 
 function BusinessToolsPage() {
   const { membership, user } = useAuth();
@@ -35,6 +36,16 @@ function BusinessToolsPage() {
   const [metrics,setMetrics] = useState<Metric[]>([]);
   const [expenses,setExpenses] = useState<Expense[]>([]);
   const [appointments,setAppointments] = useState<Appointment[]>([]);
+  const [serviceJobs,setServiceJobs] = useState<ServiceJob[]>([]);
+  const [jobsEnabled,setJobsEnabled] = useState(false);
+  const [jobCustomer,setJobCustomer] = useState("");
+  const [jobPhone,setJobPhone] = useState("");
+  const [jobTitle,setJobTitle] = useState("");
+  const [jobDetails,setJobDetails] = useState("");
+  const [jobPriority,setJobPriority] = useState("normal");
+  const [jobEstimate,setJobEstimate] = useState("0");
+  const [jobDueAt,setJobDueAt] = useState("");
+  const [jobAssignee,setJobAssignee] = useState("");
   const [appointmentEnabled,setAppointmentEnabled] = useState(false);
   const [appointmentTitle,setAppointmentTitle] = useState("");
   const [appointmentCustomer,setAppointmentCustomer] = useState("");
@@ -78,7 +89,7 @@ function BusinessToolsPage() {
   const load = useCallback(async () => {
     if (!membership) return;
     const companyId = membership.companyId;
-    const [p,m,c,ob,co,d,pm,re,ap,units] = await Promise.all([
+    const [p,m,c,ob,co,d,pm,re,ap,jobs,units] = await Promise.all([
       supabase.from("products").select("id,name,stock_quantity,low_stock_threshold,price,currency_code").eq("company_id",companyId).order("name"),
       supabase.from("company_members").select("user_id").eq("company_id",companyId),
       supabase.from("competitor_profiles").select("id,name,category").eq("company_id",companyId).order("created_at",{ascending:false}),
@@ -88,9 +99,10 @@ function BusinessToolsPage() {
       supabase.from("page_performance_snapshots").select("id,platform,page_name,measured_on,followers,reach,engagement,messages,ad_spend,currency_code").eq("company_id",companyId).order("measured_on",{ascending:false}).limit(20),
       manager ? supabase.from("recurring_company_expenses").select("id,title,amount,currency_code,frequency,next_due_date").eq("company_id",companyId).eq("is_active",true).order("next_due_date") : Promise.resolve({data:[],error:null}),
       supabase.from("company_appointments").select("id,title,customer_name,customer_phone,details,starts_at,ends_at,status,assigned_to").eq("company_id",companyId).order("starts_at",{ascending:true}).limit(100),
+      supabase.from("company_service_jobs").select("id,job_number,customer_name,customer_phone,title,details,status,priority,estimated_cost,final_cost,currency_code,due_at,assigned_to").eq("company_id",companyId).order("created_at",{ascending:false}).limit(100),
       supabase.from("company_business_units").select("category_code").eq("company_id",companyId),
     ]);
-    const firstError = p.error || m.error || c.error || ob.error || co.error || d.error || pm.error || re.error || ap.error || units.error;
+    const firstError = p.error || m.error || c.error || ob.error || co.error || d.error || pm.error || re.error || ap.error || jobs.error || units.error;
     if (firstError) { setError(firstError.message); return; }
     setProducts((p.data ?? []) as Product[]);
     setCompetitors((c.data ?? []) as Competitor[]);
@@ -100,7 +112,9 @@ function BusinessToolsPage() {
     setMetrics((pm.data ?? []) as Metric[]);
     setExpenses((re.data ?? []) as Expense[]);
     setAppointments((ap.data ?? []) as Appointment[]);
+    setServiceJobs((jobs.data ?? []) as ServiceJob[]);
     setAppointmentEnabled((units.data ?? []).some((unit) => ["beauty","healthcare","education","sports_entertainment","hospitality_tourism","automotive","daily_services","real_estate"].includes(unit.category_code)));
+    setJobsEnabled((units.data ?? []).some((unit) => ["automotive","electronics","daily_services","construction","professional_services","real_estate"].includes(unit.category_code)));
     const ids=(m.data ?? []).map(x=>x.user_id);
     if(ids.length){
       const {data:profiles,error:profileError}=await supabase.from("profiles").select("id,display_name").in("id",ids);
@@ -137,6 +151,29 @@ function BusinessToolsPage() {
     if(!membership||!canOperate)return;setBusy(true);setError("");setNotice("");
     const {error:e2}=await supabase.from("company_appointments").update({status,updated_at:new Date().toISOString()}).eq("company_id",membership.companyId).eq("id",item.id);
     if(e2)setError(e2.message);else{setNotice("تم تحديث حالة الموعد.");await load();}
+    setBusy(false);
+  }
+  async function createServiceJob(e:React.FormEvent){
+    e.preventDefault();if(!membership||!user||!canOperate)return;
+    const estimate=Number(jobEstimate);
+    if(jobCustomer.trim().length<2||jobTitle.trim().length<2||!Number.isFinite(estimate)||estimate<0){setError("تحقق من اسم الزبون والخدمة والكلفة التقديرية.");return;}
+    setBusy(true);setError("");setNotice("");
+    const {error:e2}=await supabase.from("company_service_jobs").insert({
+      company_id:membership.companyId,created_by:user.id,assigned_to:jobAssignee||null,
+      customer_name:jobCustomer.trim(),customer_phone:jobPhone.trim()||null,title:jobTitle.trim(),
+      details:jobDetails.trim(),priority:jobPriority,estimated_cost:estimate,currency_code:"IQD",
+      due_at:jobDueAt?new Date(jobDueAt).toISOString():null,
+    });
+    if(e2)setError(e2.message);else{
+      setJobCustomer("");setJobPhone("");setJobTitle("");setJobDetails("");setJobPriority("normal");setJobEstimate("0");setJobDueAt("");setJobAssignee("");
+      setNotice("تم فتح أمر العمل وإضافته إلى سجل الشركة.");await load();
+    }
+    setBusy(false);
+  }
+  async function updateServiceJob(item:ServiceJob,status:string){
+    if(!membership||!canOperate)return;setBusy(true);setError("");setNotice("");
+    const {error:e2}=await supabase.from("company_service_jobs").update({status,completed_at:status==="delivered"?new Date().toISOString():null,updated_at:new Date().toISOString()}).eq("company_id",membership.companyId).eq("id",item.id);
+    if(e2)setError(e2.message);else{setNotice("تم تحديث حالة أمر العمل.");await load();}
     setBusy(false);
   }
   async function stockSubmit(e:React.FormEvent){
@@ -229,6 +266,26 @@ function BusinessToolsPage() {
         {item.details&&<p className="mt-1 text-xs text-muted-foreground">{item.details}</p>}
         {canOperate&&<select value={item.status} onChange={e=>void updateAppointmentStatus(item,e.target.value)} className={field+" mt-2"}><option value="scheduled">مجدول</option><option value="confirmed">مؤكد</option><option value="completed">مكتمل</option><option value="cancelled">ملغي</option><option value="no_show">لم يحضر</option></select>}
       </div>)}{!appointments.length&&<p className="py-4 text-center text-xs text-muted-foreground">لا توجد مواعيد أو حجوزات مسجلة بعد.</p>}</div>
+    </Card>}
+    {jobsEnabled&&<Card>
+      <SectionTitle title="أوامر العمل والصيانة" hint="استلام الأجهزة والسيارات والخدمات ومتابعة التنفيذ حتى التسليم"/>
+      {canOperate&&<form onSubmit={createServiceJob} className="grid gap-2 sm:grid-cols-2">
+        <input required minLength={2} value={jobCustomer} onChange={e=>setJobCustomer(e.target.value)} placeholder="اسم الزبون" className={field}/>
+        <input value={jobPhone} onChange={e=>setJobPhone(e.target.value)} placeholder="رقم الهاتف" className={field}/>
+        <input required minLength={2} value={jobTitle} onChange={e=>setJobTitle(e.target.value)} placeholder="الخدمة أو العطل المطلوب" className={field}/>
+        <select value={jobAssignee} onChange={e=>setJobAssignee(e.target.value)} className={field}><option value="">بدون موظف مسؤول</option>{members.map(m=><option key={m.user_id} value={m.user_id}>{m.display_name}</option>)}</select>
+        <select value={jobPriority} onChange={e=>setJobPriority(e.target.value)} className={field}><option value="low">أولوية منخفضة</option><option value="normal">عادية</option><option value="high">عالية</option><option value="urgent">عاجلة</option></select>
+        <input type="number" min="0" step="0.01" value={jobEstimate} onChange={e=>setJobEstimate(e.target.value)} placeholder="الكلفة التقديرية بالدينار" className={field}/>
+        <label className="space-y-1 text-xs text-muted-foreground">موعد التسليم المتوقع<input type="datetime-local" value={jobDueAt} onChange={e=>setJobDueAt(e.target.value)} className={field}/></label>
+        <textarea value={jobDetails} onChange={e=>setJobDetails(e.target.value)} placeholder="تفاصيل العطل أو المطلوب" rows={2} className={field}/>
+        <button disabled={busy} className={btn+" sm:col-span-2"}>＋ فتح أمر عمل</button>
+      </form>}
+      <div className="mt-4 space-y-2">{serviceJobs.map(job=><div key={job.id} className="rounded-xl border p-3">
+        <div className="flex flex-wrap items-start justify-between gap-2"><div><p className="text-sm font-semibold">أمر #{job.job_number} · {job.title}</p><p className="mt-1 text-xs text-muted-foreground">{job.customer_name}{job.customer_phone?" · "+job.customer_phone:""}</p></div><Pill tone={job.priority==="urgent"?"danger":job.priority==="high"?"warning":"muted"}>{job.priority==="urgent"?"عاجل":job.priority==="high"?"عالي":job.priority==="low"?"منخفض":"عادي"}</Pill></div>
+        {job.details&&<p className="mt-2 text-xs text-muted-foreground">{job.details}</p>}
+        <div className="mt-2 flex flex-wrap justify-between gap-2 text-xs"><span>التقديري: {money(job.estimated_cost,job.currency_code)}{job.final_cost!==null?" · النهائي: "+money(job.final_cost,job.currency_code):""}</span><span>{job.due_at?"التسليم المتوقع: "+new Date(job.due_at).toLocaleString("ar-IQ"):"بدون موعد تسليم"}</span></div>
+        {canOperate&&<select value={job.status} onChange={e=>void updateServiceJob(job,e.target.value)} className={field+" mt-2"}><option value="received">تم الاستلام</option><option value="diagnosing">قيد الفحص</option><option value="waiting_parts">بانتظار قطع</option><option value="in_progress">قيد التنفيذ</option><option value="ready">جاهز</option><option value="delivered">تم التسليم</option><option value="cancelled">ملغي</option></select>}
+      </div>)}{!serviceJobs.length&&<p className="py-4 text-center text-xs text-muted-foreground">لا توجد أوامر عمل مسجلة بعد.</p>}</div>
     </Card>}
     <Card><SectionTitle title="الشكاوى" hint="نظام التذاكر الحالي معتمد لمعالجة الشكاوى"/>
       <a href="/tickets" className="inline-block text-sm font-semibold text-primary">فتح مركز الشكاوى والتذاكر ←</a>
