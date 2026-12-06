@@ -1,4 +1,5 @@
 import { createFileRoute } from "@tanstack/react-router";
+import { getArabicErrorMessage } from "@/lib/error-messages";
 import { useCallback, useEffect, useState } from "react";
 import { Card, Page, PageHeader, Pill } from "@/components/app/ui";
 import { useAuth } from "@/lib/auth";
@@ -29,7 +30,7 @@ function PlatformAdminPage() {
     if (!user) return;
     setError("");
     const { data: admin, error: adminError } = await supabase.from("platform_admins").select("user_id").eq("user_id", user.id).maybeSingle();
-    if (adminError) { setError(adminError.message); setChecked(true); return; }
+    if (adminError) { setError(getArabicErrorMessage(adminError)); setChecked(true); return; }
     setIsAdmin(Boolean(admin));
     if (!admin) { setChecked(true); return; }
     const [companyResult, requestResult] = await Promise.all([
@@ -48,7 +49,7 @@ function PlatformAdminPage() {
   async function activate(companyId: string, planCode = "launch", paymentId?: string) {
     setBusyId(paymentId ?? companyId); setError(""); setNotice("");
     const { error: rpcError } = await supabase.rpc("platform_admin_activate_subscription", { p_company_id: companyId, p_plan_code: planCode, p_months: 1, p_payment_id: paymentId ?? null });
-    if (rpcError) setError("تعذر التفعيل: " + rpcError.message);
+    if (rpcError) setError("تعذر التفعيل: " + getArabicErrorMessage(rpcError));
     else { setNotice("تم اعتماد الدفع وتفعيل شهر للشركة."); await load(); }
     setBusyId("");
   }
@@ -56,7 +57,7 @@ function PlatformAdminPage() {
   async function reject(paymentId: string) {
     setBusyId(paymentId); setError(""); setNotice("");
     const { error: rpcError } = await supabase.rpc("platform_admin_reject_subscription_payment", { p_payment_id: paymentId, p_note: "لم يتم تأكيد الدفع" });
-    if (rpcError) setError("تعذر رفض الطلب: " + rpcError.message);
+    if (rpcError) setError("تعذر رفض الطلب: " + getArabicErrorMessage(rpcError));
     else { setNotice("تم رفض الطلب."); await load(); }
     setBusyId("");
   }
