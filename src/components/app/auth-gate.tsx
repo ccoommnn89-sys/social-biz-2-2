@@ -1,4 +1,5 @@
 import { useState, type FormEvent, type ReactNode } from "react";
+import { supabase } from "@/lib/supabase";
 import { Building2, LockKeyhole, Mail, UserRound, ShieldCheck, BriefcaseBusiness, Users } from "lucide-react";
 import { useAuth, type WorkspaceMembership } from "@/lib/auth";
 import { getArabicErrorMessage } from "@/lib/error-messages";
@@ -37,6 +38,33 @@ export function AuthGate({children}:{children:ReactNode}){
  const [businessCategory,setBusinessCategory]=useState("food_restaurants");const [businessSubtype,setBusinessSubtype]=useState("");const [customActivityName,setCustomActivityName]=useState("");
  const selectedActivity=businessActivities.find(item=>item.code===businessCategory)??businessActivities[0];
  const [error,setError]=useState("");const [notice,setNotice]=useState("");const [busy,setBusy]=useState(false);
+ const [recoveryMode,setRecoveryMode]=useState(()=>typeof window!=="undefined"&&window.location.hash.includes("type=recovery"));
+ const [newPassword,setNewPassword]=useState("");const [confirmNewPassword,setConfirmNewPassword]=useState("");
+ async function requestPasswordReset(){
+  setError("");setNotice("");
+  if(role!=="manager"){setError("استعادة حساب الموظف أو المشرف تتم عن طريق المدير.");return;}
+  if(!email.trim().includes("@")){setError("اكتب البريد الإلكتروني المسجل لحساب المدير أولاً.");return;}
+  setBusy(true);
+  try{
+   const {error:resetError}=await supabase.auth.resetPasswordForEmail(email.trim().toLowerCase(),{redirectTo:window.location.origin});
+   if(resetError)throw resetError;
+   setNotice("إذا كان البريد مسجلاً، ستصلك رسالة استعادة. افتح الرابط من نفس الجهاز لإدخال كلمة مرور جديدة.");
+  }catch(err){setError(getArabicErrorMessage(err));}finally{setBusy(false);}
+ }
+ async function saveRecoveredPassword(event:FormEvent){
+  event.preventDefault();setError("");setNotice("");
+  if(newPassword.length<12||!/[A-Z]/.test(newPassword)||!/[a-z]/.test(newPassword)||!/[0-9]/.test(newPassword)||!/[^A-Za-z0-9]/.test(newPassword)){setError("كلمة المرور تحتاج 12 حرفاً على الأقل، وحرفاً كبيراً وصغيراً ورقماً ورمزاً.");return;}
+  if(newPassword!==confirmNewPassword){setError("تأكيد كلمة المرور غير مطابق.");return;}
+  setBusy(true);
+  try{
+   const {error:updateError}=await supabase.auth.updateUser({password:newPassword});
+   if(updateError)throw updateError;
+   await supabase.auth.signOut();
+   window.history.replaceState({},document.title,window.location.pathname+window.location.search);
+   setRecoveryMode(false);setNewPassword("");setConfirmNewPassword("");setPassword("");
+   setNotice("تم تغيير كلمة المرور. سجّل الدخول بكلمتك الجديدة.");
+  }catch(err){setError(getArabicErrorMessage(err));}finally{setBusy(false);}
+ }
  async function submit(event:FormEvent){
   event.preventDefault();setError("");setNotice("");setBusy(true);
   try{
@@ -46,7 +74,7 @@ export function AuthGate({children}:{children:ReactNode}){
   }catch(err){setError(getArabicErrorMessage(err));}finally{setBusy(false);}
  }
  if(loading)return <div className="grid min-h-screen place-items-center text-sm text-muted-foreground">{t("جارٍ التحقق من الحساب...")}</div>;
- if(user&&membership)return <>{children}</>;
+ if(recoveryMode)return <main dir={direction} className="grid min-h-screen place-items-center bg-background px-4 py-10"><section className="w-full max-w-md rounded-3xl border bg-card p-6 shadow-card sm:p-8"><h1 className="text-center text-xl font-bold">تعيين كلمة مرور جديدة</h1><p className="mt-2 text-center text-xs leading-6 text-muted-foreground">أنشئ كلمة مرور قوية لحساب المدير.</p><form onSubmit={saveRecoveredPassword} className="mt-5 space-y-3"><label className="block text-xs font-semibold">كلمة المرور الجديدة<input required minLength={12} type="password" autoComplete="new-password" value={newPassword} onChange={e=>setNewPassword(e.target.value)} className="mt-2 w-full rounded-xl border bg-background px-3 py-3 text-sm" placeholder="12 حرفاً على الأقل"/></label><label className="block text-xs font-semibold">تأكيد كلمة المرور<input required minLength={12} type="password" autoComplete="new-password" value={confirmNewPassword} onChange={e=>setConfirmNewPassword(e.target.value)} className="mt-2 w-full rounded-xl border bg-background px-3 py-3 text-sm"/></label>{error&&<p role="alert" className="rounded-xl bg-destructive/10 p-3 text-xs text-destructive">{error}</p>}<button disabled={busy} className="w-full rounded-xl bg-primary px-4 py-3 text-sm font-bold text-primary-foreground disabled:opacity-60">{busy?"جارٍ الحفظ...":"حفظ كلمة المرور الجديدة"}</button></form></section></main>;\n if(user&&membership)return <>{children}</>;
  const workspaceOnly=Boolean(user&&!membership);
  return <main dir={direction} className="grid min-h-screen place-items-center bg-background px-4 py-10">
   <section className="w-full max-w-md rounded-3xl border bg-card p-6 shadow-card sm:p-8">
@@ -62,6 +90,7 @@ export function AuthGate({children}:{children:ReactNode}){
     {mode==="signup"&&!workspaceOnly&&<label className="block"><span className="mb-1.5 block text-xs font-semibold">اسم المدير</span><span className="flex items-center gap-2 rounded-xl border px-3"><UserRound className="size-4 text-muted-foreground"/><input required value={name} onChange={e=>setName(e.target.value)} placeholder={t("الاسم الكامل")} className="min-w-0 flex-1 bg-transparent py-3 text-sm outline-none"/></span></label>}
     {!workspaceOnly&&<label className="block"><span className="mb-1.5 block text-xs font-semibold">{role === "agent" ? t("اسم المستخدم للموظف") : t("البريد الإلكتروني")}</span><span className="flex items-center gap-2 rounded-xl border px-3"><Mail className="size-4 text-muted-foreground"/><input required type="text" autoComplete="username" value={email} onChange={e=>setEmail(e.target.value)} placeholder={t("اسم المستخدم أو البريد الإلكتروني")} className="min-w-0 flex-1 bg-transparent py-3 text-sm outline-none"/></span></label>}
     {!workspaceOnly&&<label className="block"><span className="mb-1.5 block text-xs font-semibold">كلمة المرور</span><span className="flex items-center gap-2 rounded-xl border px-3"><LockKeyhole className="size-4 text-muted-foreground"/><input required minLength={8} type="password" value={password} onChange={e=>setPassword(e.target.value)} placeholder={t("٨ أحرف على الأقل")} className="min-w-0 flex-1 bg-transparent py-3 text-sm outline-none"/></span></label>}
+    {!workspaceOnly&&mode==="login"&&role==="manager"&&<button type="button" disabled={busy} onClick={()=>void requestPasswordReset()} className="w-full text-end text-xs font-semibold text-primary disabled:opacity-50">نسيت كلمة المرور؟ أرسل رابط الاستعادة إلى بريدي</button>}
     {(mode==="signup"||workspaceOnly)&&<>
      <label className="block"><span className="mb-1.5 block text-xs font-semibold">اسم الشركة أو المتجر</span><span className="flex items-center gap-2 rounded-xl border px-3"><Building2 className="size-4 text-muted-foreground"/><input required minLength={2} value={companyName} onChange={e=>setCompanyName(e.target.value)} placeholder={t("اسم الشركة أو المتجر")} className="min-w-0 flex-1 bg-transparent py-3 text-sm outline-none"/></span></label>
      <label className="block"><span className="mb-1.5 block text-xs font-semibold">اختر نشاطك التجاري — 17 نشاطاً</span><select required value={businessCategory} onChange={e=>{setBusinessCategory(e.target.value);setBusinessSubtype("");}} className="w-full rounded-xl border bg-background px-3 py-3 text-sm">{businessActivities.map(item=><option key={item.code} value={item.code}>{t(item.label)}</option>)}</select></label>
