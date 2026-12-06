@@ -257,9 +257,22 @@ function InboxPage() {
       else if (!data) setError("المحادثة استلمها موظف آخر أو لم تعد متاحة.");
       else { await recordAudit(membership.companyId,"استلام محادثة","conversation",selected.id); setNotice("تم استلام المحادثة وإسنادها إلى حسابك."); await loadConversations(); }
     } else {
-      const { error: updateError } = await supabase.from("conversations").update({ assigned_to: user.id, status: "human" }).eq("id", selected.id);
+      if (selected.status === "closed") { setError("لا يمكن استلام محادثة مغلقة."); return; }
+      if (selected.assigned_to && selected.assigned_to !== user.id) {
+        setError("المحادثة مسندة حالياً إلى موظف آخر. لا يمكن استلامها بهذه الحالة.");
+        return;
+      }
+      const { data, error: updateError } = await supabase.from("conversations")
+        .update({ assigned_to: user.id, status: "human", updated_at: new Date().toISOString() })
+        .eq("id", selected.id).eq("company_id", membership.companyId)
+        .is("assigned_to", null).select("id").maybeSingle();
       if (updateError) setError(getArabicErrorMessage(updateError));
-      else { await recordAudit(membership.companyId,"إسناد محادثة إلى المدير","conversation",selected.id); setNotice("تم إسناد المحادثة إلى حسابك."); await loadConversations(); }
+      else if (!data) setError("تعذر استلام المحادثة؛ ربما استلمها مستخدم آخر. حدّث القائمة وحاول مجدداً.");
+      else {
+        await recordAudit(membership.companyId,"استلام محادثة بواسطة المدير أو المشرف","conversation",selected.id);
+        setNotice("تم استلام المحادثة وإيقاف وضع المساعد لهذه المحادثة. الردود الحالية تُحفظ داخلياً فقط.");
+        await loadConversations();
+      }
     }
   }
 
@@ -299,7 +312,7 @@ function InboxPage() {
             <div className="flex items-center gap-3 border-b px-4 py-3">
               <button aria-label="رجوع" onClick={() => setSelectedId(null)} className="rounded-lg p-1.5 hover:bg-muted lg:hidden"><ArrowRight className="size-4"/></button>
               <div className="min-w-0 flex-1"><div className="flex items-center gap-2"><p className="truncate font-semibold">{selected.customer_name}</p><PlatformBadge p={selected.platform}/></div><p className="text-xs text-muted-foreground">{statusLabels[selected.status]}</p>{canManage && <select aria-label="ربط المحادثة بملف زبون" value={selected.customer_id ?? ""} onChange={(event) => void linkCustomer(event.target.value)} className="mt-2 max-w-full rounded-lg border bg-background px-2 py-1.5 text-xs"><option value="">بدون ملف زبون مرتبط</option>{customerOptions.map((customer) => <option key={customer.id} value={customer.id}>{customer.full_name}{customer.phone ? " — " + customer.phone : ""}</option>)}</select>}</div>
-              {selected.assigned_to === user?.id ? <Pill tone="success">مسندة إليك</Pill> : role === "agent" ? <button onClick={() => void takeConversation()} className="rounded-xl bg-primary px-3 py-2 text-xs font-semibold text-primary-foreground">استلام المحادثة</button> : <Pill>غير مسندة</Pill>}
+              {selected.assigned_to === user?.id ? <Pill tone="success">مسندة إليك</Pill> : role === "agent" ? <button onClick={() => void takeConversation()} className="rounded-xl bg-primary px-3 py-2 text-xs font-semibold text-primary-foreground">استلام المحادثة</button> : canManage && selected.status !== "closed" && !selected.assigned_to ? <button onClick={() => void takeConversation()} className="rounded-xl bg-primary px-3 py-2 text-xs font-semibold text-primary-foreground">استلام المحادثة</button> : selected.assigned_to ? <Pill tone="warning">مسندة لموظف آخر</Pill> : <Pill>غير مسندة</Pill>}
             </div>
             {isRestaurant && quotes.length > 0 && <div className="border-b bg-card p-3"><div className="mb-2 flex items-center justify-between"><p className="text-xs font-bold">عروض الطلبات</p><button type="button" onClick={() => selected && void loadQuotes(selected.id)} className="text-[11px] text-primary">تحديث الحالة</button></div><div className="space-y-2">{quotes.map((quote) => <div key={quote.id} className="flex flex-wrap items-center justify-between gap-2 rounded-xl border p-2.5"><div><p className="text-xs font-semibold">{Number(quote.total_amount).toLocaleString("en-US")} {quote.currency_code}</p><p className="mt-1 text-[10px] text-muted-foreground">{quote.status === "pending_customer" ? "بانتظار تأكيد الزبون" : quote.status === "confirmed" ? "الزبون أكد الطلب" : quote.status === "sent_to_kitchen" ? "أُرسل للمطبخ" : quote.status === "expired" ? "انتهت الصلاحية" : "ملغي"}</p></div>{quote.status === "confirmed" && <button type="button" disabled={dispatchingQuote === quote.id} onClick={() => void dispatchQuote(quote)} className="rounded-lg bg-primary px-3 py-2 text-xs font-bold text-primary-foreground disabled:opacity-50">{dispatchingQuote === quote.id ? "جارٍ الإرسال..." : "إرسال للمطبخ"}</button>}{quote.status === "pending_customer" && <Pill tone="warning">بانتظار الزبون</Pill>}{["pending_customer", "confirmed"].includes(quote.status) && <button type="button" disabled={cancelingQuote === quote.id} onClick={() => void cancelQuote(quote)} className="rounded-lg border border-destructive/30 px-3 py-2 text-xs font-semibold text-destructive disabled:opacity-50">{cancelingQuote === quote.id ? "جارٍ الإلغاء..." : "إلغاء العرض"}</button>}{quote.status === "sent_to_kitchen" && <Pill tone="success">قيد التحضير</Pill>}</div>)}</div></div>}
             {isRestaurant && quoteLink && <div className="border-b bg-primary/5 p-3"><p className="mb-2 text-xs font-semibold">رابط تأكيد الزبون — صالح لمدة 24 ساعة</p><p dir="ltr" className="break-all rounded-lg border bg-background p-2 text-[11px]">{quoteLink}</p><button type="button" onClick={() => void navigator.clipboard.writeText(quoteLink).then(() => setNotice("تم نسخ رابط التأكيد."))} className="mt-2 w-full rounded-lg bg-primary px-3 py-2 text-xs font-bold text-primary-foreground">نسخ رابط التأكيد</button>{quoteWhatsAppUrl && <button type="button" onClick={() => { window.open(quoteWhatsAppUrl, "_blank", "noopener,noreferrer"); setNotice("فتحنا محادثة واتساب برسالة العرض جاهزة. اضغط إرسال داخل واتساب."); }} className="mt-2 w-full rounded-lg border border-emerald-600 px-3 py-2 text-xs font-bold text-emerald-700">فتح واتساب لإرسال العرض</button>}</div>}
