@@ -71,7 +71,7 @@ function Sidebar({ onNavigate, logoUrl }: { onNavigate?: () => void; logoUrl?: s
   return <div className="flex h-full flex-col overflow-y-auto px-4 py-6">
     <div className="flex items-center gap-3 px-2">
       <div className="bg-hero grid size-11 shrink-0 place-items-center overflow-hidden rounded-xl text-lg font-bold text-primary-foreground">{<img src="/bizora-logo.svg" alt="BIZORA" className="size-full object-contain"/>}</div>
-      <div className="min-w-0"><p dir="ltr" className="truncate text-right text-sm font-extrabold tracking-wide">BIZORA – بيزورا</p><p className="text-[11px] text-muted-foreground">خدمة عملاء ومبيعات السوشيال</p></div>
+      <div className="min-w-0"><p dir="ltr" className="truncate text-right text-sm font-extrabold tracking-wide">BIZORA – بيزورا</p><p className="text-[11px] text-muted-foreground">منصة إدارة الأنشطة التجارية</p></div>
     </div>
     <nav className="mt-8 space-y-6">{visibleGroups.map((g) => <div key={g.label}>
       <p className="px-3 pb-2 text-[11px] text-muted-foreground">{g.label}</p>
