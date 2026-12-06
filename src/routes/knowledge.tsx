@@ -16,7 +16,7 @@ type Product = { id: string; name: string; description: string; price: number; c
 type KnowledgeItem = { id: string; item_type: string; title: string; content: string; is_active: boolean };
 type BusinessUnit = { category_code: string };
 type MenuCategory = { id: string; name: string; is_active: boolean };
-type MenuItem = { id: string; category_id: string | null; name: string; description: string; price: number; currency_code: string; is_available: boolean; prep_minutes: number | null };
+type MenuItem = { id: string; category_id: string | null; product_id: string | null; name: string; description: string; price: number; currency_code: string; is_available: boolean; prep_minutes: number | null };
 type ProductVariant = { id: string; product_id: string; sku: string | null; size_label: string | null; color_label: string | null; price: number; stock_quantity: number; is_active: boolean };
 
 function KnowledgePage() {
@@ -62,7 +62,7 @@ function KnowledgePage() {
       supabase.from("knowledge_items").select("id,item_type,title,content,is_active").eq("company_id", companyId).eq("item_type", "faq").order("created_at", { ascending: false }),
       supabase.from("company_business_units").select("category_code").eq("company_id", companyId),
       supabase.from("restaurant_menu_categories").select("id,name,is_active").eq("company_id", companyId).order("sort_order"),
-      supabase.from("restaurant_menu_items").select("id,category_id,name,description,price,currency_code,is_available,prep_minutes").eq("company_id", companyId).order("sort_order").order("created_at", { ascending: false }),
+      supabase.from("restaurant_menu_items").select("id,category_id,product_id,name,description,price,currency_code,is_available,prep_minutes").eq("company_id", companyId).order("sort_order").order("created_at", { ascending: false }),
       supabase.from("product_variants").select("id,product_id,sku,size_label,color_label,price,stock_quantity,is_active").eq("company_id", companyId).order("created_at", { ascending: false }),
     ]);
     const firstError = p.error || k.error || units.error || categories.error || menu.error || variantRows.error;
@@ -111,10 +111,10 @@ function KnowledgePage() {
     const value = Number(menuItemPrice);
     if (menuItemName.trim().length < 2 || !Number.isFinite(value) || value < 0) { setError("أدخل اسم الوجبة وسعراً صحيحاً."); return; }
     setBusy(true); setError(""); setNotice("");
-    const { error: insertError } = await supabase.from("restaurant_menu_items").insert({
-      company_id: membership.companyId, category_id: menuItemCategory || null, name: menuItemName.trim(),
-      description: menuItemDescription.trim(), price: value, currency_code: "IQD",
-      prep_minutes: menuPrepMinutes ? Number(menuPrepMinutes) : null,
+    const { error: insertError } = await supabase.rpc("create_restaurant_menu_item", {
+      p_company_id: membership.companyId, p_category_id: menuItemCategory || null,
+      p_name: menuItemName.trim(), p_description: menuItemDescription.trim(), p_price: value,
+      p_prep_minutes: menuPrepMinutes ? Number(menuPrepMinutes) : null,
     });
     if (insertError) setError(insertError.message);
     else { setMenuItemName(""); setMenuItemDescription(""); setMenuItemPrice(""); setMenuPrepMinutes(""); setNotice("تمت إضافة العنصر إلى قائمة الطعام."); await load(); }
@@ -122,9 +122,17 @@ function KnowledgePage() {
   }
 
   async function toggleMenuItem(item: MenuItem) {
-    if (!membership || !canOperate) return;
+    if (!membership || !canManage) return;
     const { error: updateError } = await supabase.from("restaurant_menu_items").update({ is_available: !item.is_available }).eq("company_id", membership.companyId).eq("id", item.id);
-    if (updateError) setError(updateError.message); else { setNotice(item.is_available ? "تم إيقاف توفر العنصر." : "تم تفعيل العنصر."); await load(); }
+    if (updateError) setError(updateError.message);
+    else {
+      if (item.product_id) {
+        const { error: productError } = await supabase.from("products").update({ is_active: !item.is_available }).eq("company_id", membership.companyId).eq("id", item.product_id);
+        if (productError) { setError(productError.message); await load(); return; }
+      }
+      setNotice(item.is_available ? "تم إيقاف توفر العنصر ومنعه من الطلبات الجديدة." : "تم تفعيل العنصر وإتاحته للطلبات.");
+      await load();
+    }
   }
 
   async function addVariant(e: React.FormEvent) {
@@ -207,7 +215,7 @@ function KnowledgePage() {
           <div className="mb-3 flex flex-wrap gap-2">{menuCategories.map(category => <Pill key={category.id} tone={category.is_active ? "success" : "muted"}>{category.name}</Pill>)}{!menuCategories.length && <p className="text-sm text-muted-foreground">لم تُضف تصنيفات بعد.</p>}</div>
           {menuItems.length ? <div className="divide-y">{menuItems.map(item => <div key={item.id} className="flex items-center justify-between gap-3 py-3">
             <div className="min-w-0"><p className="font-semibold">{item.name}</p><p className="text-xs text-muted-foreground">{item.description || "بدون وصف"} · {item.prep_minutes ? item.prep_minutes + " دقيقة تحضير" : "وقت التحضير غير محدد"}</p><p className="mt-1 text-sm">{Number(item.price).toLocaleString("ar-IQ")} {item.currency_code === "IQD" ? "د.ع" : "$"}</p></div>
-            <div className="flex items-center gap-2"><Pill tone={item.is_available ? "success" : "muted"}>{item.is_available ? "متوفر" : "متوقف"}</Pill>{canOperate && <button onClick={() => void toggleMenuItem(item)} className="text-xs font-semibold text-primary">{item.is_available ? "إيقاف" : "تفعيل"}</button>}</div>
+            <div className="flex items-center gap-2"><Pill tone={item.is_available ? "success" : "muted"}>{item.is_available ? "متوفر" : "متوقف"}</Pill>{canManage && <button onClick={() => void toggleMenuItem(item)} className="text-xs font-semibold text-primary">{item.is_available ? "إيقاف" : "تفعيل"}</button>}</div>
           </div>)}</div> : <p className="py-5 text-center text-sm text-muted-foreground">قائمة الطعام فارغة حالياً.</p>}
         </Card>
       </section>}
