@@ -1,4 +1,4 @@
-import { useState, type FormEvent, type ReactNode } from "react";
+import { useEffect, useState, type FormEvent, type ReactNode } from "react";
 import { supabase } from "@/lib/supabase";
 import { Building2, LockKeyhole, Mail, UserRound, ShieldCheck, BriefcaseBusiness, Users } from "lucide-react";
 import { useAuth, type WorkspaceMembership } from "@/lib/auth";
@@ -40,6 +40,12 @@ export function AuthGate({children}:{children:ReactNode}){
  const [error,setError]=useState("");const [notice,setNotice]=useState("");const [busy,setBusy]=useState(false);
  const [recoveryMode,setRecoveryMode]=useState(()=>typeof window!=="undefined"&&window.location.hash.includes("type=recovery"));
  const [newPassword,setNewPassword]=useState("");const [confirmNewPassword,setConfirmNewPassword]=useState("");
+ useEffect(()=>{
+  const {data:{subscription}}=supabase.auth.onAuthStateChange((event)=>{
+   if(event==="PASSWORD_RECOVERY"){setRecoveryMode(true);setError("");setNotice("");}
+  });
+  return ()=>subscription.unsubscribe();
+ },[]);
  async function requestPasswordReset(){
   setError("");setNotice("");
   if(role!=="manager"){setError("استعادة حساب الموظف أو المشرف تتم عن طريق المدير.");return;}
