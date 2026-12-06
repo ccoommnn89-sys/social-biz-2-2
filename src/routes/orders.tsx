@@ -70,6 +70,9 @@ function OrdersPage() {
   const load = useCallback(async () => {
     if (!membership) return;
     setLoading(true); setError("");
+    const { data: businessUnits } = await supabase.from("company_business_units").select("category_code").eq("company_id", membership.companyId);
+    setIsRestaurant((businessUnits ?? []).some((unit) => unit.category_code === "food_restaurants"));
+    setIsFashion((businessUnits ?? []).some((unit) => unit.category_code === "fashion"));
     let query = supabase.from("orders")
       .select("id,order_number,customer_id,status,payment_status,currency_code,total_amount,notes,assigned_to,created_by,customer_name,customer_phone,delivery_address,fulfillment_type,table_label,kitchen_status,created_at")
       .eq("company_id", membership.companyId).order("created_at", { ascending: false }).limit(250);
