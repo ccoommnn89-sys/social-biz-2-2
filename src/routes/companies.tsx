@@ -1,4 +1,5 @@
 import { createFileRoute } from "@tanstack/react-router";
+import { getArabicErrorMessage } from "@/lib/error-messages";
 import { useCallback,useEffect,useState } from "react";
 import { Card,Page,PageHeader,Pill,SectionTitle } from "@/components/app/ui";
 import { useAuth } from "@/lib/auth";
@@ -29,13 +30,13 @@ function CompaniesPage(){
    setBusinessUnits((units??[]) as BusinessUnit[]);setBranches((branchRows??[]) as Branch[]);
   }else{setBusinessUnits([]);setBranches([]);}
   const {data:memberships,error:err}=await supabase.from("company_members").select("company_id,role").eq("user_id",user.id);
-  if(err){setError(err.message);return;}
+  if(err){setError(getArabicErrorMessage(err));return;}
   const ids=(memberships??[]).map(m=>m.company_id);
-  if(ids.length){const {data:companies,error:companyErr}=await supabase.from("companies").select("id,name,business_type").in("id",ids);if(companyErr)setError(companyErr.message);else setItems((companies??[]).map(c=>({...c,role:memberships?.find(m=>m.company_id===c.id)?.role??"agent"})));}
+  if(ids.length){const {data:companies,error:companyErr}=await supabase.from("companies").select("id,name,business_type").in("id",ids);if(companyErr)setError(getArabicErrorMessage(companyErr));else setItems((companies??[]).map(c=>({...c,role:memberships?.find(m=>m.company_id===c.id)?.role??"agent"})));}
   else setItems([]);
   if(membership&&role!=="agent"){
    const {data:team,error:teamErr}=await supabase.from("company_members").select("user_id,role").eq("company_id",membership.companyId);
-   if(teamErr)setError(teamErr.message);else{
+   if(teamErr)setError(getArabicErrorMessage(teamErr));else{
     const userIds=(team??[]).map(x=>x.user_id);
     const {data:profiles}=userIds.length?await supabase.from("profiles").select("id,display_name,username").in("id",userIds):{data:[] as {id:string;display_name:string;username:string|null}[]};
     setMembers((team??[]).map(m=>({user_id:m.user_id,role:m.role,display_name:profiles?.find(p=>p.id===m.user_id)?.display_name||"عضو فريق",username:profiles?.find(p=>p.id===m.user_id)?.username??null})));
@@ -48,26 +49,26 @@ function CompaniesPage(){
  async function addBusinessUnit(){
   if(!membership||role!=="manager")return;setBusy(true);setError("");setNotice("");
   const {data,error:err}=await supabase.rpc("add_company_business_unit",{p_company_id:membership.companyId,p_category_code:unitCategory,p_subtype:unitSubtype||null,p_custom_activity_name:unitCategory==="other"?unitCustomName:null,p_make_primary:makePrimary});
-  if(err)setError(err.message);else{setNotice(makePrimary?"تم تحديث النشاط الرئيسي وإضافة وحداته الافتراضية.":"تمت إضافة النشاط ووحداته الافتراضية.");setUnitSubtype("");setUnitCustomName("");await load();}
+  if(err)setError(getArabicErrorMessage(err));else{setNotice(makePrimary?"تم تحديث النشاط الرئيسي وإضافة وحداته الافتراضية.":"تمت إضافة النشاط ووحداته الافتراضية.");setUnitSubtype("");setUnitCustomName("");await load();}
   setBusy(false);
  }
  async function addBranch(){
   if(!membership||role!=="manager"||branchName.trim().length<2)return;setBusy(true);setError("");setNotice("");
   const {error:err}=await supabase.from("company_branches").insert({company_id:membership.companyId,name:branchName.trim(),address:branchAddress.trim()||null,is_default:false});
-  if(err)setError(err.message);else{setBranchName("");setBranchAddress("");setNotice("تمت إضافة الفرع.");await load();}setBusy(false);
+  if(err)setError(getArabicErrorMessage(err));else{setBranchName("");setBranchAddress("");setNotice("تمت إضافة الفرع.");await load();}setBusy(false);
  }
  async function removeMember(memberUserId:string){
   if(!membership||!window.confirm("تأكيد إزالة هذا العضو من الشركة؟"))return;
   setBusy(true);setError("");setNotice("");
   const {data,error:err}=await supabase.functions.invoke("remove-company-member",{body:{companyId:membership.companyId,memberUserId}});
-  if(err)setError(err.message);else if(data?.error)setError(data.error);else{setNotice("تمت إزالة العضو من هذه الشركة. حسابه الشخصي لم يُحذف.");await load();}
+  if(err)setError(getArabicErrorMessage(err));else if(data?.error)setError(data.error);else{setNotice("تمت إزالة العضو من هذه الشركة. حسابه الشخصي لم يُحذف.");await load();}
   setBusy(false);
  }
  async function addMember(e:React.FormEvent){
   e.preventDefault();if(!membership||!username.trim()||!name.trim()||tempPassword.length<8)return;
   setBusy(true);setError("");setNotice("");
   const {data,error:err}=await supabase.functions.invoke("create-company-member",{body:{companyId:membership.companyId,username:username.trim().toLowerCase(),email:email.trim()||null,password:tempPassword,displayName:name.trim(),role:memberRole}});
-  if(err)setError(err.message);else if(data?.error)setError(data.error);else{
+  if(err)setError(getArabicErrorMessage(err));else if(data?.error)setError(data.error);else{
    setEmail("");setUsername("");setName("");setTempPassword("");
    setNotice("تم إنشاء حساب الموظف. سلّمه اسم المستخدم وكلمة المرور المؤقتة بشكل آمن.");await load();
   }
