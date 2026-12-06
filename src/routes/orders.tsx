@@ -21,7 +21,8 @@ type Order = {
   payment_status: string; currency_code: string; total_amount: number;
   notes: string | null; assigned_to: string | null; created_by: string; customer_name: string | null; customer_phone: string | null; delivery_address: string | null; fulfillment_type: string; table_label: string | null; kitchen_status: string; created_at: string;
 };
-type ProductVariant = { id: string; product_id: string; sku: string | null; size_label: string | null; color_label: string | null; price: number; stock_quantity: number; is_active: boolean };\ntype DraftItem = { product_id: string; variant_id: string; quantity: string };
+type ProductVariant = { id: string; product_id: string; sku: string | null; size_label: string | null; color_label: string | null; price: number; stock_quantity: number; is_active: boolean };
+type DraftItem = { product_id: string; variant_id: string; quantity: string };
 const statuses = [
   ["new", "جديد", "primary"], ["processing", "قيد التجهيز", "warning"],
   ["ready", "جاهز", "success"], ["completed", "مكتمل", "success"], ["cancelled", "ملغي", "danger"],
@@ -38,9 +39,14 @@ function OrdersPage() {
   const canManage = role === "manager" || role === "supervisor";
   const isOnlineAgent = role === "agent" && membership?.employeeType === "electronic";
   const canCreateOrder = canManage || isOnlineAgent;
-  const [orders, setOrders] = useState<Order[]>([]);\n  const [isRestaurant, setIsRestaurant] = useState(false);\n  const [fulfillmentType, setFulfillmentType] = useState("delivery");\n  const [tableLabel, setTableLabel] = useState("");
+  const [orders, setOrders] = useState<Order[]>([]);
+  const [isRestaurant, setIsRestaurant] = useState(false);
+  const [fulfillmentType, setFulfillmentType] = useState("delivery");
+  const [tableLabel, setTableLabel] = useState("");
   const [items, setItems] = useState<OrderItem[]>([]);
-  const [products, setProducts] = useState<Product[]>([]);\n  const [productVariants, setProductVariants] = useState<ProductVariant[]>([]);\n  const [isFashion, setIsFashion] = useState(false);
+  const [products, setProducts] = useState<Product[]>([]);
+  const [productVariants, setProductVariants] = useState<ProductVariant[]>([]);
+  const [isFashion, setIsFashion] = useState(false);
   const [customers, setCustomers] = useState<Customer[]>([]);
   const [members, setMembers] = useState<Member[]>([]);
   const [customerId, setCustomerId] = useState("");
