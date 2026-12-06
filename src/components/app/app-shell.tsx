@@ -53,7 +53,8 @@ const groups: { label: string; items: { to: NavPath; label: string; icon: typeof
 function Sidebar({ onNavigate, logoUrl }: { onNavigate?: () => void; logoUrl?: string }) {
   const { role } = useRole();
   const { user, membership } = useAuth();
-  const [isPlatformAdmin, setIsPlatformAdmin] = useState(false);\n  const [enabledModules, setEnabledModules] = useState<string[] | null>(null);
+  const [isPlatformAdmin, setIsPlatformAdmin] = useState(false);
+  const [enabledModules, setEnabledModules] = useState<string[] | null>(null);
   useEffect(() => {
     let active = true;
     if (!user) { setIsPlatformAdmin(false); return; }
