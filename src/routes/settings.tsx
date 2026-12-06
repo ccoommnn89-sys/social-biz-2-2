@@ -1,4 +1,5 @@
 import { createFileRoute } from "@tanstack/react-router";
+import { getArabicErrorMessage } from "@/lib/error-messages";
 import { useCallback, useEffect, useState } from "react";
 import { Card, Page, PageHeader, Pill, SectionTitle } from "@/components/app/ui";
 import { Fingerprint } from "lucide-react";
@@ -65,7 +66,7 @@ function SettingsPage() {
   const load = useCallback(async()=>{
     if(!membership)return;
     const {data,error:err}=await supabase.from("company_settings").select("ai_enabled,auto_close_hours,complaint_alerts,response_tone").eq("company_id",membership.companyId).maybeSingle();
-    if(err)setError(err.message);
+    if(err)setError(getArabicErrorMessage(err));
     else if(data)setSettings(data as Settings);
     setLoading(false);
   },[membership]);
@@ -74,7 +75,7 @@ function SettingsPage() {
     if(!membership||!canEdit)return;
     const next={...settings,...patch};setSettings(next);setSaving(true);setError("");setNotice("");
     const {error:err}=await supabase.from("company_settings").upsert({company_id:membership.companyId,...next,updated_at:new Date().toISOString()});
-    if(err){setError(err.message);await load()}else {await recordAudit(membership.companyId,"تعديل إعدادات الشركة","company_settings");setNotice("تم حفظ الإعدادات.");}
+    if(err){setError(getArabicErrorMessage(err));await load()}else {await recordAudit(membership.companyId,"تعديل إعدادات الشركة","company_settings");setNotice("تم حفظ الإعدادات.");}
     setSaving(false);
   }
   const switches:[string,keyof Pick<Settings,"ai_enabled"|"complaint_alerts">,string][]=[
