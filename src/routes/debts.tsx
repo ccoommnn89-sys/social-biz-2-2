@@ -1,4 +1,5 @@
 import { createFileRoute } from "@tanstack/react-router";
+import { getArabicErrorMessage } from "@/lib/error-messages";
 import { useCallback, useEffect, useMemo, useState, type FormEvent } from "react";
 import { ArrowDownLeft, ArrowUpRight, CheckCircle2, Package, Plus, Wallet } from "lucide-react";
 import { Card, Page, PageHeader, Pill, SectionTitle } from "@/components/app/ui";
@@ -71,7 +72,7 @@ function DebtsPage() {
       .order("created_at", { ascending: false })
       .limit(500);
     if (debtError) {
-      setError(debtError.message);
+      setError(getArabicErrorMessage(debtError));
       setDebts([]);
       setPayments([]);
       setLoading(false);
@@ -86,7 +87,7 @@ function DebtsPage() {
         .eq("company_id", membership.companyId)
         .order("payment_date", { ascending: false })
         .limit(500);
-      if (paymentError) setError(paymentError.message);
+      if (paymentError) setError(getArabicErrorMessage(paymentError));
       else setPayments((paymentRows ?? []) as DebtPayment[]);
     } else {
       setPayments([]);
@@ -133,7 +134,7 @@ function DebtsPage() {
       p_notes: notes.trim() || null,
     });
     if (createError) {
-      setError(createError.message);
+      setError(getArabicErrorMessage(createError));
     } else {
       await recordAudit(membership.companyId, "إضافة ذمة مالية", "company_debt", String(data), {
         direction, currency_code: currency, total_amount: amount,
@@ -166,7 +167,7 @@ function DebtsPage() {
       p_note: draft.note.trim() || null,
     });
     if (paymentError) {
-      setError(paymentError.message);
+      setError(getArabicErrorMessage(paymentError));
     } else {
       await recordAudit(membership.companyId, "تسجيل تسديد ذمة", "company_debt", debt.id, {
         amount, currency_code: debt.currency_code,
