@@ -10,38 +10,38 @@ import { supabase } from "@/lib/supabase";
 
 type NavPath = "/" | "/customers" | "/sales" | "/orders" | "/tasks" | "/notifications" | "/tickets" | "/content" | "/inbox" | "/handoff" | "/shifts" | "/attendance" | "/audit" | "/moderation" | "/companies" | "/employees" | "/team-chat" | "/command-center" | "/business-tools" | "/knowledge" | "/reports" | "/integrations" | "/settings" | "/leave" | "/subscription" | "/platform-admin" | "/debts";
 
-const groups: { label: string; items: { to: NavPath; label: string; icon: typeof Inbox; managerOnly?: boolean; platformAdminOnly?: boolean }[] }[] = [
+const groups: { label: string; items: { to: NavPath; label: string; icon: typeof Inbox; managerOnly?: boolean; platformAdminOnly?: boolean; moduleKey?: string }[] }[] = [
   { label: "خدمة العملاء", items: [
-    { to: "/", label: "لوحة التحكم", icon: LayoutDashboard },
-    { to: "/command-center", label: "مركز السيطرة", icon: Activity, managerOnly: true },
+    { to: "/", label: "لوحة التحكم", icon: LayoutDashboard, moduleKey: "dashboard" },
+    { to: "/command-center", label: "مركز السيطرة", icon: Activity, managerOnly: true, moduleKey: "dashboard" },
     { to: "/business-tools", label: "أدوات إدارة الأعمال", icon: BarChart3 },
-    { to: "/customers", label: "إدارة الزبائن", icon: Users },
-    { to: "/sales", label: "مسار المبيعات", icon: BarChart3 },
-    { to: "/orders", label: "الطلبات والمبيعات", icon: ShoppingCart },
-    { to: "/inbox", label: "صندوق الرسائل الموحّد", icon: Inbox },
-    { to: "/handoff", label: "تحويل المساعد الذكي", icon: Bot },
-    { to: "/moderation", label: "مراجعة التعليقات", icon: MessageSquareWarning },
-    { to: "/content", label: "المحتوى والجدولة", icon: CalendarClock },
+    { to: "/customers", label: "إدارة الزبائن", icon: Users, moduleKey: "customers" },
+    { to: "/sales", label: "مسار المبيعات", icon: BarChart3, moduleKey: "sales" },
+    { to: "/orders", label: "الطلبات والمبيعات", icon: ShoppingCart, moduleKey: "orders" },
+    { to: "/inbox", label: "صندوق الرسائل الموحّد", icon: Inbox, moduleKey: "inbox" },
+    { to: "/handoff", label: "تحويل المساعد الذكي", icon: Bot, moduleKey: "inbox" },
+    { to: "/moderation", label: "مراجعة التعليقات", icon: MessageSquareWarning, moduleKey: "content" },
+    { to: "/content", label: "المحتوى والجدولة", icon: CalendarClock, moduleKey: "content" },
   ]},
   { label: "الفريق والإشراف", items: [
-    { to: "/shifts", label: "الورديات والتوزيع", icon: CalendarClock },
-    { to: "/leave", label: "طلبات الإجازة", icon: CalendarClock },
-    { to: "/employees", label: "ملف الموظفين", icon: UserPlus, managerOnly: true },
-    { to: "/attendance", label: "الحضور والانصراف", icon: MapPinCheck },
-    { to: "/team-chat", label: "دردشة الفريق", icon: MessageCircle },
-    { to: "/tasks", label: "إدارة المهام", icon: ClipboardList },
+    { to: "/shifts", label: "الورديات والتوزيع", icon: CalendarClock, moduleKey: "employees" },
+    { to: "/leave", label: "طلبات الإجازة", icon: CalendarClock, moduleKey: "employees" },
+    { to: "/employees", label: "ملف الموظفين", icon: UserPlus, managerOnly: true, moduleKey: "employees" },
+    { to: "/attendance", label: "الحضور والانصراف", icon: MapPinCheck, moduleKey: "attendance" },
+    { to: "/team-chat", label: "دردشة الفريق", icon: MessageCircle, moduleKey: "team_chat" },
+    { to: "/tasks", label: "إدارة المهام", icon: ClipboardList, moduleKey: "tasks" },
     { to: "/notifications", label: "التنبيهات", icon: Bell },
     { to: "/tickets", label: "الشكاوى والتذاكر", icon: Headset },
     { to: "/audit", label: "سجل المراقبة", icon: ShieldCheck, managerOnly: true },
-    { to: "/reports", label: "التقارير", icon: BarChart3 },
+    { to: "/reports", label: "التقارير", icon: BarChart3, moduleKey: "reports" },
   ]},
   { label: "المالية", items: [
-    { to: "/debts", label: "الذمم", icon: Package },
+    { to: "/debts", label: "الذمم", icon: Package, moduleKey: "debts" },
   ]},
   { label: "الشركات والإعدادات", items: [
     { to: "/companies", label: "مساحات الشركات", icon: Building2 },
-    { to: "/knowledge", label: "المنتجات والأسعار والأسئلة", icon: BookOpen },
-    { to: "/integrations", label: "الربط مع المنصات", icon: Plug, managerOnly: true },
+    { to: "/knowledge", label: "المنتجات والأسعار والأسئلة", icon: BookOpen, moduleKey: "products" },
+    { to: "/integrations", label: "الربط مع المنصات", icon: Plug, managerOnly: true, moduleKey: "social" },
     { to: "/settings", label: "الإعدادات", icon: Settings },
   ]},
   { label: "الاشتراكات والمنصة", items: [
@@ -52,8 +52,8 @@ const groups: { label: string; items: { to: NavPath; label: string; icon: typeof
 
 function Sidebar({ onNavigate, logoUrl }: { onNavigate?: () => void; logoUrl?: string }) {
   const { role } = useRole();
-  const { user } = useAuth();
-  const [isPlatformAdmin, setIsPlatformAdmin] = useState(false);
+  const { user, membership } = useAuth();
+  const [isPlatformAdmin, setIsPlatformAdmin] = useState(false);\n  const [enabledModules, setEnabledModules] = useState<string[] | null>(null);
   useEffect(() => {
     let active = true;
     if (!user) { setIsPlatformAdmin(false); return; }
@@ -61,11 +61,18 @@ function Sidebar({ onNavigate, logoUrl }: { onNavigate?: () => void; logoUrl?: s
       .then(({ data }) => { if (active) setIsPlatformAdmin(Boolean(data)); });
     return () => { active = false; };
   }, [user?.id]);
+  useEffect(() => {
+    let active = true;
+    if (!membership?.companyId) { setEnabledModules(null); return; }
+    void supabase.from("company_module_settings").select("module_key").eq("company_id", membership.companyId).eq("enabled", true)
+      .then(({ data, error }) => { if (active) setEnabledModules(error ? null : (data ?? []).map((item) => item.module_key)); });
+    return () => { active = false; };
+  }, [membership?.companyId]);
   const employeePaths: NavPath[] = ["/", "/customers", "/sales", "/orders", "/inbox", "/handoff", "/shifts", "/leave", "/attendance", "/team-chat", "/tasks", "/notifications", "/tickets", "/subscription"];
   const visibleGroups = groups.map((group) => ({
     ...group,
     items: group.items.filter((item) =>
-      (!item.platformAdminOnly || isPlatformAdmin) && (!item.managerOnly || role === "manager") && (role !== "agent" || employeePaths.includes(item.to))
+      (!item.platformAdminOnly || isPlatformAdmin) && (!item.moduleKey || enabledModules === null || enabledModules.includes(item.moduleKey)) && (!item.managerOnly || role === "manager") && (role !== "agent" || employeePaths.includes(item.to))
     ),
   })).filter((group) => group.items.length > 0);
   return <div className="flex h-full flex-col overflow-y-auto px-4 py-6">
