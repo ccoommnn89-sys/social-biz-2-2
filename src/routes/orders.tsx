@@ -142,12 +142,13 @@ function OrdersPage() {
     });
     if (createError) setError(createError.message);
     else {
+      let serviceDetailsSaved = true;
       if (isRestaurant) {
         const { error: detailsError } = await supabase.rpc("update_restaurant_order_details", {
           p_order_id: data, p_fulfillment_type: fulfillmentType,
           p_table_label: fulfillmentType === "dine_in" ? tableLabel.trim() || null : null, p_kitchen_status: null,
         });
-        if (detailsError) setError("تم إنشاء الطلب، لكن تعذر حفظ نوع الخدمة: " + detailsError.message);
+        if (detailsError) { serviceDetailsSaved = false; setError("تم إنشاء الطلب، لكن تعذر حفظ نوع الخدمة: " + detailsError.message); }
       }
       await recordAudit(membership.companyId, "إنشاء طلب جديد", "order", data, {
         customer_id: customerId || null, item_count: cleanItems.length, currency,
@@ -155,7 +156,7 @@ function OrdersPage() {
       });
       setCustomerId(""); setAssignedTo(""); setNotes(""); setDraftItems([{ product_id: "", quantity: "1" }]);
       setFulfillmentType("delivery"); setTableLabel("");
-      if (!error) setNotice("تم إنشاء الطلب وحفظ تفاصيله وحساب مجموعه تلقائياً.");
+      if (serviceDetailsSaved) setNotice("تم إنشاء الطلب وحفظ تفاصيله وحساب مجموعه تلقائياً.");
       await load();
     }
     setBusy(false);
