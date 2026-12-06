@@ -2,6 +2,7 @@ import { useState, type FormEvent, type ReactNode } from "react";
 import { Building2, LockKeyhole, Mail, UserRound, ShieldCheck, BriefcaseBusiness, Users } from "lucide-react";
 import { useAuth, type WorkspaceMembership } from "@/lib/auth";
 import { getArabicErrorMessage } from "@/lib/error-messages";
+import { LanguageSwitcher, useLanguage } from "@/lib/i18n";
 const businessActivities = [
  {code:"food_restaurants",label:"المطاعم والأغذية",subtypes:["مطعم","وجبات سريعة","كافيه","مقهى","مخبز","حلويات","عصائر ومثلجات","مطبخ سحابي","تموين وتجهيز مناسبات"]},
  {code:"grocery_retail",label:"الأغذية والتجزئة",subtypes:["بقالة","سوبر ماركت","ميني ماركت","مواد غذائية","مياه ومشروبات"]},
@@ -29,6 +30,7 @@ const roles: { id: WorkspaceMembership["role"]; employeeType?: "electronic" | "o
 ];
 export function AuthGate({children}:{children:ReactNode}){
  const {user,membership,loading,signIn,signUp,createWorkspace}=useAuth();
+ const {t,direction}=useLanguage();
  const [mode,setMode]=useState<"login"|"signup">("login");
  const [role,setRole]=useState<WorkspaceMembership["role"]>("manager");const [employeeType,setEmployeeType]=useState<"electronic"|"onsite">("onsite");
  const [name,setName]=useState("");const [email,setEmail]=useState("");const [password,setPassword]=useState("");const [companyName,setCompanyName]=useState("");
@@ -43,32 +45,32 @@ export function AuthGate({children}:{children:ReactNode}){
    else await signIn(email,password,role,role==="agent"?employeeType:undefined);
   }catch(err){setError(getArabicErrorMessage(err));}finally{setBusy(false);}
  }
- if(loading)return <div className="grid min-h-screen place-items-center text-sm text-muted-foreground">جارٍ التحقق من الحساب...</div>;
+ if(loading)return <div className="grid min-h-screen place-items-center text-sm text-muted-foreground">{t("جارٍ التحقق من الحساب...")}</div>;
  if(user&&membership)return <>{children}</>;
  const workspaceOnly=Boolean(user&&!membership);
- return <main dir="rtl" className="grid min-h-screen place-items-center bg-background px-4 py-10">
+ return <main dir={direction} className="grid min-h-screen place-items-center bg-background px-4 py-10">
   <section className="w-full max-w-md rounded-3xl border bg-card p-6 shadow-card sm:p-8">
-   <div className="mx-auto grid size-16 place-items-center overflow-hidden rounded-2xl bg-hero p-1 shadow-sm"><img src="/bizora-logo.svg" alt="BIZORA" className="size-full object-contain" /></div>
+   <div className="mb-3 flex justify-end"><LanguageSwitcher/></div><div className="mx-auto grid size-16 place-items-center overflow-hidden rounded-2xl bg-hero p-1 shadow-sm"><img src="/bizora-logo.svg" alt="BIZORA" className="size-full object-contain" /></div>
    <p dir="ltr" className="mt-4 text-center text-lg font-extrabold tracking-wide">BIZORA</p>
-   <p className="mt-1 text-center text-xs font-semibold text-muted-foreground">بيزورا · إدارة أعمالك من مكان واحد</p>
-   <h1 className="mt-2 text-center text-xl font-bold">{workspaceOnly?"أنشئ مساحة شركتك":mode==="signup"?"إنشاء حساب المدير":"تسجيل الدخول"}</h1>
-   <p className="mt-2 text-center text-xs leading-6 text-muted-foreground">كل شخص يدخل بحسابه وصلاحياته الحقيقية المحفوظة في النظام.</p>
+   <p className="mt-1 text-center text-xs font-semibold text-muted-foreground">{t("بيزورا · إدارة أعمالك من مكان واحد")}</p>
+   <h1 className="mt-2 text-center text-xl font-bold">{workspaceOnly?t("أنشئ مساحة شركتك"):mode==="signup"?t("إنشاء حساب المدير"):t("تسجيل الدخول")}</h1>
+   <p className="mt-2 text-center text-xs leading-6 text-muted-foreground">{t("كل شخص يدخل بحسابه وصلاحياته الحقيقية المحفوظة في النظام.")}</p>
    {!workspaceOnly&&mode==="login"&&<div className="mt-5 grid grid-cols-2 gap-2 sm:grid-cols-4">{roles.map(item=><button key={`${item.id}-${item.employeeType??"role"}`} type="button" onClick={()=>{setRole(item.id);setEmployeeType(item.employeeType??"onsite");setError("");}} className={`rounded-2xl border p-3 text-center transition ${role===item.id&&(item.id!=="agent"||employeeType===item.employeeType)?"border-primary bg-primary/5":"bg-background hover:bg-muted"}`}>
-    <item.icon className={`mx-auto size-5 ${role===item.id&&(item.id!=="agent"||employeeType===item.employeeType)?"text-primary":"text-muted-foreground"}`}/><span className="mt-2 block text-xs font-bold">{item.title}</span><span className="mt-1 hidden text-[10px] leading-4 text-muted-foreground sm:block">{item.detail}</span>
+    <item.icon className={`mx-auto size-5 ${role===item.id&&(item.id!=="agent"||employeeType===item.employeeType)?"text-primary":"text-muted-foreground"}`}/><span className="mt-2 block text-xs font-bold">{t(item.title)}</span><span className="mt-1 hidden text-[10px] leading-4 text-muted-foreground sm:block">{t(item.detail)}</span>
    </button>)}</div>}
    <form onSubmit={submit} className="mt-5 space-y-3">
-    {mode==="signup"&&!workspaceOnly&&<label className="block"><span className="mb-1.5 block text-xs font-semibold">اسم المدير</span><span className="flex items-center gap-2 rounded-xl border px-3"><UserRound className="size-4 text-muted-foreground"/><input required value={name} onChange={e=>setName(e.target.value)} placeholder="الاسم الكامل" className="min-w-0 flex-1 bg-transparent py-3 text-sm outline-none"/></span></label>}
-    {!workspaceOnly&&<label className="block"><span className="mb-1.5 block text-xs font-semibold">{role === "agent" ? "اسم المستخدم للموظف" : "البريد الإلكتروني"}</span><span className="flex items-center gap-2 rounded-xl border px-3"><Mail className="size-4 text-muted-foreground"/><input required type="text" autoComplete="username" value={email} onChange={e=>setEmail(e.target.value)} placeholder="اسم المستخدم أو البريد الإلكتروني" className="min-w-0 flex-1 bg-transparent py-3 text-sm outline-none"/></span></label>}
-    {!workspaceOnly&&<label className="block"><span className="mb-1.5 block text-xs font-semibold">كلمة المرور</span><span className="flex items-center gap-2 rounded-xl border px-3"><LockKeyhole className="size-4 text-muted-foreground"/><input required minLength={8} type="password" value={password} onChange={e=>setPassword(e.target.value)} placeholder="٨ أحرف على الأقل" className="min-w-0 flex-1 bg-transparent py-3 text-sm outline-none"/></span></label>}
+    {mode==="signup"&&!workspaceOnly&&<label className="block"><span className="mb-1.5 block text-xs font-semibold">اسم المدير</span><span className="flex items-center gap-2 rounded-xl border px-3"><UserRound className="size-4 text-muted-foreground"/><input required value={name} onChange={e=>setName(e.target.value)} placeholder=t("الاسم الكامل") className="min-w-0 flex-1 bg-transparent py-3 text-sm outline-none"/></span></label>}
+    {!workspaceOnly&&<label className="block"><span className="mb-1.5 block text-xs font-semibold">{role === "agent" ? t("اسم المستخدم للموظف") : t("البريد الإلكتروني")}</span><span className="flex items-center gap-2 rounded-xl border px-3"><Mail className="size-4 text-muted-foreground"/><input required type="text" autoComplete="username" value={email} onChange={e=>setEmail(e.target.value)} placeholder=t("اسم المستخدم أو البريد الإلكتروني") className="min-w-0 flex-1 bg-transparent py-3 text-sm outline-none"/></span></label>}
+    {!workspaceOnly&&<label className="block"><span className="mb-1.5 block text-xs font-semibold">كلمة المرور</span><span className="flex items-center gap-2 rounded-xl border px-3"><LockKeyhole className="size-4 text-muted-foreground"/><input required minLength={8} type="password" value={password} onChange={e=>setPassword(e.target.value)} placeholder=t("٨ أحرف على الأقل") className="min-w-0 flex-1 bg-transparent py-3 text-sm outline-none"/></span></label>}
     {(mode==="signup"||workspaceOnly)&&<>
-     <label className="block"><span className="mb-1.5 block text-xs font-semibold">اسم الشركة أو المتجر</span><span className="flex items-center gap-2 rounded-xl border px-3"><Building2 className="size-4 text-muted-foreground"/><input required minLength={2} value={companyName} onChange={e=>setCompanyName(e.target.value)} placeholder="اسم الشركة أو المتجر" className="min-w-0 flex-1 bg-transparent py-3 text-sm outline-none"/></span></label>
-     <label className="block"><span className="mb-1.5 block text-xs font-semibold">اختر نشاطك التجاري — 17 نشاطاً</span><select required value={businessCategory} onChange={e=>{setBusinessCategory(e.target.value);setBusinessSubtype("");}} className="w-full rounded-xl border bg-background px-3 py-3 text-sm">{businessActivities.map(item=><option key={item.code} value={item.code}>{item.label}</option>)}</select></label>
+     <label className="block"><span className="mb-1.5 block text-xs font-semibold">اسم الشركة أو المتجر</span><span className="flex items-center gap-2 rounded-xl border px-3"><Building2 className="size-4 text-muted-foreground"/><input required minLength={2} value={companyName} onChange={e=>setCompanyName(e.target.value)} placeholder=t("اسم الشركة أو المتجر") className="min-w-0 flex-1 bg-transparent py-3 text-sm outline-none"/></span></label>
+     <label className="block"><span className="mb-1.5 block text-xs font-semibold">اختر نشاطك التجاري — 17 نشاطاً</span><select required value={businessCategory} onChange={e=>{setBusinessCategory(e.target.value);setBusinessSubtype("");}} className="w-full rounded-xl border bg-background px-3 py-3 text-sm">{businessActivities.map(item=><option key={item.code} value={item.code}>{t(item.label)}</option>)}</select></label>
      {businessCategory!=="other"&&<label className="block"><span className="mb-1.5 block text-xs font-semibold">التخصص أو نوع المتجر</span><select value={businessSubtype} onChange={e=>setBusinessSubtype(e.target.value)} className="w-full rounded-xl border bg-background px-3 py-3 text-sm"><option value="">اختر النوع (اختياري)</option>{selectedActivity.subtypes.map(item=><option key={item} value={item}>{item}</option>)}</select></label>}
-     {businessCategory==="other"&&<label className="block"><span className="mb-1.5 block text-xs font-semibold">اكتب اسم النشاط</span><input required minLength={2} maxLength={120} value={customActivityName} onChange={e=>setCustomActivityName(e.target.value)} placeholder="اسم النشاط التجاري" className="w-full rounded-xl border bg-background px-3 py-3 text-sm"/></label>}
+     {businessCategory==="other"&&<label className="block"><span className="mb-1.5 block text-xs font-semibold">اكتب اسم النشاط</span><input required minLength={2} maxLength={120} value={customActivityName} onChange={e=>setCustomActivityName(e.target.value)} placeholder=t("اسم النشاط التجاري") className="w-full rounded-xl border bg-background px-3 py-3 text-sm"/></label>}
     </>}
     {error&&<p role="alert" className="rounded-xl bg-destructive/10 px-3 py-2 text-xs text-destructive">{error}</p>}
     {notice&&<p role="status" className="rounded-xl bg-success-soft px-3 py-2 text-xs leading-6 text-success">{notice}</p>}
-    <button disabled={busy} className="w-full rounded-xl bg-primary px-4 py-3 text-sm font-bold text-primary-foreground disabled:opacity-60">{busy?"جارٍ التنفيذ...":workspaceOnly?"إنشاء مساحة الشركة":mode==="signup"?"إنشاء حساب المدير":"تسجيل الدخول"}</button>
+    <button disabled={busy} className="w-full rounded-xl bg-primary px-4 py-3 text-sm font-bold text-primary-foreground disabled:opacity-60">{busy?"جارٍ التنفيذ...":workspaceOnly?"إنشاء مساحة الشركة":mode==="signup"?t("إنشاء حساب المدير"):t("تسجيل الدخول")}</button>
    </form>
    {!user&&<button type="button" onClick={()=>{setMode(mode==="signup"?"login":"signup");setError("");setNotice("");}} className="mt-4 w-full py-2 text-xs font-semibold text-primary">{mode==="signup"?"عندي حساب — تسجيل الدخول":"إنشاء حساب مدير جديد"}</button>}
    <p className="mt-5 text-center text-[11px] leading-5 text-muted-foreground">اختيار نوع الدخول لا يمنح صلاحيات إضافية؛ النظام يتحقق من دور الحساب المسجل.</p>
