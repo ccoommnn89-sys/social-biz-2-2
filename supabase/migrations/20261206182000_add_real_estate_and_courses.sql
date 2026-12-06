@@ -45,7 +45,7 @@ create index if not exists company_course_enrollments_course_idx on public.compa
 alter table public.company_courses enable row level security;
 alter table public.company_course_enrollments enable row level security;
 drop policy if exists company_courses_read on public.company_courses;
-create policy company_courses_read on public.company_courses for select to authenticated using(private.has_company_role(company_id));
+create policy company_courses_read on public.company_courses for select to authenticated using(private.has_company_role(company_id,array['manager','supervisor']::text[]));
 drop policy if exists company_courses_manage on public.company_courses;
 drop policy if exists company_courses_insert on public.company_courses;
 create policy company_courses_insert on public.company_courses for insert to authenticated with check(private.has_company_role(company_id,array['manager','supervisor']::text[]) and created_by=(select auth.uid()));
@@ -54,7 +54,7 @@ create policy company_courses_update on public.company_courses for update to aut
 drop policy if exists company_courses_delete on public.company_courses;
 create policy company_courses_delete on public.company_courses for delete to authenticated using(private.has_company_role(company_id,array['manager']::text[]));
 drop policy if exists company_course_enrollments_read on public.company_course_enrollments;
-create policy company_course_enrollments_read on public.company_course_enrollments for select to authenticated using(private.has_company_role(company_id));
+create policy company_course_enrollments_read on public.company_course_enrollments for select to authenticated using(private.has_company_role(company_id,array['manager','supervisor']::text[]));
 drop policy if exists company_course_enrollments_manage on public.company_course_enrollments;
 create policy company_course_enrollments_manage on public.company_course_enrollments for all to authenticated using(private.has_company_role(company_id,array['manager','supervisor']::text[])) with check(private.has_company_role(company_id,array['manager','supervisor']::text[]));
 grant select,insert,update,delete on public.company_courses,public.company_course_enrollments to authenticated;
