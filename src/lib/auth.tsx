@@ -13,7 +13,7 @@ type AuthContextValue = {
   signIn: (email: string, password: string, expectedRole: WorkspaceMembership["role"], expectedEmployeeType?: "electronic" | "onsite") => Promise<void>;
   signInWithPasskey: (expectedRole: WorkspaceMembership["role"]) => Promise<void>;
   signUp: (name: string, email: string, password: string, companyName: string) => Promise<boolean>;
-  createWorkspace: (name: string) => Promise<void>;
+  createWorkspace: (name: string, businessCategory?: string, subtype?: string, customActivityName?: string) => Promise<void>;
   signOut: () => Promise<void>;
 };
 const AuthContext = createContext<AuthContextValue | null>(null);
@@ -116,10 +116,10 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     };
   }, [refreshMembership]);
 
-  const createWorkspaceForUser = useCallback(async (name: string) => {
+  const createWorkspaceForUser = useCallback(async (name: string, businessCategory = "other", subtype?: string, customActivityName?: string) => {
     const cleanName = name.trim();
     if (cleanName.length < 2) throw new Error("اكتب اسم الشركة بشكل صحيح");
-    const { data, error } = await supabase.rpc("create_company_workspace", { p_company_name: cleanName });
+    const { data, error } = await supabase.rpc("create_company_workspace", { p_company_name: cleanName, p_business_category: businessCategory, p_subtype: subtype ?? null, p_custom_activity_name: customActivityName ?? (businessCategory === "other" ? "نشاط تجاري عام" : null) });
     if (error) throw error;
     const row = Array.isArray(data) ? data[0] : data;
     if (!row?.company_id || !row?.company_name) throw new Error("تعذر استلام مساحة الشركة بعد إنشائها");
@@ -186,7 +186,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     if (error) throw error;
     setSession(data.session);
     if (data.session?.user) {
-      await createWorkspaceForUser(companyName);
+      await createWorkspaceForUser(companyName, "other", undefined, "نشاط تجاري عام");
       return false;
     }
     return true;
