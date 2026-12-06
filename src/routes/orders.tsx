@@ -89,7 +89,7 @@ function OrdersPage() {
       canManage ? supabase.from("products").select("id,name,price,currency_code,is_active").eq("company_id", membership.companyId).eq("is_active", true).order("name") : Promise.resolve({data:[],error:null}),
       canManage ? supabase.from("customers").select("id,full_name,phone").eq("company_id", membership.companyId).order("full_name").limit(500) : Promise.resolve({data:[],error:null}),
       supabase.from("company_members").select("user_id,role,employee_type").eq("company_id", membership.companyId),
-      supabase.from("product_variants").select("id,product_id,sku,size_label,color_label,price,stock_quantity,is_active").eq("company_id", membership.companyId).eq("is_active",true),
+      supabase.from("product_variants").select("id,product_id,sku,size_label,color_label,price,stock_quantity,is_active").eq("company_id", membership.companyId),
     ]).then(async ([p, c, m, v]) => {
       if (p.error || c.error || m.error || v.error) { setError(p.error?.message ?? c.error?.message ?? m.error?.message ?? v.error?.message ?? "تعذر تحميل بيانات الطلب"); return; }
       setProducts((p.data ?? []) as Product[]);
@@ -267,7 +267,7 @@ function OrdersPage() {
         </div>
         <div className="space-y-2">
           {draftItems.map((item, index) => {
-            const options = productVariants.filter((variant) => variant.product_id === item.product_id);
+            const options = productVariants.filter((variant) => variant.product_id === item.product_id && variant.is_active);
             return <div key={index} className="grid grid-cols-[minmax(0,1fr)_92px_36px] gap-2">
               <select required value={item.product_id} onChange={(event) => setDraftItems((rows) => rows.map((row, i) => i === index ? { ...row, product_id: event.target.value, variant_id: "" } : row))} className="min-w-0 rounded-xl border bg-background px-2 py-3 text-sm">
                 <option value="">اختر منتجاً ({currency})</option>
@@ -275,8 +275,8 @@ function OrdersPage() {
               </select>
               <input aria-label="الكمية" type="number" min="0.01" step="0.01" required value={item.quantity} onChange={(event) => setDraftItems((rows) => rows.map((row, i) => i === index ? { ...row, quantity: event.target.value } : row))} className="w-full rounded-xl border bg-background px-2 py-3 text-sm" />
               <button type="button" aria-label="حذف المنتج" disabled={draftItems.length === 1} onClick={() => setDraftItems((rows) => rows.filter((_, i) => i !== index))} className="rounded-xl border text-lg disabled:opacity-30">×</button>
-              {isFashion && options.length > 0 && <select required value={item.variant_id} onChange={(event) => setDraftItems((rows) => rows.map((row, i) => i === index ? { ...row, variant_id: event.target.value } : row))} className="min-w-0 rounded-xl border bg-background px-2 py-3 text-sm col-span-3">
-                <option value="">اختر المقاس / اللون</option>
+              {isFashion && productVariants.some((variant) => variant.product_id === item.product_id) && <select required disabled={!options.length} value={item.variant_id} onChange={(event) => setDraftItems((rows) => rows.map((row, i) => i === index ? { ...row, variant_id: event.target.value } : row))} className="min-w-0 rounded-xl border bg-background px-2 py-3 text-sm col-span-3">
+                <option value="">{options.length ? "اختر المقاس / اللون" : "لا يوجد مقاس أو لون متاح حالياً"}</option>
                 {options.map((variant) => <option key={variant.id} value={variant.id}>{[variant.size_label,variant.color_label,variant.sku].filter(Boolean).join(" · ")} — {Number(variant.price).toLocaleString("en-US")} — مخزون {Number(variant.stock_quantity).toLocaleString("en-US")}</option>)}
               </select>}
             </div>;
