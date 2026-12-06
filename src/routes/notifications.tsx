@@ -1,4 +1,5 @@
 import { createFileRoute } from "@tanstack/react-router";
+import { getArabicErrorMessage } from "@/lib/error-messages";
 import { useCallback, useEffect, useState } from "react";
 import { Card, Page, PageHeader, Pill, SectionTitle } from "@/components/app/ui";
 import { useAuth } from "@/lib/auth";
@@ -32,7 +33,7 @@ function NotificationsPage() {
       .eq("company_id", membership.companyId)
       .eq("recipient_user_id", user.id)
       .order("created_at", { ascending: false }).limit(150);
-    if (fetchError) setError(fetchError.message);
+    if (fetchError) setError(getArabicErrorMessage(fetchError));
     else { setItems((data ?? []) as Notification[]); setError(""); }
     setLoading(false);
   }, [membership, user]);
@@ -68,7 +69,7 @@ function NotificationsPage() {
     if (!membership || item.read_at) return;
     setBusyId(item.id); setError("");
     const { data, error: updateError } = await supabase.rpc("mark_notification_read", { p_notification_id: item.id });
-    if (updateError) setError(updateError.message);
+    if (updateError) setError(getArabicErrorMessage(updateError));
     else if (!data) setError("لم نتمكن من تحديث التنبيه.");
     else {
       await recordAudit(membership.companyId, "قراءة تنبيه", "notification", item.id);
