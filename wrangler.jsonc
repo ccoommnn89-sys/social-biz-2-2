@@ -3,7 +3,10 @@
   "name": "social-biz-2-2",
   "main": "src/server.ts",
   "compatibility_date": "2026-12-04",
-  "compatibility_flags": ["nodejs_compat"],
+  "compatibility_flags": [
+    "nodejs_compat"
+  ],
   "upload_source_maps": true,
-  "previews": {}
+  "previews": {},
+  "account_id": "d34930ec6b420f1d0d9ea1bd0c4b1583"
 }
