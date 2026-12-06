@@ -1,4 +1,5 @@
 import { createFileRoute } from "@tanstack/react-router";
+import { getArabicErrorMessage } from "@/lib/error-messages";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { ArrowRight, RefreshCw, Send, UserRound } from "lucide-react";
 import { Card, Page, PageHeader, PlatformBadge, Pill } from "@/components/app/ui";
@@ -46,7 +47,7 @@ function InboxPage() {
     let query = supabase.from("conversations").select("id,company_id,platform,customer_name,status,assigned_to,last_message_at,channel_id,customer_id").eq("company_id", membership.companyId).order("last_message_at", { ascending: false }).limit(100);
     if (role === "agent" && user) query = query.eq("assigned_to", user.id);
     const { data, error: fetchError } = await query;
-    if (fetchError) setError(fetchError.message);
+    if (fetchError) setError(getArabicErrorMessage(fetchError));
     else {
       setItems((data ?? []) as Conversation[]);
       if (selectedId && !(data ?? []).some((row) => row.id === selectedId)) setSelectedId(null);
@@ -56,7 +57,7 @@ function InboxPage() {
 
   const loadMessages = useCallback(async (conversationId: string) => {
     const { data, error: fetchError } = await supabase.from("messages").select("id,sender_type,body,created_at").eq("conversation_id", conversationId).order("created_at", { ascending: true }).limit(300);
-    if (fetchError) setError(fetchError.message);
+    if (fetchError) setError(getArabicErrorMessage(fetchError));
     else setMessages((data ?? []) as Message[]);
   }, []);
 
@@ -65,7 +66,7 @@ function InboxPage() {
     if (!membership || !canManage) { setCustomerOptions([]); return; }
     supabase.from("customers").select("id,full_name,phone").eq("company_id", membership.companyId).order("full_name")
       .then(({ data, error: fetchError }) => {
-        if (fetchError) setError(fetchError.message);
+        if (fetchError) setError(getArabicErrorMessage(fetchError));
         else setCustomerOptions((data ?? []) as CustomerOption[]);
       });
   }, [membership, canManage]);
@@ -87,7 +88,7 @@ function InboxPage() {
     const { error: updateError } = await supabase.from("conversations")
       .update({ customer_id: customerId || null, updated_at: new Date().toISOString() })
       .eq("id", selected.id).eq("company_id", membership.companyId);
-    if (updateError) setError(updateError.message);
+    if (updateError) setError(getArabicErrorMessage(updateError));
     else {
       await recordAudit(membership.companyId, "ربط محادثة بملف زبون", "conversation", selected.id, { customer_id: customerId || null });
       setNotice("تم تحديث ارتباط المحادثة بملف الزبون.");
@@ -102,7 +103,7 @@ function InboxPage() {
       company_id: membership.companyId, conversation_id: selected.id, sender_type: "agent",
       sender_user_id: user.id, body: draft.trim(), delivery_status: "internal",
     });
-    if (insertError) setError(insertError.message);
+    if (insertError) setError(getArabicErrorMessage(insertError));
     else {
       setDraft("");
       await recordAudit(membership.companyId,"إضافة رد داخلي","conversation",selected.id);
@@ -119,12 +120,12 @@ function InboxPage() {
     setError(""); setNotice("");
     if (role === "agent") {
       const { data, error: updateError } = await supabase.rpc("claim_conversation", { target_conversation: selected.id });
-      if (updateError) setError(updateError.message);
+      if (updateError) setError(getArabicErrorMessage(updateError));
       else if (!data) setError("المحادثة استلمها موظف آخر أو لم تعد متاحة.");
       else { await recordAudit(membership.companyId,"استلام محادثة","conversation",selected.id); setNotice("تم استلام المحادثة وإسنادها إلى حسابك."); await loadConversations(); }
     } else {
       const { error: updateError } = await supabase.from("conversations").update({ assigned_to: user.id, status: "human" }).eq("id", selected.id);
-      if (updateError) setError(updateError.message);
+      if (updateError) setError(getArabicErrorMessage(updateError));
       else { await recordAudit(membership.companyId,"إسناد محادثة إلى المدير","conversation",selected.id); setNotice("تم إسناد المحادثة إلى حسابك."); await loadConversations(); }
     }
   }
