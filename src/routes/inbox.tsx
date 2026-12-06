@@ -51,6 +51,7 @@ function InboxPage() {
   const [quoteSaving, setQuoteSaving] = useState(false);
   const [quotes, setQuotes] = useState<RestaurantQuote[]>([]);
   const [quoteLink, setQuoteLink] = useState("");
+  const [quoteWhatsAppUrl, setQuoteWhatsAppUrl] = useState("");
   const [dispatchingQuote, setDispatchingQuote] = useState<string | null>(null);
   const [cancelingQuote, setCancelingQuote] = useState<string | null>(null);
 
@@ -131,13 +132,13 @@ function InboxPage() {
   }, [membership]);
 
   useEffect(() => {
-    if (!selectedId || !membership) { setQuotes([]); setQuoteLink(""); return; }
+    if (!selectedId || !membership) { setQuotes([]); setQuoteLink(""); setQuoteWhatsAppUrl(""); return; }
     void loadQuotes(selectedId);
   }, [selectedId, membership, loadQuotes]);
 
   async function saveQuoteToConversation() {
     if (!selected || !user || !membership || !cart.length || quoteSaving) return;
-    setQuoteSaving(true); setError(""); setNotice(""); setQuoteLink("");
+    setQuoteSaving(true); setError(""); setNotice(""); setQuoteLink(""); setQuoteWhatsAppUrl("");
     const { data, error: quoteError } = await supabase.rpc("create_restaurant_order_quote", {
       p_company_id: membership.companyId, p_conversation_id: selected.id,
       p_items: cart.map((line) => ({ item_id: line.item.id, quantity: line.quantity })),
@@ -147,10 +148,16 @@ function InboxPage() {
     } else {
       const link = "https://xgumnyoqwdhsywlhiayr.supabase.co/functions/v1/restaurant-order-confirm?token=" + data.token;
       setQuoteLink(link);
-      const body = ["عرض طلب بانتظار تأكيد الزبون", ...cart.map((line) => `${line.item.name} × ${line.quantity} = ${(Number(line.item.price) * line.quantity).toLocaleString("en-US")} ${line.item.currency_code}`), `المجموع: ${Number(data.total_amount).toLocaleString("en-US")} ${data.currency_code}`, "رابط مراجعة وتأكيد الزبون: " + link, "لن يُرسل للمطبخ قبل تأكيد الزبون."].join("\\n");
+      const itemLines = cart.map((line) => `${line.item.name} × ${line.quantity} = ${(Number(line.item.price) * line.quantity).toLocaleString("en-US")} ${line.item.currency_code}`);
+      const totalLine = `المجموع: ${Number(data.total_amount).toLocaleString("en-US")} ${data.currency_code}`;
+      const body = ["عرض طلب بانتظار تأكيد الزبون", ...itemLines, totalLine, "رابط مراجعة وتأكيد الزبون: " + link, "لن يُرسل للمطبخ قبل تأكيد الزبون."].join("\n");
+      const digits = String(data.customer_phone ?? "").replace(/\\D/g, "");
+      const waNumber = digits.startsWith("00") ? digits.slice(2) : digits.startsWith("0") ? "964" + digits.slice(1) : digits;
+      const waMessage = ["مرحباً، هذا عرض طلبك من المطعم:", ...itemLines, totalLine, "راجع التفاصيل وأكد الطلب من هنا:", link].join("\n");
+      if (waNumber.length >= 10 && waNumber.length <= 15) setQuoteWhatsAppUrl(`https://wa.me/${waNumber}?text=${encodeURIComponent(waMessage)}`);
       const { error: insertError } = await supabase.from("messages").insert({ company_id: membership.companyId, conversation_id: selected.id, sender_type: "agent", sender_user_id: user.id, body, delivery_status: "internal" });
       if (insertError) setError("تم إنشاء العرض، لكن تعذر حفظ ملخصه بالمحادثة: " + getArabicErrorMessage(insertError));
-      else setNotice("تم إنشاء رابط تأكيد آمن للزبون. انسخه وأرسله له يدوياً؛ واتساب غير مربوط حالياً.");
+      else setNotice(waNumber.length >= 10 && waNumber.length <= 15 ? "العرض جاهز. افتح واتساب واضغط إرسال لإيصاله للزبون." : "تم إنشاء رابط التأكيد. لا يوجد رقم هاتف محفوظ للزبون؛ انسخ الرابط وأرسله له يدوياً.");
       await recordAudit(membership.companyId, "إنشاء عرض طلب بموافقة الزبون", "conversation", selected.id, { quote_id: data.quote_id, item_count: cart.length, total: data.total_amount });
       setCart([]); setMenuOpen(false); await loadMessages(selected.id); await loadQuotes(selected.id);
     }
@@ -260,7 +267,7 @@ function InboxPage() {
               {selected.assigned_to === user?.id ? <Pill tone="success">مسندة إليك</Pill> : role === "agent" ? <button onClick={() => void takeConversation()} className="rounded-xl bg-primary px-3 py-2 text-xs font-semibold text-primary-foreground">استلام المحادثة</button> : <Pill>غير مسندة</Pill>}
             </div>
             {quotes.length > 0 && <div className="border-b bg-card p-3"><div className="mb-2 flex items-center justify-between"><p className="text-xs font-bold">عروض الطلبات</p><button type="button" onClick={() => selected && void loadQuotes(selected.id)} className="text-[11px] text-primary">تحديث الحالة</button></div><div className="space-y-2">{quotes.map((quote) => <div key={quote.id} className="flex flex-wrap items-center justify-between gap-2 rounded-xl border p-2.5"><div><p className="text-xs font-semibold">{Number(quote.total_amount).toLocaleString("en-US")} {quote.currency_code}</p><p className="mt-1 text-[10px] text-muted-foreground">{quote.status === "pending_customer" ? "بانتظار تأكيد الزبون" : quote.status === "confirmed" ? "الزبون أكد الطلب" : quote.status === "sent_to_kitchen" ? "أُرسل للمطبخ" : quote.status === "expired" ? "انتهت الصلاحية" : "ملغي"}</p></div>{quote.status === "confirmed" && <button type="button" disabled={dispatchingQuote === quote.id} onClick={() => void dispatchQuote(quote)} className="rounded-lg bg-primary px-3 py-2 text-xs font-bold text-primary-foreground disabled:opacity-50">{dispatchingQuote === quote.id ? "جارٍ الإرسال..." : "إرسال للمطبخ"}</button>}{quote.status === "pending_customer" && <Pill tone="warning">بانتظار الزبون</Pill>}{["pending_customer", "confirmed"].includes(quote.status) && <button type="button" disabled={cancelingQuote === quote.id} onClick={() => void cancelQuote(quote)} className="rounded-lg border border-destructive/30 px-3 py-2 text-xs font-semibold text-destructive disabled:opacity-50">{cancelingQuote === quote.id ? "جارٍ الإلغاء..." : "إلغاء العرض"}</button>}{quote.status === "sent_to_kitchen" && <Pill tone="success">قيد التحضير</Pill>}</div>)}</div></div>}
-            {quoteLink && <div className="border-b bg-primary/5 p-3"><p className="mb-2 text-xs font-semibold">رابط تأكيد الزبون — صالح لمدة 24 ساعة</p><p dir="ltr" className="break-all rounded-lg border bg-background p-2 text-[11px]">{quoteLink}</p><button type="button" onClick={() => void navigator.clipboard.writeText(quoteLink).then(() => setNotice("تم نسخ رابط التأكيد."))} className="mt-2 w-full rounded-lg bg-primary px-3 py-2 text-xs font-bold text-primary-foreground">نسخ رابط التأكيد</button></div>}
+            {quoteLink && <div className="border-b bg-primary/5 p-3"><p className="mb-2 text-xs font-semibold">رابط تأكيد الزبون — صالح لمدة 24 ساعة</p><p dir="ltr" className="break-all rounded-lg border bg-background p-2 text-[11px]">{quoteLink}</p><button type="button" onClick={() => void navigator.clipboard.writeText(quoteLink).then(() => setNotice("تم نسخ رابط التأكيد."))} className="mt-2 w-full rounded-lg bg-primary px-3 py-2 text-xs font-bold text-primary-foreground">نسخ رابط التأكيد</button>{quoteWhatsAppUrl && <button type="button" onClick={() => { window.open(quoteWhatsAppUrl, "_blank", "noopener,noreferrer"); setNotice("فتحنا محادثة واتساب برسالة العرض جاهزة. اضغط إرسال داخل واتساب."); }} className="mt-2 w-full rounded-lg border border-emerald-600 px-3 py-2 text-xs font-bold text-emerald-700">فتح واتساب لإرسال العرض</button>}</div>}
             {menuOpen && <div className="border-b bg-card p-3 sm:p-4">
               <div className="mb-3 flex items-center justify-between gap-2"><div className="flex items-center gap-2"><Utensils className="size-4 text-primary"/><div><p className="text-sm font-bold">قائمة الطعام</p><p className="text-[11px] text-muted-foreground">أضف الوجبات للطلب بدون مغادرة المحادثة</p></div></div><button type="button" onClick={() => setMenuOpen(false)} className="rounded-lg p-2 hover:bg-muted" aria-label="إغلاق القائمة"><X className="size-4"/></button></div>
               <div className="mb-3 flex items-center gap-2 rounded-xl border bg-background px-3 py-2"><Search className="size-4 text-muted-foreground"/><input value={menuSearch} onChange={(event) => setMenuSearch(event.target.value)} placeholder="ابحث عن وجبة..." className="min-w-0 flex-1 bg-transparent text-sm outline-none"/></div>
