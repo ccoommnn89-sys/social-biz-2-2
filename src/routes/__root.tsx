@@ -17,6 +17,7 @@ import { RoleProvider } from "@/lib/role";
 import { AuthProvider } from "@/lib/auth";
 import { AuthGate } from "@/components/app/auth-gate";
 import { SubscriptionGate } from "@/components/app/subscription-gate";
+import { LanguageProvider, useLanguage } from "@/lib/i18n";
 
 function NotFoundComponent() {
   return (
@@ -93,7 +94,7 @@ function RootComponent() {
   const { queryClient } = Route.useRouteContext();
   return (
     <QueryClientProvider client={queryClient}>
-      <AuthProvider><RoleProvider><AuthGate><SubscriptionGate><AppShell><Outlet /></AppShell></SubscriptionGate></AuthGate></RoleProvider></AuthProvider>
+      <LanguageProvider><AuthProvider><RoleProvider><AuthGate><SubscriptionGate><AppShell><Outlet /></AppShell></SubscriptionGate></AuthGate></RoleProvider></AuthProvider></LanguageProvider>
     </QueryClientProvider>
   );
 }
