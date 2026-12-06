@@ -12,7 +12,7 @@ type AuthContextValue = {
   loading: boolean;
   signIn: (email: string, password: string, expectedRole: WorkspaceMembership["role"], expectedEmployeeType?: "electronic" | "onsite") => Promise<void>;
   signInWithPasskey: (expectedRole: WorkspaceMembership["role"]) => Promise<void>;
-  signUp: (name: string, email: string, password: string, companyName: string) => Promise<boolean>;
+  signUp: (name: string, email: string, password: string, companyName: string, businessCategory?: string, subtype?: string, customActivityName?: string) => Promise<boolean>;
   createWorkspace: (name: string, businessCategory?: string, subtype?: string, customActivityName?: string) => Promise<void>;
   signOut: () => Promise<void>;
 };
@@ -176,7 +176,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     window.localStorage.setItem("socialbiz.activeCompanyId", selected.companyId);
   }, [refreshMembership]);
 
-  const signUp = useCallback(async (name: string, email: string, password: string, companyName: string) => {
+  const signUp = useCallback(async (name: string, email: string, password: string, companyName: string, businessCategory = "food_restaurants", subtype?: string, customActivityName?: string) => {
     window.localStorage.setItem("socialbiz.pendingCompanyName", companyName.trim());
     const { data, error } = await supabase.auth.signUp({
       email: email.trim(),
@@ -186,7 +186,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     if (error) throw error;
     setSession(data.session);
     if (data.session?.user) {
-      await createWorkspaceForUser(companyName, "other", undefined, "نشاط تجاري عام");
+      await createWorkspaceForUser(companyName, businessCategory, subtype, customActivityName ?? (businessCategory === "other" ? "نشاط تجاري عام" : undefined));
       return false;
     }
     return true;
