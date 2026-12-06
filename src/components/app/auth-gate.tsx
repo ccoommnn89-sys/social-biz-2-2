@@ -37,7 +37,7 @@ export function AuthGate({children}:{children:ReactNode}){
  async function submit(event:FormEvent){
   event.preventDefault();setError("");setNotice("");setBusy(true);
   try{
-   if(user&&!membership)await createWorkspace(companyName);
+   if(user&&!membership)await createWorkspace(companyName,businessCategory,businessSubtype||undefined,businessCategory==="other"?customActivityName:undefined);
    else if(mode==="signup"){const confirmation=await signUp(name,email,password,companyName,businessCategory,businessSubtype||undefined,businessCategory==="other"?customActivityName:undefined);if(confirmation){setMode("login");setNotice("تم إنشاء الحساب. أكّد بريدك الإلكتروني، وبعدها سجّل دخول المدير.");}}
    else await signIn(email,password,role,role==="agent"?employeeType:undefined);
   }catch(err){setError(err instanceof Error?err.message:"تعذر إكمال العملية");}finally{setBusy(false);}
