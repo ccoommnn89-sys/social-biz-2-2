@@ -41,6 +41,7 @@ function InboxPage() {
   const [statusFilter, setStatusFilter] = useState<"all" | "open" | "ai" | "waiting" | "closed">(initialStatus);
   const [filter, setFilter] = useState<"all" | Platform>("all");
   const [items, setItems] = useState<Conversation[]>([]);
+  const [isRestaurant, setIsRestaurant] = useState(false);
   const [customerOptions, setCustomerOptions] = useState<CustomerOption[]>([]);
   const canManage = role === "manager" || role === "supervisor";
   const [selectedId, setSelectedId] = useState<string | null>(null);
@@ -84,6 +85,17 @@ function InboxPage() {
 
   useEffect(() => { void loadConversations(); }, [loadConversations]);
   useEffect(() => {
+    if (!membership) { setIsRestaurant(false); return; }
+    let active = true;
+    supabase.from("company_business_units").select("category_code").eq("company_id", membership.companyId)
+      .then(({ data, error: categoryError }) => {
+        if (!active) return;
+        if (categoryError) { setError(getArabicErrorMessage(categoryError)); setIsRestaurant(false); }
+        else setIsRestaurant((data ?? []).some((unit) => unit.category_code === "food_restaurants"));
+      });
+    return () => { active = false; };
+  }, [membership]);
+  useEffect(() => {
     if (!membership || !canManage) { setCustomerOptions([]); return; }
     supabase.from("customers").select("id,full_name,phone").eq("company_id", membership.companyId).order("full_name")
       .then(({ data, error: fetchError }) => {
@@ -92,7 +104,7 @@ function InboxPage() {
       });
   }, [membership, canManage]);
   useEffect(() => {
-    if (!selectedId || !membership) { setMenuItems([]); return; }
+    if (!selectedId || !membership || !isRestaurant) { setMenuItems([]); setCart([]); setMenuOpen(false); return; }
     let active = true;
     setMenuLoading(true);
     supabase.from("restaurant_menu_items").select("id,name,description,price,currency_code,category_id,is_available")
@@ -103,7 +115,7 @@ function InboxPage() {
         setMenuLoading(false);
       });
     return () => { active = false; };
-  }, [selectedId, membership]);
+  }, [selectedId, membership, isRestaurant]);
 
   useEffect(() => {
     if (!selectedId) { setMessages([]); setCart([]); setMenuOpen(false); return; }
@@ -134,22 +146,22 @@ function InboxPage() {
   }
 
   const loadQuotes = useCallback(async (conversationId: string) => {
-    if (!membership) return;
+    if (!membership || !isRestaurant) { setQuotes([]); return; }
     const { data, error: quoteError } = await supabase.from("restaurant_order_quotes")
       .select("id,status,order_id,total_amount,currency_code,created_at")
       .eq("company_id", membership.companyId).eq("conversation_id", conversationId).order("created_at", { ascending: false }).limit(10);
     if (quoteError) setError(getArabicErrorMessage(quoteError));
     else setQuotes((data ?? []) as RestaurantQuote[]);
-  }, [membership]);
+  }, [membership, isRestaurant]);
 
   useEffect(() => {
     setQuoteLink(""); setQuoteWhatsAppUrl("");
-    if (!selectedId || !membership) { setQuotes([]); return; }
+    if (!selectedId || !membership || !isRestaurant) { setQuotes([]); return; }
     void loadQuotes(selectedId);
-  }, [selectedId, membership, loadQuotes]);
+  }, [selectedId, membership, loadQuotes, isRestaurant]);
 
   async function saveQuoteToConversation() {
-    if (!selected || !user || !membership || !cart.length || quoteSaving) return;
+    if (!isRestaurant || !selected || !user || !membership || !cart.length || quoteSaving) return;
     setQuoteSaving(true); setError(""); setNotice(""); setQuoteLink(""); setQuoteWhatsAppUrl("");
     const { data, error: quoteError } = await supabase.rpc("create_restaurant_order_quote", {
       p_company_id: membership.companyId, p_conversation_id: selected.id,
@@ -190,7 +202,7 @@ function InboxPage() {
   }
 
   async function cancelQuote(quote: RestaurantQuote) {
-    if (!membership || !["pending_customer", "confirmed"].includes(quote.status) || cancelingQuote) return;
+    if (!isRestaurant || !membership || !["pending_customer", "confirmed"].includes(quote.status) || cancelingQuote) return;
     if (!window.confirm("تأكيد إلغاء عرض الطلب؟ سيبقى محفوظاً بحالة ملغي.")) return;
     setCancelingQuote(quote.id); setError(""); setNotice("");
     const { error: cancelError } = await supabase.rpc("cancel_restaurant_order_quote", { p_quote_id: quote.id });
@@ -289,9 +301,9 @@ function InboxPage() {
               <div className="min-w-0 flex-1"><div className="flex items-center gap-2"><p className="truncate font-semibold">{selected.customer_name}</p><PlatformBadge p={selected.platform}/></div><p className="text-xs text-muted-foreground">{statusLabels[selected.status]}</p>{canManage && <select aria-label="ربط المحادثة بملف زبون" value={selected.customer_id ?? ""} onChange={(event) => void linkCustomer(event.target.value)} className="mt-2 max-w-full rounded-lg border bg-background px-2 py-1.5 text-xs"><option value="">بدون ملف زبون مرتبط</option>{customerOptions.map((customer) => <option key={customer.id} value={customer.id}>{customer.full_name}{customer.phone ? " — " + customer.phone : ""}</option>)}</select>}</div>
               {selected.assigned_to === user?.id ? <Pill tone="success">مسندة إليك</Pill> : role === "agent" ? <button onClick={() => void takeConversation()} className="rounded-xl bg-primary px-3 py-2 text-xs font-semibold text-primary-foreground">استلام المحادثة</button> : <Pill>غير مسندة</Pill>}
             </div>
-            {quotes.length > 0 && <div className="border-b bg-card p-3"><div className="mb-2 flex items-center justify-between"><p className="text-xs font-bold">عروض الطلبات</p><button type="button" onClick={() => selected && void loadQuotes(selected.id)} className="text-[11px] text-primary">تحديث الحالة</button></div><div className="space-y-2">{quotes.map((quote) => <div key={quote.id} className="flex flex-wrap items-center justify-between gap-2 rounded-xl border p-2.5"><div><p className="text-xs font-semibold">{Number(quote.total_amount).toLocaleString("en-US")} {quote.currency_code}</p><p className="mt-1 text-[10px] text-muted-foreground">{quote.status === "pending_customer" ? "بانتظار تأكيد الزبون" : quote.status === "confirmed" ? "الزبون أكد الطلب" : quote.status === "sent_to_kitchen" ? "أُرسل للمطبخ" : quote.status === "expired" ? "انتهت الصلاحية" : "ملغي"}</p></div>{quote.status === "confirmed" && <button type="button" disabled={dispatchingQuote === quote.id} onClick={() => void dispatchQuote(quote)} className="rounded-lg bg-primary px-3 py-2 text-xs font-bold text-primary-foreground disabled:opacity-50">{dispatchingQuote === quote.id ? "جارٍ الإرسال..." : "إرسال للمطبخ"}</button>}{quote.status === "pending_customer" && <Pill tone="warning">بانتظار الزبون</Pill>}{["pending_customer", "confirmed"].includes(quote.status) && <button type="button" disabled={cancelingQuote === quote.id} onClick={() => void cancelQuote(quote)} className="rounded-lg border border-destructive/30 px-3 py-2 text-xs font-semibold text-destructive disabled:opacity-50">{cancelingQuote === quote.id ? "جارٍ الإلغاء..." : "إلغاء العرض"}</button>}{quote.status === "sent_to_kitchen" && <Pill tone="success">قيد التحضير</Pill>}</div>)}</div></div>}
-            {quoteLink && <div className="border-b bg-primary/5 p-3"><p className="mb-2 text-xs font-semibold">رابط تأكيد الزبون — صالح لمدة 24 ساعة</p><p dir="ltr" className="break-all rounded-lg border bg-background p-2 text-[11px]">{quoteLink}</p><button type="button" onClick={() => void navigator.clipboard.writeText(quoteLink).then(() => setNotice("تم نسخ رابط التأكيد."))} className="mt-2 w-full rounded-lg bg-primary px-3 py-2 text-xs font-bold text-primary-foreground">نسخ رابط التأكيد</button>{quoteWhatsAppUrl && <button type="button" onClick={() => { window.open(quoteWhatsAppUrl, "_blank", "noopener,noreferrer"); setNotice("فتحنا محادثة واتساب برسالة العرض جاهزة. اضغط إرسال داخل واتساب."); }} className="mt-2 w-full rounded-lg border border-emerald-600 px-3 py-2 text-xs font-bold text-emerald-700">فتح واتساب لإرسال العرض</button>}</div>}
-            {menuOpen && <div className="border-b bg-card p-3 sm:p-4">
+            {isRestaurant && quotes.length > 0 && <div className="border-b bg-card p-3"><div className="mb-2 flex items-center justify-between"><p className="text-xs font-bold">عروض الطلبات</p><button type="button" onClick={() => selected && void loadQuotes(selected.id)} className="text-[11px] text-primary">تحديث الحالة</button></div><div className="space-y-2">{quotes.map((quote) => <div key={quote.id} className="flex flex-wrap items-center justify-between gap-2 rounded-xl border p-2.5"><div><p className="text-xs font-semibold">{Number(quote.total_amount).toLocaleString("en-US")} {quote.currency_code}</p><p className="mt-1 text-[10px] text-muted-foreground">{quote.status === "pending_customer" ? "بانتظار تأكيد الزبون" : quote.status === "confirmed" ? "الزبون أكد الطلب" : quote.status === "sent_to_kitchen" ? "أُرسل للمطبخ" : quote.status === "expired" ? "انتهت الصلاحية" : "ملغي"}</p></div>{quote.status === "confirmed" && <button type="button" disabled={dispatchingQuote === quote.id} onClick={() => void dispatchQuote(quote)} className="rounded-lg bg-primary px-3 py-2 text-xs font-bold text-primary-foreground disabled:opacity-50">{dispatchingQuote === quote.id ? "جارٍ الإرسال..." : "إرسال للمطبخ"}</button>}{quote.status === "pending_customer" && <Pill tone="warning">بانتظار الزبون</Pill>}{["pending_customer", "confirmed"].includes(quote.status) && <button type="button" disabled={cancelingQuote === quote.id} onClick={() => void cancelQuote(quote)} className="rounded-lg border border-destructive/30 px-3 py-2 text-xs font-semibold text-destructive disabled:opacity-50">{cancelingQuote === quote.id ? "جارٍ الإلغاء..." : "إلغاء العرض"}</button>}{quote.status === "sent_to_kitchen" && <Pill tone="success">قيد التحضير</Pill>}</div>)}</div></div>}
+            {isRestaurant && quoteLink && <div className="border-b bg-primary/5 p-3"><p className="mb-2 text-xs font-semibold">رابط تأكيد الزبون — صالح لمدة 24 ساعة</p><p dir="ltr" className="break-all rounded-lg border bg-background p-2 text-[11px]">{quoteLink}</p><button type="button" onClick={() => void navigator.clipboard.writeText(quoteLink).then(() => setNotice("تم نسخ رابط التأكيد."))} className="mt-2 w-full rounded-lg bg-primary px-3 py-2 text-xs font-bold text-primary-foreground">نسخ رابط التأكيد</button>{quoteWhatsAppUrl && <button type="button" onClick={() => { window.open(quoteWhatsAppUrl, "_blank", "noopener,noreferrer"); setNotice("فتحنا محادثة واتساب برسالة العرض جاهزة. اضغط إرسال داخل واتساب."); }} className="mt-2 w-full rounded-lg border border-emerald-600 px-3 py-2 text-xs font-bold text-emerald-700">فتح واتساب لإرسال العرض</button>}</div>}
+            {isRestaurant && menuOpen && <div className="border-b bg-card p-3 sm:p-4">
               <div className="mb-3 flex items-center justify-between gap-2"><div className="flex items-center gap-2"><Utensils className="size-4 text-primary"/><div><p className="text-sm font-bold">قائمة الطعام</p><p className="text-[11px] text-muted-foreground">أضف الوجبات للطلب بدون مغادرة المحادثة</p></div></div><button type="button" onClick={() => setMenuOpen(false)} className="rounded-lg p-2 hover:bg-muted" aria-label="إغلاق القائمة"><X className="size-4"/></button></div>
               <div className="mb-3 flex items-center gap-2 rounded-xl border bg-background px-3 py-2"><Search className="size-4 text-muted-foreground"/><input value={menuSearch} onChange={(event) => setMenuSearch(event.target.value)} placeholder="ابحث عن وجبة..." className="min-w-0 flex-1 bg-transparent text-sm outline-none"/></div>
               {menuLoading ? <p className="py-5 text-center text-xs text-muted-foreground">جارٍ تحميل القائمة...</p> : filteredMenu.length ? <div className="grid max-h-56 grid-cols-1 gap-2 overflow-y-auto sm:grid-cols-2">{filteredMenu.map((item) => <div key={item.id} className="flex items-center justify-between gap-2 rounded-xl border p-3"><div className="min-w-0"><p className="truncate text-sm font-semibold">{item.name}</p>{item.description && <p className="mt-0.5 line-clamp-1 text-[11px] text-muted-foreground">{item.description}</p>}<p className="mt-1 text-xs font-bold text-primary">{Number(item.price).toLocaleString("en-US")} {item.currency_code}</p></div><button type="button" onClick={() => addMenuItem(item)} className="grid size-9 shrink-0 place-items-center rounded-xl bg-primary text-primary-foreground" aria-label={"إضافة " + item.name}><Plus className="size-4"/></button></div>)}</div> : <p className="rounded-xl bg-muted/50 px-3 py-5 text-center text-xs text-muted-foreground">ماكو وجبات متاحة بالقائمة حالياً. أضف الوجبات من إدارة قائمة المطعم.</p>}
@@ -300,7 +312,7 @@ function InboxPage() {
             <div className="flex-1 space-y-3 overflow-y-auto bg-muted/40 p-4">
               {messages.length ? messages.map((m) => <div key={m.id} className={`flex ${m.sender_type === "customer" ? "justify-start" : "justify-end"}`}><div className={`max-w-[82%] rounded-2xl px-3.5 py-2 text-sm ${m.sender_type === "customer" ? "border bg-card" : m.sender_type === "ai" ? "bg-secondary text-secondary-foreground" : "bg-primary text-primary-foreground"}`}><p className="mb-0.5 text-[10px] opacity-70">{m.sender_type === "customer" ? "العميل" : m.sender_type === "ai" ? "المساعد الذكي" : m.sender_type === "system" ? "النظام" : "الموظف"}</p>{m.body}</div></div>) : <p className="py-8 text-center text-xs text-muted-foreground">لا توجد رسائل محفوظة لهذه المحادثة.</p>}
             </div>
-            <div className="border-t px-3 pt-3"><button type="button" onClick={() => setMenuOpen((open) => !open)} className={`flex w-full items-center justify-center gap-2 rounded-xl border px-3 py-2.5 text-sm font-semibold ${menuOpen ? "border-primary bg-primary/10 text-primary" : "bg-card hover:bg-muted"}`}><Utensils className="size-4"/>قائمة الطعام {cartCount > 0 && <span className="rounded-full bg-primary px-2 py-0.5 text-[10px] text-primary-foreground">{cartCount}</span>}</button></div>
+            {isRestaurant && <div className="border-t px-3 pt-3"><button type="button" onClick={() => setMenuOpen((open) => !open)} className={`flex w-full items-center justify-center gap-2 rounded-xl border px-3 py-2.5 text-sm font-semibold ${menuOpen ? "border-primary bg-primary/10 text-primary" : "bg-card hover:bg-muted"}`}><Utensils className="size-4"/>قائمة الطعام {cartCount > 0 && <span className="rounded-full bg-primary px-2 py-0.5 text-[10px] text-primary-foreground">{cartCount}</span>}</button></div>}
             <form onSubmit={(e) => { e.preventDefault(); void sendMessage(); }} className="border-t p-3">
               <div className="flex items-center gap-2 rounded-xl border bg-background px-3 py-2"><input value={draft} onChange={(e) => setDraft(e.target.value)} placeholder="اكتب ملاحظة أو رد داخلي..." className="min-w-0 flex-1 bg-transparent text-base outline-none sm:text-sm"/><button disabled={sending || !draft.trim()} aria-label="حفظ الرد الداخلي" className="rounded-lg bg-primary p-2 text-primary-foreground disabled:opacity-50"><Send className="size-4"/></button></div>
               <p className="mt-2 text-[10px] text-muted-foreground">يُحفظ الرد داخلياً فقط ولا يُرسل للعميل قبل ربط المنصة.</p>
