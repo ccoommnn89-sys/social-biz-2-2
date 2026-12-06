@@ -1,4 +1,5 @@
 import type { ReactNode } from "react";
+import { Sparkles, ArrowUpLeft } from "lucide-react";
 import { platformLabels, type Platform } from "@/lib/demo-data";
 
 export function PageHeader({ title, subtitle }: { title: string; subtitle: string }) {
@@ -12,10 +13,20 @@ export function PageHeader({ title, subtitle }: { title: string; subtitle: strin
 
 export function Hero({ kicker, title, text }: { kicker: string; title: string; text: string }) {
   return (
-    <section className="bg-hero rounded-2xl px-6 py-7 text-primary-foreground sm:px-8">
-      <p className="text-xs opacity-85 sm:text-sm">{kicker}</p>
-      <h2 className="mt-2 text-2xl font-bold sm:text-3xl">{title}</h2>
-      <p className="mt-2 text-sm opacity-90">{text}</p>
+    <section className="relative isolate overflow-hidden rounded-2xl border border-emerald-100 bg-white px-5 py-6 shadow-card sm:px-8 sm:py-7">
+      <div aria-hidden="true" className="absolute inset-y-0 end-0 w-1.5 bg-emerald-600" />
+      <div aria-hidden="true" className="pointer-events-none absolute -end-10 -top-16 size-48 rounded-full bg-emerald-50" />
+      <div className="relative flex items-start gap-4">
+        <div className="grid size-12 shrink-0 place-items-center rounded-2xl bg-emerald-50 text-emerald-700 ring-1 ring-emerald-100">
+          <Sparkles className="size-6" strokeWidth={1.8} />
+        </div>
+        <div className="min-w-0 flex-1">
+          <p className="text-xs font-bold text-emerald-700 sm:text-sm">{kicker}</p>
+          <h2 className="mt-2 text-xl font-extrabold leading-relaxed text-slate-900 sm:text-2xl">{title}</h2>
+          <p className="mt-2 max-w-2xl text-sm leading-6 text-slate-600">{text}</p>
+        </div>
+        <ArrowUpLeft aria-hidden="true" className="mt-1 hidden size-5 shrink-0 text-emerald-700 sm:block" />
+      </div>
     </section>
   );
 }
