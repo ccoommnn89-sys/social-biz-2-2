@@ -114,7 +114,7 @@ join public.business_category_catalog cat on cat.code=u.category_code where u.is
 on conflict(company_id,module_key) do nothing;
 
 create or replace function public.create_company_workspace(
-  p_company_name text,p_business_category text,p_subtype text default null,p_custom_activity_name text default null
+  p_company_name text,p_business_category text,p_subtype text,p_custom_activity_name text
 ) returns table(company_id uuid,company_name text)
 language plpgsql security definer set search_path to ''
 as $function$
