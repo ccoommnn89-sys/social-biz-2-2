@@ -32,3 +32,16 @@ create policy company_group_messages_send_members
 
 revoke all on public.company_group_messages from anon, public;
 grant select, insert on public.company_group_messages to authenticated;
+
+do $$
+begin
+  if not exists (
+    select 1 from pg_publication_tables
+    where pubname = 'supabase_realtime'
+      and schemaname = 'public'
+      and tablename = 'company_group_messages'
+  ) then
+    alter publication supabase_realtime add table public.company_group_messages;
+  end if;
+end;
+$$;
