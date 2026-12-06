@@ -65,11 +65,11 @@ function Dashboard(){
   <section><SectionTitle title="نظرة عامة" hint="بيانات محفوظة في قاعدة شركتك"/>
    <div className="grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-4">
     {([
-     {label:"محادثات مفتوحة",value:counts.open,note:"اضغط لفتح صندوق الرسائل",icon:MessageSquare,tone:"bg-emerald-50 text-emerald-700"},
-     {label:"يتولاها المساعد",value:counts.ai,note:"اضغط لعرض المحادثات",icon:Bot,tone:"bg-teal-50 text-teal-700"},
-     {label:"بانتظار موظف",value:counts.waiting,note:"اضغط لمتابعة المحادثات",icon:Clock3,tone:"bg-amber-50 text-amber-700"},
-     {label:"محادثات مغلقة",value:counts.closed,note:"اضغط لعرض السجل",icon:CheckCircle2,tone:"bg-green-50 text-green-700"}
-    ]).map((item)=><Link key={item.label} to="/inbox" className="block rounded-2xl text-inherit outline-none transition-transform hover:-translate-y-0.5 focus-visible:ring-2 focus-visible:ring-primary">
+     {label:"محادثات مفتوحة",value:counts.open,status:"open" as const,note:"اضغط لعرض المفتوحة",icon:MessageSquare,tone:"bg-emerald-50 text-emerald-700"},
+     {label:"يتولاها المساعد",value:counts.ai,status:"ai" as const,note:"اضغط لعرض محادثات المساعد",icon:Bot,tone:"bg-teal-50 text-teal-700"},
+     {label:"بانتظار موظف",value:counts.waiting,status:"waiting" as const,note:"اضغط لمتابعة المنتظرة",icon:Clock3,tone:"bg-amber-50 text-amber-700"},
+     {label:"محادثات مغلقة",value:counts.closed,status:"closed" as const,note:"اضغط لعرض المغلقة",icon:CheckCircle2,tone:"bg-green-50 text-green-700"}
+    ]).map((item)=><Link key={item.label} to="/inbox" search={{status:item.status}} className="block rounded-2xl text-inherit outline-none transition-transform hover:-translate-y-0.5 focus-visible:ring-2 focus-visible:ring-primary">
      <Card className="relative h-full overflow-hidden p-4 sm:p-5">
      <div className="flex items-start justify-between gap-2"><div className={`grid size-10 shrink-0 place-items-center rounded-xl ${item.tone}`}><item.icon className="size-5"/></div><span className="text-[10px] font-semibold text-muted-foreground">MADARIK</span></div>
      <p className="mt-4 text-2xl font-extrabold tracking-tight tabular-nums">{loading?"—":item.value}</p>
