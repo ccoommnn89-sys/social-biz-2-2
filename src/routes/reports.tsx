@@ -1,4 +1,5 @@
 import { createFileRoute } from "@tanstack/react-router";
+import { getArabicErrorMessage } from "@/lib/error-messages";
 import { useCallback,useEffect,useState } from "react";
 import { Card,Page,PageHeader,SectionTitle,Stat } from "@/components/app/ui";
 import { useAuth } from "@/lib/auth";
@@ -13,7 +14,7 @@ function ReportsPage(){
  const load=useCallback(async()=>{
   if(!membership)return;
   const {data,error:err}=await supabase.from("conversations").select("platform,status").eq("company_id",membership.companyId);
-  if(err)setError(err.message);else setRows((data??[]) as {platform:Platform;status:string}[]);
+  if(err)setError(getArabicErrorMessage(err));else setRows((data??[]) as {platform:Platform;status:string}[]);
   setLoading(false);
  },[membership]);
  useEffect(()=>{void load()},[load]);
