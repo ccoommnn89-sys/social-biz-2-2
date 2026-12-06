@@ -1,4 +1,5 @@
 import { createContext, useContext, useEffect, useMemo, useState, type ReactNode } from "react";
+import { Globe2 } from "lucide-react";
 
 export type AppLanguage = "ar" | "en" | "ku";
 const STORAGE_KEY = "bizora.language";
@@ -543,9 +544,9 @@ export function useLanguage() {
 }
 export function LanguageSwitcher() {
   const { language, setLanguage, t } = useLanguage();
-  return <label className="inline-flex items-center gap-2 rounded-xl border bg-background px-2.5 py-2 text-xs font-semibold">
-    <span>{t("اللغة")}</span>
-    <select aria-label={t("اختر اللغة")} value={language} onChange={(event) => setLanguage(event.target.value as AppLanguage)} className="max-w-28 bg-transparent outline-none">
+  return <label title={t("اختر اللغة")} className="inline-flex h-10 items-center gap-2 rounded-xl border bg-background px-3 text-xs font-semibold shadow-sm transition-colors hover:bg-muted">
+    <Globe2 aria-hidden="true" className="size-[18px] shrink-0 text-primary" />
+    <select aria-label={t("اختر اللغة")} value={language} onChange={(event) => setLanguage(event.target.value as AppLanguage)} className="max-w-28 cursor-pointer bg-transparent outline-none">
       <option value="ar">العربية</option><option value="en">English</option><option value="ku">کوردی</option>
     </select>
   </label>;
