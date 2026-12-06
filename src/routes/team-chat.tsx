@@ -1,6 +1,6 @@
 import { createFileRoute } from "@tanstack/react-router";
-import { useCallback, useEffect, useMemo, useState, type FormEvent } from "react";
-import { MessageCircle, Send, RefreshCw } from "lucide-react";
+import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from "react";
+import { MessageCircle, Send, RefreshCw, Mic, Square } from "lucide-react";
 import { Card, Page, PageHeader, Pill } from "@/components/app/ui";
 import { useAuth } from "@/lib/auth";
 import { useRole, roleLabels } from "@/lib/role";
@@ -35,6 +35,9 @@ function TeamChatPage() {
   const [sending, setSending] = useState(false);
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
+  const [recording, setRecording] = useState(false);
+  const recorderRef = useRef<MediaRecorder | null>(null);
+  const streamRef = useRef<MediaStream | null>(null);
 
   const selected = useMemo(() => contacts.find((item) => item.user_id === selectedId) ?? null, [contacts, selectedId]);
 
@@ -47,7 +50,7 @@ function TeamChatPage() {
     setSelectedId((current) => rows.some((item) => item.user_id === current) ? current : rows[0]?.user_id ?? "");
     setError("");
     setLoading(false);
-  }, [membership, user]);
+  }, [membership, user, role]);
 
   const loadUnread = useCallback(async () => {
     if (!membership || !user) return;
@@ -71,7 +74,14 @@ function TeamChatPage() {
       .order("created_at", { ascending: true })
       .limit(300);
     if (queryError) { setError(queryError.message); return; }
-    setMessages((data ?? []) as ChatMessage[]);
+    const hydrated = await Promise.all((data ?? []).map(async (item) => {
+      const message = item as ChatMessage;
+      if (!message.body.startsWith("[[audio:") || !message.body.endsWith("]]")) return message;
+      const path = message.body.slice(8, -2);
+      const { data: signed } = await supabase.storage.from("team-chat-audio").createSignedUrl(path, 3600);
+      return { ...message, audio_url: signed?.signedUrl };
+    }));
+    setMessages(hydrated);
     const { error: readError } = await supabase.from("internal_chat_messages")
       .update({ read_at: new Date().toISOString() })
       .eq("company_id", membership.companyId)
@@ -123,8 +133,43 @@ function TeamChatPage() {
     setSending(false);
   }
 
+
+  async function startVoiceRecording() {
+    if (!membership || !user || !selected || recording) return;
+    try {
+      if (!navigator.mediaDevices?.getUserMedia || typeof MediaRecorder === "undefined") throw new Error("تسجيل الصوت غير مدعوم بهذا المتصفح.");
+      const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+      streamRef.current = stream;
+      const mimeType = MediaRecorder.isTypeSupported("audio/mp4") ? "audio/mp4" : MediaRecorder.isTypeSupported("audio/webm") ? "audio/webm" : "";
+      const recorder = new MediaRecorder(stream, mimeType ? { mimeType } : undefined);
+      const chunks: BlobPart[] = [];
+      recorder.ondataavailable = (event) => { if (event.data.size) chunks.push(event.data); };
+      recorder.onstop = async () => {
+        try {
+          const blob = new Blob(chunks, { type: recorder.mimeType || "audio/webm" });
+          if (!blob.size) throw new Error("التسجيل الصوتي فارغ.");
+          const extension = blob.type.includes("mp4") ? "mp4" : "webm";
+          const path = membership.companyId + "/" + user.id + "/" + crypto.randomUUID() + "." + extension;
+          const { error: uploadError } = await supabase.storage.from("team-chat-audio").upload(path, blob, { contentType: blob.type, upsert: false });
+          if (uploadError) throw uploadError;
+          const { error: messageError } = await supabase.from("internal_chat_messages").insert({ company_id: membership.companyId, sender_id: user.id, recipient_id: selected.user_id, body: "[[audio:" + path + "]]" });
+          if (messageError) throw messageError;
+          await loadMessages(selected.user_id); await loadUnread();
+        } catch (err) { setError(err instanceof Error ? err.message : "تعذر إرسال التسجيل الصوتي."); }
+        finally { stream.getTracks().forEach((track) => track.stop()); streamRef.current = null; setRecording(false); recorderRef.current = null; }
+      };
+      recorderRef.current = recorder; recorder.start(); setRecording(true); setError("");
+    } catch (err) { setError(err instanceof Error ? err.message : "تعذر بدء التسجيل."); }
+  }
+
+  function stopVoiceRecording() {
+    if (recorderRef.current?.state === "recording") recorderRef.current.stop();
+  }
+
   const roleLabel = (value: string) => roleLabels[value as keyof typeof roleLabels] ?? "عضو فريق";
   const totalUnread = Object.values(unread).reduce((sum, value) => sum + value, 0);
+
+  useEffect(() => () => { streamRef.current?.getTracks().forEach((track) => track.stop()); }, []);
 
   return <Page>
     <div className="flex items-start justify-between gap-3">
@@ -163,7 +208,7 @@ function TeamChatPage() {
               const mine = message.sender_id === user?.id;
               return <div key={message.id} className={`flex ${mine ? "justify-start" : "justify-end"}`}>
                 <div className={`max-w-[85%] rounded-2xl px-4 py-3 ${mine ? "rounded-br-sm bg-primary text-primary-foreground" : "rounded-bl-sm bg-muted text-foreground"}`}>
-                  <p className="whitespace-pre-wrap break-words text-sm leading-6">{message.body}</p>
+                  {message.audio_url ? <audio controls preload="none" src={message.audio_url} className="max-w-full"/> : <p className="whitespace-pre-wrap break-words text-sm leading-6">{message.body}</p> }
                   <p className={`mt-1 text-[10px] ${mine ? "text-primary-foreground/70" : "text-muted-foreground"}`}>{new Date(message.created_at).toLocaleString("ar-IQ", { hour: "2-digit", minute: "2-digit", day: "numeric", month: "short" })}{mine && message.read_at ? " · تمت القراءة" : ""}</p>
                 </div>
               </div>;
@@ -173,6 +218,8 @@ function TeamChatPage() {
           <form onSubmit={(event) => void sendMessage(event)} className="flex items-end gap-2 border-t p-3">
             <textarea value={draft} onChange={(event) => setDraft(event.target.value)} rows={2} maxLength={4000}
               placeholder="اكتب رسالتك..." className="max-h-36 min-h-12 flex-1 resize-y rounded-xl border bg-background px-3 py-3 text-sm outline-none focus:ring-2 focus:ring-primary/30"/>
+            <button type="button" disabled={sending || !selected || recording} onClick={() => void startVoiceRecording()} className="grid size-12 shrink-0 place-items-center rounded-xl border text-primary disabled:opacity-50" aria-label="تسجيل رسالة صوتية"><Mic className="size-4"/></button>
+            {recording && <button type="button" onClick={stopVoiceRecording} className="grid size-12 shrink-0 place-items-center rounded-xl bg-destructive text-white" aria-label="إيقاف وإرسال التسجيل"><Square className="size-4"/></button>}
             <button type="submit" disabled={sending || !draft.trim()} className="grid size-12 shrink-0 place-items-center rounded-xl bg-primary text-primary-foreground disabled:opacity-50" aria-label="إرسال الرسالة">
               <Send className="size-4"/>
             </button>
@@ -180,6 +227,6 @@ function TeamChatPage() {
         </> : <div className="grid flex-1 place-items-center p-6 text-center text-sm text-muted-foreground"><div><MessageCircle className="mx-auto mb-3 size-10 opacity-40"/><p>{loading ? "جارٍ تحميل الدردشة..." : "اختر شخصاً من القائمة لبدء المحادثة."}</p></div></div>}
       </Card>
     </div>
-    <p className="text-xs leading-6 text-muted-foreground">المحادثات خاصة بين المدير وكل عضو من الفريق. الموظف والمشرف لا يستطيعان فتح محادثات الآخرين. الرسائل الجديدة تصل مباشرة عند اتصال التطبيق.</p>
+    <p className="text-xs leading-6 text-muted-foreground">المحادثات خاصة بين المدير وكل عضو من الفريق. الموظف والمشرف لا يستطيعان فتح محادثات الآخرين. الرسائل النصية والصوتية خاصة، وتصل مباشرة عند اتصال التطبيق. استخدم زر الميكروفون لتسجيل رسالة صوتية ثم أوقف التسجيل لإرسالها.</p>
   </Page>;
 }
