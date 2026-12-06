@@ -168,3 +168,56 @@
 
 @utility bg-hero { background-image: var(--gradient-primary); box-shadow: var(--shadow-hero); }
 @utility shadow-card { box-shadow: var(--shadow-card); }
+
+/* BIZORA unified control styling: covers native buttons and custom button-like controls
+   across admin, staff, tasks, and every feature page. Keeps each control's semantic colors. */
+@layer utilities {
+  :where(
+    button,
+    [role="button"],
+    input[type="button"],
+    input[type="submit"],
+    input[type="reset"]
+  ) {
+    border-radius: 0.85rem !important;
+    border-style: solid !important;
+    border-width: 1px !important;
+    border-color: color-mix(in oklab, var(--color-border) 72%, var(--color-ring) 28%) !important;
+    box-shadow: 0 2px 7px color-mix(in oklab, var(--color-foreground) 8%, transparent) !important;
+    transition: background-color 180ms ease, border-color 180ms ease, box-shadow 180ms ease, transform 180ms ease !important;
+  }
+
+  :where(
+    button,
+    [role="button"],
+    input[type="button"],
+    input[type="submit"],
+    input[type="reset"]
+  ):hover:not(:disabled):not([aria-disabled="true"]) {
+    border-color: color-mix(in oklab, var(--color-ring) 48%, var(--color-border)) !important;
+    box-shadow: 0 5px 12px color-mix(in oklab, var(--color-foreground) 11%, transparent) !important;
+    transform: translateY(-1px);
+  }
+
+  :where(
+    button,
+    [role="button"],
+    input[type="button"],
+    input[type="submit"],
+    input[type="reset"]
+  ):focus-visible {
+    outline: 2px solid var(--color-ring) !important;
+    outline-offset: 2px !important;
+  }
+
+  :where(
+    button,
+    [role="button"],
+    input[type="button"],
+    input[type="submit"],
+    input[type="reset"]
+  ):active:not(:disabled):not([aria-disabled="true"]) {
+    transform: scale(0.985) !important;
+    box-shadow: 0 1px 3px color-mix(in oklab, var(--color-foreground) 9%, transparent) !important;
+  }
+}
