@@ -24,6 +24,8 @@ type ServiceJob = { id: string; job_number: number; customer_name: string; custo
 type PropertyListing = { id: string; listing_number: number; title: string; property_type: string; listing_type: string; address: string; area_m2: number | null; bedrooms: number | null; price: number; currency_code: string; status: string; details: string };
 type Course = { id: string; title: string; description: string; trainer_name: string | null; starts_on: string | null; ends_on: string | null; fee: number; currency_code: string; capacity: number | null; status: string };
 type Enrollment = { id: string; course_id: string; student_name: string; phone: string | null; status: string; paid_amount: number };
+type HotelBooking = { id: string; booking_number: number; guest_name: string; guest_phone: string | null; room_label: string; check_in: string; check_out: string; guest_count: number; nightly_rate: number; currency_code: string; status: string; notes: string };
+type GymMembership = { id: string; membership_number: number; member_name: string; phone: string | null; plan_name: string; starts_on: string; ends_on: string; fee: number; paid_amount: number; currency_code: string; status: string; notes: string };
 
 function BusinessToolsPage() {
   const { membership, user } = useAuth();
@@ -43,8 +45,28 @@ function BusinessToolsPage() {
   const [properties,setProperties] = useState<PropertyListing[]>([]);
   const [courses,setCourses] = useState<Course[]>([]);
   const [enrollments,setEnrollments] = useState<Enrollment[]>([]);
+  const [hotelBookings,setHotelBookings] = useState<HotelBooking[]>([]);
+  const [gymMemberships,setGymMemberships] = useState<GymMembership[]>([]);
   const [propertyEnabled,setPropertyEnabled] = useState(false);
   const [courseEnabled,setCourseEnabled] = useState(false);
+  const [hotelEnabled,setHotelEnabled] = useState(false);
+  const [gymEnabled,setGymEnabled] = useState(false);
+  const [hotelGuest,setHotelGuest] = useState("");
+  const [hotelPhone,setHotelPhone] = useState("");
+  const [hotelRoom,setHotelRoom] = useState("");
+  const [hotelCheckIn,setHotelCheckIn] = useState("");
+  const [hotelCheckOut,setHotelCheckOut] = useState("");
+  const [hotelGuests,setHotelGuests] = useState("1");
+  const [hotelRate,setHotelRate] = useState("0");
+  const [hotelNotes,setHotelNotes] = useState("");
+  const [gymName,setGymName] = useState("");
+  const [gymPhone,setGymPhone] = useState("");
+  const [gymPlan,setGymPlan] = useState("");
+  const [gymStart,setGymStart] = useState("");
+  const [gymEnd,setGymEnd] = useState("");
+  const [gymFee,setGymFee] = useState("0");
+  const [gymPaid,setGymPaid] = useState("0");
+  const [gymNotes,setGymNotes] = useState("");
   const [propertyTitle,setPropertyTitle] = useState("");
   const [propertyType,setPropertyType] = useState("apartment");
   const [listingType,setListingType] = useState("sale");
@@ -115,7 +137,7 @@ function BusinessToolsPage() {
   const load = useCallback(async () => {
     if (!membership) return;
     const companyId = membership.companyId;
-    const [p,m,c,ob,co,d,pm,re,ap,jobs,units,propertyRows,courseRows,enrollmentRows] = await Promise.all([
+    const [p,m,c,ob,co,d,pm,re,ap,jobs,units,propertyRows,courseRows,enrollmentRows,hotelRows,gymRows] = await Promise.all([
       supabase.from("products").select("id,name,stock_quantity,low_stock_threshold,price,currency_code").eq("company_id",companyId).order("name"),
       supabase.from("company_members").select("user_id").eq("company_id",companyId),
       supabase.from("competitor_profiles").select("id,name,category").eq("company_id",companyId).order("created_at",{ascending:false}),
@@ -130,8 +152,10 @@ function BusinessToolsPage() {
       supabase.from("company_properties").select("id,listing_number,title,property_type,listing_type,address,area_m2,bedrooms,price,currency_code,status,details").eq("company_id",companyId).order("created_at",{ascending:false}).limit(100),
       supabase.from("company_courses").select("id,title,description,trainer_name,starts_on,ends_on,fee,currency_code,capacity,status").eq("company_id",companyId).order("created_at",{ascending:false}).limit(100),
       supabase.from("company_course_enrollments").select("id,course_id,student_name,phone,status,paid_amount").eq("company_id",companyId).order("created_at",{ascending:false}).limit(200),
+      supabase.from("company_hotel_bookings").select("id,booking_number,guest_name,guest_phone,room_label,check_in,check_out,guest_count,nightly_rate,currency_code,status,notes").eq("company_id",companyId).order("check_in",{ascending:true}).limit(150),
+      supabase.from("company_gym_memberships").select("id,membership_number,member_name,phone,plan_name,starts_on,ends_on,fee,paid_amount,currency_code,status,notes").eq("company_id",companyId).order("ends_on",{ascending:true}).limit(200),
     ]);
-    const firstError = p.error || m.error || c.error || ob.error || co.error || d.error || pm.error || re.error || ap.error || jobs.error || units.error || propertyRows.error || courseRows.error || enrollmentRows.error;
+    const firstError = p.error || m.error || c.error || ob.error || co.error || d.error || pm.error || re.error || ap.error || jobs.error || units.error || propertyRows.error || courseRows.error || enrollmentRows.error || hotelRows.error || gymRows.error;
     if (firstError) { setError(firstError.message); return; }
     setProducts((p.data ?? []) as Product[]);
     setCompetitors((c.data ?? []) as Competitor[]);
@@ -145,10 +169,14 @@ function BusinessToolsPage() {
     setProperties((propertyRows.data ?? []) as PropertyListing[]);
     setCourses((courseRows.data ?? []) as Course[]);
     setEnrollments((enrollmentRows.data ?? []) as Enrollment[]);
+    setHotelBookings((hotelRows.data ?? []) as HotelBooking[]);
+    setGymMemberships((gymRows.data ?? []) as GymMembership[]);
     setAppointmentEnabled((units.data ?? []).some((unit) => ["beauty","healthcare","education","sports_entertainment","hospitality_tourism","automotive","daily_services","real_estate"].includes(unit.category_code)));
     setJobsEnabled((units.data ?? []).some((unit) => ["automotive","electronics","daily_services","construction","professional_services","real_estate"].includes(unit.category_code)));
     setPropertyEnabled((units.data ?? []).some((unit) => unit.category_code==="real_estate"));
     setCourseEnabled((units.data ?? []).some((unit) => unit.category_code==="education"));
+    setHotelEnabled((units.data ?? []).some((unit) => unit.category_code==="hospitality_tourism"));
+    setGymEnabled((units.data ?? []).some((unit) => unit.category_code==="sports_entertainment"));
     const ids=(m.data ?? []).map(x=>x.user_id);
     if(ids.length){
       const {data:profiles,error:profileError}=await supabase.from("profiles").select("id,display_name").in("id",ids);
@@ -247,6 +275,35 @@ function BusinessToolsPage() {
     const {error:e2}=await supabase.from("company_course_enrollments").insert({company_id:membership.companyId,course_id:enrollCourse,student_name:studentName.trim(),phone:studentPhone.trim()||null});
     if(e2)setError(e2.message);else{setStudentName("");setStudentPhone("");setNotice("تم تسجيل المتدرب بالدورة.");await load();}
     setBusy(false);
+  }
+  async function createHotelBooking(e:React.FormEvent){
+    e.preventDefault();if(!membership||!user||!canOperate)return;
+    const guests=Number(hotelGuests),rate=Number(hotelRate);
+    if(hotelGuest.trim().length<2||hotelRoom.trim().length<1||!hotelCheckIn||!hotelCheckOut||hotelCheckOut<=hotelCheckIn||!Number.isInteger(guests)||guests<1||guests>30||!Number.isFinite(rate)||rate<0){setError("تحقق من اسم النزيل ورقم الغرفة وتواريخ الحجز وعدد النزلاء والسعر.");return;}
+    setBusy(true);setError("");setNotice("");
+    const {error:e2}=await supabase.from("company_hotel_bookings").insert({company_id:membership.companyId,created_by:user.id,guest_name:hotelGuest.trim(),guest_phone:hotelPhone.trim()||null,room_label:hotelRoom.trim(),check_in:hotelCheckIn,check_out:hotelCheckOut,guest_count:guests,nightly_rate:rate,notes:hotelNotes.trim()});
+    if(e2)setError(e2.code==="23P01"?"الغرفة محجوزة بالفعل خلال هذه المدة. اختر غرفة أو تاريخاً آخر.":e2.message);
+    else{setHotelGuest("");setHotelPhone("");setHotelRoom("");setHotelCheckIn("");setHotelCheckOut("");setHotelGuests("1");setHotelRate("0");setHotelNotes("");setNotice("تم تسجيل حجز الفندق.");await load();}
+    setBusy(false);
+  }
+  async function updateHotelBooking(item:HotelBooking,status:string){
+    if(!membership||!canOperate)return;setBusy(true);setError("");setNotice("");
+    const {error:e2}=await supabase.from("company_hotel_bookings").update({status,updated_at:new Date().toISOString()}).eq("company_id",membership.companyId).eq("id",item.id);
+    if(e2)setError(e2.message);else{setNotice("تم تحديث حالة الحجز.");await load();}setBusy(false);
+  }
+  async function createGymMembership(e:React.FormEvent){
+    e.preventDefault();if(!membership||!user||!canOperate)return;
+    const fee=Number(gymFee),paid=Number(gymPaid);
+    if(gymName.trim().length<2||gymPlan.trim().length<2||!gymStart||!gymEnd||gymEnd<gymStart||!Number.isFinite(fee)||fee<0||!Number.isFinite(paid)||paid<0||paid>fee){setError("تحقق من اسم المشترك والخطة والتواريخ والمبلغ المدفوع.");return;}
+    setBusy(true);setError("");setNotice("");
+    const {error:e2}=await supabase.from("company_gym_memberships").insert({company_id:membership.companyId,created_by:user.id,member_name:gymName.trim(),phone:gymPhone.trim()||null,plan_name:gymPlan.trim(),starts_on:gymStart,ends_on:gymEnd,fee,paid_amount:paid,notes:gymNotes.trim()});
+    if(e2)setError(e2.message);else{setGymName("");setGymPhone("");setGymPlan("");setGymStart("");setGymEnd("");setGymFee("0");setGymPaid("0");setGymNotes("");setNotice("تم تسجيل اشتراك النادي.");await load();}
+    setBusy(false);
+  }
+  async function updateGymMembership(item:GymMembership,status:string){
+    if(!membership||!canOperate)return;setBusy(true);setError("");setNotice("");
+    const {error:e2}=await supabase.from("company_gym_memberships").update({status,updated_at:new Date().toISOString()}).eq("company_id",membership.companyId).eq("id",item.id);
+    if(e2)setError(e2.message);else{setNotice("تم تحديث حالة الاشتراك.");await load();}setBusy(false);
   }
   async function stockSubmit(e:React.FormEvent){
     e.preventDefault();if(!membership)return;
@@ -372,6 +429,48 @@ function BusinessToolsPage() {
         <button disabled={busy} className={btn+" sm:col-span-2"}>＋ إضافة عقار</button>
       </form>}
       <div className="mt-4 space-y-2">{properties.map(item=><div key={item.id} className="rounded-xl border p-3"><div className="flex flex-wrap justify-between gap-2"><strong className="text-sm">#{item.listing_number} · {item.title}</strong><Pill tone={item.status==="available"?"success":item.status==="sold"||item.status==="rented"?"muted":"warning"}>{item.status==="available"?"متاح":item.status==="reserved"?"محجوز":item.status==="sold"?"مباع":item.status==="rented"?"مؤجر":"موقوف"}</Pill></div><p className="mt-1 text-xs text-muted-foreground">{item.address} · {item.listing_type==="sale"?"بيع":"إيجار"} · {item.area_m2?Number(item.area_m2).toLocaleString("ar-IQ")+" م²":"المساحة غير محددة"}</p><p className="mt-2 font-semibold">{money(item.price,item.currency_code)}</p>{item.details&&<p className="mt-1 text-xs text-muted-foreground">{item.details}</p>}{canOperate&&<select value={item.status} onChange={e=>void updatePropertyStatus(item,e.target.value)} className={field+" mt-2"}><option value="available">متاح</option><option value="reserved">محجوز</option><option value="sold">مباع</option><option value="rented">مؤجر</option><option value="inactive">موقوف</option></select>}</div>)}{!properties.length&&<p className="py-4 text-center text-xs text-muted-foreground">لا توجد عقارات مسجلة بعد.</p>}</div>
+    </Card>}
+    {hotelEnabled&&<Card>
+      <SectionTitle title="حجوزات الفندق والغرف" hint="تسجيل النزلاء ومواعيد الدخول والخروج ومنع حجز الغرفة مرتين بالتواريخ المتداخلة"/>
+      {canOperate&&<form onSubmit={createHotelBooking} className="grid gap-2 sm:grid-cols-2">
+        <input required minLength={2} value={hotelGuest} onChange={e=>setHotelGuest(e.target.value)} placeholder="اسم النزيل" className={field}/>
+        <input value={hotelPhone} onChange={e=>setHotelPhone(e.target.value)} placeholder="رقم الهاتف" className={field}/>
+        <input required value={hotelRoom} onChange={e=>setHotelRoom(e.target.value)} placeholder="رقم أو اسم الغرفة" className={field}/>
+        <input required type="number" min="1" max="30" step="1" value={hotelGuests} onChange={e=>setHotelGuests(e.target.value)} placeholder="عدد النزلاء" className={field}/>
+        <label className="space-y-1 text-xs text-muted-foreground">تاريخ الدخول<input required type="date" value={hotelCheckIn} onChange={e=>setHotelCheckIn(e.target.value)} className={field}/></label>
+        <label className="space-y-1 text-xs text-muted-foreground">تاريخ الخروج<input required type="date" value={hotelCheckOut} onChange={e=>setHotelCheckOut(e.target.value)} className={field}/></label>
+        <input type="number" min="0" step="0.01" value={hotelRate} onChange={e=>setHotelRate(e.target.value)} placeholder="سعر الليلة" className={field}/>
+        <textarea value={hotelNotes} onChange={e=>setHotelNotes(e.target.value)} placeholder="ملاحظات الحجز" rows={2} className={field}/>
+        <button disabled={busy} className={btn+" sm:col-span-2"}>＋ تسجيل حجز</button>
+      </form>}
+      <div className="mt-4 space-y-2">{hotelBookings.map(item=><div key={item.id} className="rounded-xl border p-3">
+        <div className="flex flex-wrap justify-between gap-2"><strong className="text-sm">حجز #{item.booking_number} · {item.guest_name}</strong><Pill tone={item.status==="checked_in"?"success":item.status==="cancelled"||item.status==="checked_out"?"muted":"warning"}>{item.status==="pending"?"بانتظار التأكيد":item.status==="confirmed"?"مؤكد":item.status==="checked_in"?"دخل الفندق":item.status==="checked_out"?"غادر الفندق":item.status==="cancelled"?"ملغي":"لم يحضر"}</Pill></div>
+        <p className="mt-1 text-xs text-muted-foreground">الغرفة {item.room_label} · {item.check_in} إلى {item.check_out} · {item.guest_count} نزيل</p>
+        <p className="mt-1 text-xs">سعر الليلة: {money(item.nightly_rate,item.currency_code)}{item.guest_phone?" · "+item.guest_phone:""}</p>
+        {item.notes&&<p className="mt-1 text-xs text-muted-foreground">{item.notes}</p>}
+        {canOperate&&<select value={item.status} onChange={e=>void updateHotelBooking(item,e.target.value)} className={field+" mt-2"}><option value="pending">بانتظار التأكيد</option><option value="confirmed">مؤكد</option><option value="checked_in">دخل الفندق</option><option value="checked_out">غادر الفندق</option><option value="cancelled">ملغي</option><option value="no_show">لم يحضر</option></select>}
+      </div>)}{!hotelBookings.length&&<p className="py-4 text-center text-xs text-muted-foreground">لا توجد حجوزات فندقية بعد.</p>}</div>
+    </Card>}
+    {gymEnabled&&<Card>
+      <SectionTitle title="اشتراكات النادي الرياضي" hint="إدارة المشتركين والخطط والمدفوعات وفترات الاشتراك"/>
+      {canOperate&&<form onSubmit={createGymMembership} className="grid gap-2 sm:grid-cols-2">
+        <input required minLength={2} value={gymName} onChange={e=>setGymName(e.target.value)} placeholder="اسم المشترك" className={field}/>
+        <input value={gymPhone} onChange={e=>setGymPhone(e.target.value)} placeholder="رقم الهاتف" className={field}/>
+        <input required minLength={2} value={gymPlan} onChange={e=>setGymPlan(e.target.value)} placeholder="الخطة (شهري، 3 أشهر...)" className={field}/>
+        <label className="space-y-1 text-xs text-muted-foreground">بداية الاشتراك<input required type="date" value={gymStart} onChange={e=>setGymStart(e.target.value)} className={field}/></label>
+        <label className="space-y-1 text-xs text-muted-foreground">نهاية الاشتراك<input required type="date" value={gymEnd} onChange={e=>setGymEnd(e.target.value)} className={field}/></label>
+        <input type="number" min="0" step="0.01" value={gymFee} onChange={e=>setGymFee(e.target.value)} placeholder="قيمة الاشتراك" className={field}/>
+        <input type="number" min="0" step="0.01" value={gymPaid} onChange={e=>setGymPaid(e.target.value)} placeholder="المبلغ المدفوع" className={field}/>
+        <textarea value={gymNotes} onChange={e=>setGymNotes(e.target.value)} placeholder="ملاحظات" rows={2} className={field}/>
+        <button disabled={busy} className={btn+" sm:col-span-2"}>＋ إضافة مشترك</button>
+      </form>}
+      <div className="mt-4 space-y-2">{gymMemberships.map(item=><div key={item.id} className="rounded-xl border p-3">
+        <div className="flex flex-wrap justify-between gap-2"><strong className="text-sm">اشتراك #{item.membership_number} · {item.member_name}</strong><Pill tone={item.status==="active"?"success":item.status==="cancelled"?"muted":"warning"}>{item.status==="active"?"فعال":item.status==="frozen"?"مجمّد":item.status==="expired"?"منتهي":"ملغي"}</Pill></div>
+        <p className="mt-1 text-xs text-muted-foreground">{item.plan_name} · {item.starts_on} إلى {item.ends_on}{item.phone?" · "+item.phone:""}</p>
+        <p className="mt-1 text-xs">الرسوم: {money(item.fee,item.currency_code)} · المدفوع: {money(item.paid_amount,item.currency_code)} · المتبقي: {money(Math.max(0,item.fee-item.paid_amount),item.currency_code)}</p>
+        {item.notes&&<p className="mt-1 text-xs text-muted-foreground">{item.notes}</p>}
+        {canOperate&&<select value={item.status} onChange={e=>void updateGymMembership(item,e.target.value)} className={field+" mt-2"}><option value="active">فعال</option><option value="frozen">مجمّد</option><option value="expired">منتهي</option><option value="cancelled">ملغي</option></select>}
+      </div>)}{!gymMemberships.length&&<p className="py-4 text-center text-xs text-muted-foreground">لا توجد اشتراكات مسجلة بعد.</p>}</div>
     </Card>}
     {courseEnabled&&<Card>
       <SectionTitle title="الدورات والتسجيل" hint="إدارة الدورات التدريبية وقوائم المتدربين"/>
