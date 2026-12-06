@@ -294,15 +294,15 @@ function AttendancePage() {
       <div className="relative mt-7 flex flex-col items-center gap-3">
         <button type="button" disabled={busy || loading || Boolean(todayRecord?.check_out_at) || (!isElectronic && !openRecord && !activeSites.length) || (!isElectronic && !openRecord && !selectedSite)}
           onClick={() => void punch(openRecord ? "out" : "in")}
-          className={`group relative grid size-40 place-items-center rounded-full border-[6px] border-white/20 bg-gradient-to-br from-cyan-300 via-teal-400 to-violet-500 p-2 text-center shadow-[0_0_0_10px_rgba(34,211,238,.08),0_18px_55px_rgba(20,184,166,.28)] transition duration-300 hover:scale-[1.03] hover:shadow-[0_0_0_14px_rgba(34,211,238,.12),0_22px_65px_rgba(20,184,166,.38)] active:scale-95 disabled:cursor-not-allowed disabled:opacity-50 sm:size-44`}>
-          <span className="grid size-full place-items-center rounded-full border border-white/30 bg-slate-950/75 backdrop-blur-sm">
+          className={`group relative grid size-40 place-items-center rounded-full border-[6px] border-white bg-gradient-to-br from-emerald-500 via-emerald-400 to-white p-2 text-center shadow-[0_0_0_10px_rgba(16,185,129,.10),0_18px_55px_rgba(16,185,129,.24)] transition duration-300 hover:scale-[1.03] hover:shadow-[0_0_0_14px_rgba(16,185,129,.14),0_22px_65px_rgba(16,185,129,.32)] active:scale-95 disabled:cursor-not-allowed disabled:opacity-50 sm:size-44`}>
+          <span className="grid size-full place-items-center rounded-full border border-emerald-100 bg-white">
             <span className="flex flex-col items-center gap-1">
               <span className="text-5xl leading-none drop-shadow-md">🫆</span>
-              <span className="text-base font-black text-white">{openRecord ? "بصمة خروج" : todayRecord?.check_out_at ? "اكتمل الدوام" : "بصمة دخول"}</span>
-              <span className="text-[10px] font-semibold text-cyan-100">{openRecord ? "اضغط لإنهاء الدوام" : todayRecord?.check_out_at ? "تم تسجيل الدخول والخروج" : "اضغط لتسجيل الحضور"}</span>
+              <span className="text-base font-black text-emerald-800">{openRecord ? "بصمة خروج" : todayRecord?.check_out_at ? "اكتمل الدوام" : "بصمة دخول"}</span>
+              <span className="text-[10px] font-semibold text-emerald-700">{openRecord ? "اضغط لإنهاء الدوام" : todayRecord?.check_out_at ? "تم تسجيل الدخول والخروج" : "اضغط لتسجيل الحضور"}</span>
             </span>
           </span>
-          {!busy && !todayRecord?.check_out_at && <span className="pointer-events-none absolute -inset-2 rounded-full border border-cyan-200/30 animate-pulse" />}
+          {!busy && !todayRecord?.check_out_at && <span className="pointer-events-none absolute -inset-2 rounded-full border border-emerald-200/70 animate-pulse" />}
         </button>
         <p className="text-xs font-semibold text-cyan-100/90">{busy ? "جارٍ تسجيل البصمة..." : todayRecord?.check_out_at ? "تم إكمال بصمتَي اليوم" : openRecord ? "أنت مسجل حضور — الزر الآن للخروج" : "زر واحد يتبدل تلقائياً بين الدخول والخروج"}</p>
       </div>
