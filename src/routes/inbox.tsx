@@ -189,7 +189,7 @@ function InboxPage() {
   }
 
   async function dispatchQuote(quote: RestaurantQuote) {
-    if (!membership || quote.status !== "confirmed" || dispatchingQuote) return;
+    if (!isRestaurant || !membership || quote.status !== "confirmed" || dispatchingQuote) return;
     setDispatchingQuote(quote.id); setError(""); setNotice("");
     const { data, error: dispatchError } = await supabase.rpc("dispatch_confirmed_restaurant_quote", { p_quote_id: quote.id });
     if (dispatchError) setError(getArabicErrorMessage(dispatchError));
