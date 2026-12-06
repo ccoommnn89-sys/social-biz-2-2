@@ -33,5 +33,5 @@ use the editor.
 - App shell (sidebar, mobile drawer, role switcher) lives in src/components/app/app-shell.tsx and wraps <Outlet /> in __root.tsx; why: one layout for every page.
 - UI is Arabic RTL (dir="rtl" on html); use logical classes (ps/pe/start/end); why: matches v1 visual reference.
 - All demo content comes from src/lib/demo-data.ts; why: keeps sample data in one place until real integrations exist.
-- Role (manager/supervisor/agent) is client-side simulated state in src/lib/role.tsx; it is not real access control.
+- Role (manager/supervisor/agent) is loaded from the authenticated user's `company_members` membership through `src/lib/auth.tsx` and exposed by `src/lib/role.tsx`. The UI role is for presentation only: every privileged operation must also be enforced by Supabase RLS policies or server-side RPC/Edge Function checks; never treat hidden UI controls as authorization.
 - Each page sets its title via pageHead() from src/lib/seo.ts.
