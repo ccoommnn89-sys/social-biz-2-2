@@ -19,7 +19,7 @@ const groups: { label: string; items: { to: NavPath; label: string; icon: typeof
     { to: "/customers", label: "إدارة الزبائن", icon: Users, moduleKey: "customers" },
     { to: "/sales", label: "مسار المبيعات", icon: BarChart3, moduleKey: "sales" },
     { to: "/orders", label: "الطلبات والمبيعات", icon: ShoppingCart, moduleKey: "orders" },
-    { to: "/inbox", label: "صندوق الرسائل الموحّد", icon: Inbox, moduleKey: "inbox" },
+    { to: "/inbox", label: "الرسائل", icon: Inbox, moduleKey: "inbox" },
     { to: "/handoff", label: "تحويل المساعد الذكي", icon: Bot, moduleKey: "inbox" },
     { to: "/moderation", label: "مراجعة التعليقات", icon: MessageSquareWarning, moduleKey: "content" },
     { to: "/content", label: "المحتوى والجدولة", icon: CalendarClock, moduleKey: "content" },
@@ -35,9 +35,6 @@ const groups: { label: string; items: { to: NavPath; label: string; icon: typeof
     { to: "/tickets", label: "الشكاوى والتذاكر", icon: Headset },
     { to: "/audit", label: "سجل المراقبة", icon: ShieldCheck, managerOnly: true },
     { to: "/reports", label: "التقارير", icon: BarChart3, moduleKey: "reports" },
-  ]},
-  { label: "المالية", items: [
-    { to: "/debts", label: "الذمم", icon: Package, moduleKey: "debts" },
   ]},
   { label: "الشركات والإعدادات", items: [
     { to: "/companies", label: "مساحات الشركات", icon: Building2 },
