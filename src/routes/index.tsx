@@ -1,4 +1,5 @@
 import { createFileRoute,Link } from "@tanstack/react-router";
+import { getArabicErrorMessage } from "@/lib/error-messages";
 import { useCallback,useEffect,useState } from "react";
 import { Card,Page,PageHeader,PlatformBadge,Pill,SectionTitle,Stat,Hero } from "@/components/app/ui";
 import { roleLabels,useRole } from "@/lib/role";
@@ -21,7 +22,7 @@ function Dashboard(){
  const load=useCallback(async()=>{
   if(!membership)return;
   const {data,error:err}=await supabase.from("conversations").select("id,customer_name,platform,status,last_message_at").eq("company_id",membership.companyId).order("last_message_at",{ascending:false}).limit(100);
-  if(err){setError(err.message);setLoading(false);return;}
+  if(err){setError(getArabicErrorMessage(err));setLoading(false);return;}
   const rows=(data??[]) as Conversation[];setItems(rows.slice(0,6));setCounts({open:rows.filter(x=>x.status!=="closed").length,ai:rows.filter(x=>x.status==="ai").length,waiting:rows.filter(x=>x.status==="waiting").length,closed:rows.filter(x=>x.status==="closed").length});setLoading(false);
  },[membership]);
  const loadAttendance=useCallback(async()=>{
