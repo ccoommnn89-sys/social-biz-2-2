@@ -1,4 +1,5 @@
 import { createFileRoute } from "@tanstack/react-router";
+import { getArabicErrorMessage } from "@/lib/error-messages";
 import { useCallback,useEffect,useState } from "react";
 import { Bot,User,RefreshCw } from "lucide-react";
 import { Card,Page,PageHeader,PlatformBadge,Pill,SectionTitle,Stat } from "@/components/app/ui";
@@ -18,7 +19,7 @@ function HandoffPage(){
   let q=supabase.from("conversations").select("id,customer_name,platform,status,assigned_to,last_message_at").eq("company_id",membership.companyId).in("status",["waiting","ai"]).order("last_message_at",{ascending:false});
   if(role==="agent"&&user)q=q.eq("assigned_to",user.id);
   const {data,error:err}=await q;
-  if(err)setError(err.message);else setItems((data??[]) as Item[]);
+  if(err)setError(getArabicErrorMessage(err));else setItems((data??[]) as Item[]);
   setLoading(false);
  },[membership,role,user]);
  useEffect(()=>{void load()},[load]);
@@ -26,10 +27,10 @@ function HandoffPage(){
   if(!user)return;setError("");setNotice("");
   if(role==="agent"){
    const {data,error:err}=await supabase.rpc("claim_conversation",{target_conversation:item.id});
-   if(err)setError(err.message);else if(!data)setError("المحادثة لم تعد متاحة للاستلام.");else setNotice("تم استلام المحادثة.");
+   if(err)setError(getArabicErrorMessage(err));else if(!data)setError("المحادثة لم تعد متاحة للاستلام.");else setNotice("تم استلام المحادثة.");
   }else{
    const {error:err}=await supabase.from("conversations").update({assigned_to:user.id,status:"human"}).eq("id",item.id);
-   if(err)setError(err.message);else setNotice("تم إسناد المحادثة إلى حسابك.");
+   if(err)setError(getArabicErrorMessage(err));else setNotice("تم إسناد المحادثة إلى حسابك.");
   }
   await load();
  }
