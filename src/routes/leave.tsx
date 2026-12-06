@@ -1,4 +1,5 @@
 import { createFileRoute } from "@tanstack/react-router";
+import { getArabicErrorMessage } from "@/lib/error-messages";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { Card, Page, PageHeader, Pill, SectionTitle } from "@/components/app/ui";
 import { useAuth } from "@/lib/auth";
@@ -75,7 +76,7 @@ function LeavePage() {
       .order("created_at", { ascending: false })
       .limit(200);
     if (queryError) {
-      setError(queryError.message);
+      setError(getArabicErrorMessage(queryError));
       setLoading(false);
       return;
     }
@@ -84,7 +85,7 @@ function LeavePage() {
     const { data: profiles, error: profileError } = ids.length
       ? await supabase.from("profiles").select("id,display_name").in("id", ids)
       : { data: [], error: null };
-    if (profileError) setError(profileError.message);
+    if (profileError) setError(getArabicErrorMessage(profileError));
     setRequests(rows.map((item) => ({
       ...item,
       employee_name: profiles?.find((profile) => profile.id === item.user_id)?.display_name
@@ -119,7 +120,7 @@ function LeavePage() {
       leave_type: leaveType,
       reason: reason.trim(),
     });
-    if (insertError) setError(insertError.message);
+    if (insertError) setError(getArabicErrorMessage(insertError));
     else {
       await recordAudit(membership.companyId, "إرسال طلب إجازة", "leave_request");
       setStartDate("");
@@ -137,7 +138,7 @@ function LeavePage() {
     const { error: reviewError } = await supabase.rpc("supervisor_review_leave_request", {
       p_request_id: item.id, p_recommendation: recommendation, p_note: reviewNote.trim(),
     });
-    if (reviewError) setError(reviewError.message);
+    if (reviewError) setError(getArabicErrorMessage(reviewError));
     else {
       await recordAudit(membership.companyId, recommendation ? "رفع إجازة بتوصية المشرف" : "رفع إجازة دون توصية المشرف", "leave_request", item.id);
       setReviewNote(""); setNotice("تم رفع الطلب إلى المدير، والقرار النهائي بيده."); await load();
@@ -151,7 +152,7 @@ function LeavePage() {
     const { error: decisionError } = await supabase.rpc("manager_decide_leave_request", {
       p_request_id: item.id, p_approved: approved, p_note: reviewNote.trim(),
     });
-    if (decisionError) setError(decisionError.message);
+    if (decisionError) setError(getArabicErrorMessage(decisionError));
     else {
       await recordAudit(membership.companyId, approved ? "قرار المدير بالموافقة على إجازة" : "قرار المدير برفض إجازة", "leave_request", item.id);
       setReviewNote(""); setNotice(approved ? "صدر قرار المدير بالموافقة النهائية على الإجازة." : "صدر قرار المدير برفض الإجازة."); await load();
