@@ -55,7 +55,7 @@ export function AuthGate({children}:{children:ReactNode}){
    <p className="mt-1 text-center text-xs font-semibold text-muted-foreground">{t("بيزورا · إدارة أعمالك من مكان واحد")}</p>
    <h1 className="mt-2 text-center text-xl font-bold">{workspaceOnly?t("أنشئ مساحة شركتك"):mode==="signup"?t("إنشاء حساب المدير"):t("تسجيل الدخول")}</h1>
    <p className="mt-2 text-center text-xs leading-6 text-muted-foreground">{t("كل شخص يدخل بحسابه وصلاحياته الحقيقية المحفوظة في النظام.")}</p>
-   {!workspaceOnly&&mode==="login"&&<div className="mt-5 grid grid-cols-2 gap-2 sm:grid-cols-4">{roles.map(item=><button key={`${item.id}-${item.employeeType??"role"}`} type="button" onClick={()=>{setRole(item.id);setEmployeeType(item.employeeType??"onsite");setError("");}} className={`rounded-2xl border p-3 text-center transition ${role===item.id&&(item.id!=="agent"||employeeType===item.employeeType)?"border-primary bg-primary/5":"bg-background hover:bg-muted"}`}>
+   {!workspaceOnly&&mode==="login"&&<div className="mt-5 grid grid-cols-2 gap-2 sm:grid-cols-4">{roles.map(item=><button key={`${item.id}-${item.employeeType??"role"}`} type="button" onClick={()=>{setRole(item.id);setEmployeeType(item.employeeType??"onsite");setError("");}} className={`rounded-2xl border p-3 text-center shadow-sm transition-all duration-200 hover:-translate-y-0.5 hover:shadow-md ${role===item.id&&(item.id!=="agent"||employeeType===item.employeeType)?"border-primary bg-primary/5 ring-1 ring-primary/20":"bg-background hover:bg-muted"}`}>
     <item.icon className={`mx-auto size-5 ${role===item.id&&(item.id!=="agent"||employeeType===item.employeeType)?"text-primary":"text-muted-foreground"}`}/><span className="mt-2 block text-xs font-bold">{t(item.title)}</span><span className="mt-1 hidden text-[10px] leading-4 text-muted-foreground sm:block">{t(item.detail)}</span>
    </button>)}</div>}
    <form onSubmit={submit} className="mt-5 space-y-3">
@@ -70,9 +70,9 @@ export function AuthGate({children}:{children:ReactNode}){
     </>}
     {error&&<p role="alert" className="rounded-xl bg-destructive/10 px-3 py-2 text-xs text-destructive">{error}</p>}
     {notice&&<p role="status" className="rounded-xl bg-success-soft px-3 py-2 text-xs leading-6 text-success">{notice}</p>}
-    <button disabled={busy} className="w-full rounded-xl bg-primary px-4 py-3 text-sm font-bold text-primary-foreground disabled:opacity-60">{busy?"جارٍ التنفيذ...":workspaceOnly?"إنشاء مساحة الشركة":mode==="signup"?t("إنشاء حساب المدير"):t("تسجيل الدخول")}</button>
+    <button disabled={busy} className="w-full rounded-xl border border-primary/15 bg-primary px-4 py-3 text-sm font-bold text-primary-foreground shadow-sm transition-all duration-200 hover:-translate-y-0.5 hover:shadow-md active:scale-[0.99] disabled:opacity-60">{busy?"جارٍ التنفيذ...":workspaceOnly?"إنشاء مساحة الشركة":mode==="signup"?t("إنشاء حساب المدير"):t("تسجيل الدخول")}</button>
    </form>
-   {!user&&<button type="button" onClick={()=>{setMode(mode==="signup"?"login":"signup");setError("");setNotice("");}} className="mt-4 w-full py-2 text-xs font-semibold text-primary">{mode==="signup"?"عندي حساب — تسجيل الدخول":"إنشاء حساب مدير جديد"}</button>}
+   {!user&&<button type="button" onClick={()=>{setMode(mode==="signup"?"login":"signup");setError("");setNotice("");}} className="mt-4 w-full rounded-xl border border-border bg-background py-2.5 text-xs font-semibold text-primary shadow-sm transition-all hover:bg-muted hover:shadow-md">{mode==="signup"?"عندي حساب — تسجيل الدخول":"إنشاء حساب مدير جديد"}</button>}
    <p className="mt-5 text-center text-[11px] leading-5 text-muted-foreground">اختيار نوع الدخول لا يمنح صلاحيات إضافية؛ النظام يتحقق من دور الحساب المسجل.</p>
   </section>
  </main>;
