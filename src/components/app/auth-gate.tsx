@@ -86,8 +86,8 @@ export function AuthGate({children}:{children:ReactNode}){
  return <main dir={direction} className="grid min-h-screen place-items-center bg-background px-4 py-10">
   <section className="w-full max-w-md rounded-3xl border bg-card p-6 shadow-card sm:p-8">
    <div className="mb-3 flex justify-end"><LanguageSwitcher/></div><div className="mx-auto grid size-16 place-items-center overflow-hidden rounded-2xl bg-hero p-1 shadow-sm"><img src="/bizora-logo.svg" alt="BIZORA" className="size-full object-contain" /></div>
-   <p dir="ltr" className="mt-4 text-center text-lg font-extrabold tracking-wide">BIZORA</p>
-   <p className="mt-1 text-center text-xs font-semibold text-muted-foreground">{t("بيزورا · إدارة أعمالك من مكان واحد")}</p>
+   <p className="mt-4 text-center text-lg font-extrabold">مدارك للاعمال</p>
+   <p dir="ltr" className="mt-1 text-center text-xs font-bold tracking-wider text-muted-foreground">MADARIK BUSINESS</p>
    <h1 className="mt-2 text-center text-xl font-bold">{workspaceOnly?t("أنشئ مساحة شركتك"):mode==="signup"?t("إنشاء حساب المدير"):t("تسجيل الدخول")}</h1>
    <p className="mt-2 text-center text-xs leading-6 text-muted-foreground">{t("كل شخص يدخل بحسابه وصلاحياته الحقيقية المحفوظة في النظام.")}</p>
    {!workspaceOnly&&mode==="login"&&<div className="mt-5 grid grid-cols-2 gap-2 sm:grid-cols-4">{roles.map(item=><button key={`${item.id}-${item.employeeType??"role"}`} type="button" onClick={()=>{setRole(item.id);setEmployeeType(item.employeeType??"onsite");setError("");}} className={`rounded-2xl border p-3 text-center shadow-sm transition-all duration-200 hover:-translate-y-0.5 hover:shadow-md ${role===item.id&&(item.id!=="agent"||employeeType===item.employeeType)?"border-primary bg-primary/5 ring-1 ring-primary/20":"bg-background hover:bg-muted"}`}>
