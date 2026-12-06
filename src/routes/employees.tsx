@@ -1,4 +1,5 @@
 import { createFileRoute } from "@tanstack/react-router";
+import { getArabicErrorMessage } from "@/lib/error-messages";
 import { useEffect, useMemo, useState } from "react";
 import { Card, Page, PageHeader } from "@/components/app/ui";
 import { useAuth } from "@/lib/auth";
@@ -51,7 +52,7 @@ function AddEmployeePage() {
   async function loadCounts() {
     if (!membership) return;
     const { data, error: e } = await supabase.from("company_members").select("role").eq("company_id", membership.companyId);
-    if (e) { setError(e.message); return; }
+    if (e) { setError(getArabicErrorMessage(e)); return; }
     const rows = data ?? [];
     setCounts({ employees: rows.filter((x) => x.role === "agent").length, supervisors: rows.filter((x) => x.role === "supervisor").length });
   }
@@ -62,7 +63,7 @@ function AddEmployeePage() {
     const { data: memberRows, error: memberError } = await supabase.from("company_members")
       .select("user_id,role,employee_type,created_at").eq("company_id", membership.companyId)
       .in("role", ["agent", "supervisor"]).order("created_at", { ascending: true });
-    if (memberError) { setError(memberError.message); setLoadingDirectory(false); return; }
+    if (memberError) { setError(getArabicErrorMessage(memberError)); setLoadingDirectory(false); return; }
     const ids = (memberRows ?? []).map((x) => x.user_id);
     if (!ids.length) { setMembers([]); setLoadingDirectory(false); return; }
     const [{ data: profiles, error: profileError }, { data: hrRows, error: hrError }] = await Promise.all([
@@ -121,7 +122,7 @@ function AddEmployeePage() {
         body: { companyId: membership.companyId, username: username.trim().toLowerCase(), email: email.trim() || null, password, displayName: name.trim(), role: "agent", employeeType },
       });
       if (invokeError) {
-        let message = invokeError.message;
+        let message = getArabicErrorMessage(invokeError);
         const responseContext = (invokeError as unknown as { context?: Response }).context;
         if (responseContext instanceof Response) {
           try { const payload = await responseContext.clone().json() as { error?: string; message?: string }; message = payload.error || payload.message || message; } catch { /* retain original error */ }
@@ -134,7 +135,7 @@ function AddEmployeePage() {
         await loadCounts();
         if (vaultUnlocked) await loadDirectory();
       }
-    } catch (err) { setError(err instanceof Error ? err.message : "تعذر إكمال إنشاء الحساب."); }
+    } catch (err) { setError(getArabicErrorMessage(err, "تعذر إكمال إنشاء الحساب.")); }
     finally { setBusy(false); }
   }
 
@@ -157,7 +158,7 @@ function AddEmployeePage() {
       const extension = photoFile.type === "image/png" ? "png" : photoFile.type === "image/webp" ? "webp" : "jpg";
       photoPath = `${membership.companyId}/${editing.user_id}/profile.${extension}`;
       const { error: uploadError } = await supabase.storage.from("employee-photos").upload(photoPath, photoFile, { upsert: true, contentType: photoFile.type });
-      if (uploadError) { setError(uploadError.message); setSavingHr(false); return; }
+      if (uploadError) { setError(getArabicErrorMessage(uploadError)); setSavingHr(false); return; }
     }
     const { error: e } = await supabase.from("employee_hr_profiles").upsert({
       company_id: membership.companyId, user_id: editing.user_id, photo_path: photoPath, phone: hr.phone.trim() || null, job_title: hr.job_title.trim() || null,
@@ -166,7 +167,7 @@ function AddEmployeePage() {
       education: hr.education || null, skills: hr.skills || null, manager_notes: hr.manager_notes || null,
       updated_by: (await supabase.auth.getUser()).data.user?.id,
     }, { onConflict: "company_id,user_id" });
-    if (e) setError(e.message);
+    if (e) setError(getArabicErrorMessage(e));
     else { setEditing(null); await loadDirectory(); }
     setSavingHr(false);
   }
