@@ -21,7 +21,7 @@ type Order = {
   payment_status: string; currency_code: string; total_amount: number;
   notes: string | null; assigned_to: string | null; created_by: string; customer_name: string | null; customer_phone: string | null; delivery_address: string | null; fulfillment_type: string; table_label: string | null; kitchen_status: string; created_at: string;
 };
-type DraftItem = { product_id: string; quantity: string };
+type ProductVariant = { id: string; product_id: string; sku: string | null; size_label: string | null; color_label: string | null; price: number; stock_quantity: number; is_active: boolean };\ntype DraftItem = { product_id: string; variant_id: string; quantity: string };
 const statuses = [
   ["new", "جديد", "primary"], ["processing", "قيد التجهيز", "warning"],
   ["ready", "جاهز", "success"], ["completed", "مكتمل", "success"], ["cancelled", "ملغي", "danger"],
@@ -40,14 +40,14 @@ function OrdersPage() {
   const canCreateOrder = canManage || isOnlineAgent;
   const [orders, setOrders] = useState<Order[]>([]);\n  const [isRestaurant, setIsRestaurant] = useState(false);\n  const [fulfillmentType, setFulfillmentType] = useState("delivery");\n  const [tableLabel, setTableLabel] = useState("");
   const [items, setItems] = useState<OrderItem[]>([]);
-  const [products, setProducts] = useState<Product[]>([]);
+  const [products, setProducts] = useState<Product[]>([]);\n  const [productVariants, setProductVariants] = useState<ProductVariant[]>([]);\n  const [isFashion, setIsFashion] = useState(false);
   const [customers, setCustomers] = useState<Customer[]>([]);
   const [members, setMembers] = useState<Member[]>([]);
   const [customerId, setCustomerId] = useState("");
   const [assignedTo, setAssignedTo] = useState("");
   const [currency, setCurrency] = useState("IQD");
   const [notes, setNotes] = useState("");
-  const [draftItems, setDraftItems] = useState<DraftItem[]>([{ product_id: "", quantity: "1" }]);
+  const [draftItems, setDraftItems] = useState<DraftItem[]>([{ product_id: "", variant_id: "", quantity: "1" }]);
   const [search, setSearch] = useState("");
   const [statusFilter, setStatusFilter] = useState("all");
   const [loading, setLoading] = useState(true);
@@ -89,10 +89,12 @@ function OrdersPage() {
       canManage ? supabase.from("products").select("id,name,price,currency_code,is_active").eq("company_id", membership.companyId).eq("is_active", true).order("name") : Promise.resolve({data:[],error:null}),
       canManage ? supabase.from("customers").select("id,full_name,phone").eq("company_id", membership.companyId).order("full_name").limit(500) : Promise.resolve({data:[],error:null}),
       supabase.from("company_members").select("user_id,role,employee_type").eq("company_id", membership.companyId),
-    ]).then(async ([p, c, m]) => {
-      if (p.error || c.error || m.error) { setError(p.error?.message ?? c.error?.message ?? m.error?.message ?? "تعذر تحميل بيانات الطلب"); return; }
+      supabase.from("product_variants").select("id,product_id,sku,size_label,color_label,price,stock_quantity,is_active").eq("company_id", membership.companyId).eq("is_active",true),
+    ]).then(async ([p, c, m, v]) => {
+      if (p.error || c.error || m.error || v.error) { setError(p.error?.message ?? c.error?.message ?? m.error?.message ?? v.error?.message ?? "تعذر تحميل بيانات الطلب"); return; }
       setProducts((p.data ?? []) as Product[]);
       setCustomers((c.data ?? []) as Customer[]);
+      setProductVariants((v.data ?? []) as ProductVariant[]);
       const ids = (m.data ?? []).map((row) => row.user_id);
       if (ids.length) {
         const { data: profiles } = await supabase.from("profiles").select("id,display_name").in("id", ids);
@@ -118,8 +120,9 @@ function OrdersPage() {
   const currencyProducts = products.filter((product) => product.currency_code === currency);
   const draftTotal = draftItems.reduce((sum, item) => {
     const product = products.find((row) => row.id === item.product_id);
+    const variant = productVariants.find((row) => row.id === item.variant_id && row.product_id === item.product_id);
     const quantity = Number(item.quantity);
-    return sum + (product && Number.isFinite(quantity) && quantity > 0 ? Number(product.price) * quantity : 0);
+    return sum + (product && Number.isFinite(quantity) && quantity > 0 ? Number(variant?.price ?? product.price) * quantity : 0);
   }, 0);
   const sum = (code: string) => orders.filter((order) => order.currency_code === code && order.status !== "cancelled")
     .reduce((total, order) => total + Number(order.total_amount), 0);
@@ -128,7 +131,10 @@ function OrdersPage() {
     event.preventDefault();
     if (!membership || !user || !canManage) return;
     const cleanItems = draftItems.filter((item) => item.product_id && Number(item.quantity) > 0)
-      .map((item) => ({ product_id: item.product_id, quantity: Number(item.quantity) }));
+      .map((item) => ({ product_id: item.product_id, quantity: Number(item.quantity), ...(item.variant_id ? { variant_id: item.variant_id } : {}) }));
+    if (isFashion && draftItems.some((item) => item.product_id && productVariants.some((variant) => variant.product_id === item.product_id) && !item.variant_id)) {
+      setError("اختر المقاس أو اللون لكل منتج له متغيرات قبل إنشاء الطلب."); return;
+    }
     if (!cleanItems.length) { setError("أضف منتجاً واحداً على الأقل وحدد الكمية."); return; }
     if (cleanItems.some((item) => !Number.isFinite(item.quantity) || item.quantity <= 0)) { setError("تأكد من كميات المنتجات."); return; }
     setBusy(true); setError(""); setNotice("");
@@ -154,7 +160,7 @@ function OrdersPage() {
         customer_id: customerId || null, item_count: cleanItems.length, currency,
         fulfillment_type: isRestaurant ? fulfillmentType : null,
       });
-      setCustomerId(""); setAssignedTo(""); setNotes(""); setDraftItems([{ product_id: "", quantity: "1" }]);
+      setCustomerId(""); setAssignedTo(""); setNotes(""); setDraftItems([{ product_id: "", variant_id: "", quantity: "1" }]);
       setFulfillmentType("delivery"); setTableLabel("");
       if (serviceDetailsSaved) setNotice("تم إنشاء الطلب وحفظ تفاصيله وحساب مجموعه تلقائياً.");
       await load();
@@ -250,7 +256,7 @@ function OrdersPage() {
             <option value="">بدون إسناد لموظف</option>
             {members.map((member) => <option key={member.user_id} value={member.user_id}>{member.display_name || member.user_id.slice(0, 8)} — {member.role === "manager" ? "مدير" : member.role === "supervisor" ? "مشرف" : "موظف"}</option>)}
           </select>
-          <select value={currency} onChange={(event) => { setCurrency(event.target.value); setDraftItems([{ product_id: "", quantity: "1" }]); }} className="rounded-xl border bg-background px-3 py-3 text-sm">
+          <select value={currency} onChange={(event) => { setCurrency(event.target.value); setDraftItems([{ product_id: "", variant_id: "", quantity: "1" }]); }} className="rounded-xl border bg-background px-3 py-3 text-sm">
             <option value="IQD">دينار عراقي IQD</option><option value="USD">دولار USD</option>
           </select>
           <input value={notes} onChange={(event) => setNotes(event.target.value)} placeholder="ملاحظات الطلب (اختياري)" className="rounded-xl border bg-background px-3 py-3 text-sm" />
@@ -260,14 +266,21 @@ function OrdersPage() {
           {isRestaurant && fulfillmentType === "dine_in" && <input value={tableLabel} onChange={(event) => setTableLabel(event.target.value)} placeholder="رقم أو اسم الطاولة" className="rounded-xl border bg-background px-3 py-3 text-sm" />}
         </div>
         <div className="space-y-2">
-          {draftItems.map((item, index) => <div key={index} className="grid grid-cols-[minmax(0,1fr)_92px_36px] gap-2">
-            <select required value={item.product_id} onChange={(event) => setDraftItems((rows) => rows.map((row, i) => i === index ? { ...row, product_id: event.target.value } : row))} className="min-w-0 rounded-xl border bg-background px-2 py-3 text-sm">
-              <option value="">اختر منتجاً ({currency})</option>
-              {currencyProducts.map((product) => <option key={product.id} value={product.id}>{product.name} — {Number(product.price).toLocaleString("en-US")}</option>)}
-            </select>
-            <input aria-label="الكمية" type="number" min="0.01" step="0.01" required value={item.quantity} onChange={(event) => setDraftItems((rows) => rows.map((row, i) => i === index ? { ...row, quantity: event.target.value } : row))} className="w-full rounded-xl border bg-background px-2 py-3 text-sm" />
-            <button type="button" aria-label="حذف المنتج" disabled={draftItems.length === 1} onClick={() => setDraftItems((rows) => rows.filter((_, i) => i !== index))} className="rounded-xl border text-lg disabled:opacity-30">×</button>
-          </div>)}
+          {draftItems.map((item, index) => {
+            const options = productVariants.filter((variant) => variant.product_id === item.product_id);
+            return <div key={index} className="grid grid-cols-[minmax(0,1fr)_92px_36px] gap-2">
+              <select required value={item.product_id} onChange={(event) => setDraftItems((rows) => rows.map((row, i) => i === index ? { ...row, product_id: event.target.value, variant_id: "" } : row))} className="min-w-0 rounded-xl border bg-background px-2 py-3 text-sm">
+                <option value="">اختر منتجاً ({currency})</option>
+                {currencyProducts.map((product) => <option key={product.id} value={product.id}>{product.name} — {Number(product.price).toLocaleString("en-US")}</option>)}
+              </select>
+              <input aria-label="الكمية" type="number" min="0.01" step="0.01" required value={item.quantity} onChange={(event) => setDraftItems((rows) => rows.map((row, i) => i === index ? { ...row, quantity: event.target.value } : row))} className="w-full rounded-xl border bg-background px-2 py-3 text-sm" />
+              <button type="button" aria-label="حذف المنتج" disabled={draftItems.length === 1} onClick={() => setDraftItems((rows) => rows.filter((_, i) => i !== index))} className="rounded-xl border text-lg disabled:opacity-30">×</button>
+              {isFashion && options.length > 0 && <select required value={item.variant_id} onChange={(event) => setDraftItems((rows) => rows.map((row, i) => i === index ? { ...row, variant_id: event.target.value } : row))} className="min-w-0 rounded-xl border bg-background px-2 py-3 text-sm col-span-3">
+                <option value="">اختر المقاس / اللون</option>
+                {options.map((variant) => <option key={variant.id} value={variant.id}>{[variant.size_label,variant.color_label,variant.sku].filter(Boolean).join(" · ")} — {Number(variant.price).toLocaleString("en-US")} — مخزون {Number(variant.stock_quantity).toLocaleString("en-US")}</option>)}
+              </select>}
+            </div>;
+          })}
           <button type="button" onClick={() => setDraftItems((rows) => [...rows, { product_id: "", quantity: "1" }])} className="rounded-xl border px-3 py-2 text-xs font-semibold">+ إضافة منتج آخر</button>
         </div>
         <div className="flex items-center justify-between rounded-xl bg-secondary/70 px-4 py-3">
