@@ -135,7 +135,7 @@ function BottomNavigation({ path, onMenuClick }: { path: string; onMenuClick: ()
     { to: "/tickets", label: "التذاكر", icon: Ticket, active: path === "/tickets" },
     { to: "/attendance", label: "البصمة", icon: Fingerprint, active: path === "/attendance", featured: true },
     { to: "/debts", label: "الذمم", icon: Package, active: path === "/debts" },
-    { to: "/subscription", label: "الحركات", icon: CreditCard, active: path === "/subscription", purple: true },
+    { to: "/tasks", label: "المهام", icon: ClipboardList, active: path === "/tasks", purple: true },
     { to: "/team-chat", label: "الدردشة", icon: MessageCircle, active: path === "/team-chat" },
   ] as const;
 
