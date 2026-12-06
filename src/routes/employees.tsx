@@ -48,6 +48,9 @@ function AddEmployeePage() {
   const [hr, setHr] = useState({ phone: "", job_title: "", start_date: today, monthly_salary: "", currency_code: "IQD", cv_summary: "", experience: "", education: "", skills: "", manager_notes: "" });
   const [savingHr, setSavingHr] = useState(false);
   const [photoFile, setPhotoFile] = useState<File | null>(null);
+  const [resetTarget, setResetTarget] = useState<Member | null>(null);
+  const [resetPassword, setResetPassword] = useState("");
+  const [resetBusy, setResetBusy] = useState(false);
 
   async function loadCounts() {
     if (!membership) return;
@@ -139,6 +142,31 @@ function AddEmployeePage() {
     finally { setBusy(false); }
   }
 
+  async function resetMemberPassword() {
+    if (!membership || !resetTarget || role !== "manager") return;
+    if (resetPassword.length < 12 || !/[A-Z]/.test(resetPassword) || !/[a-z]/.test(resetPassword) || !/[0-9]/.test(resetPassword) || !/[^A-Za-z0-9]/.test(resetPassword)) {
+      setError("كلمة المرور تحتاج 12 حرفاً على الأقل، وحرفاً كبيراً وصغيراً ورقماً ورمزاً."); return;
+    }
+    setResetBusy(true); setError(""); setNotice("");
+    try {
+      const { data, error: invokeError } = await supabase.functions.invoke("reset-company-member-password", {
+        body: { companyId: membership.companyId, memberUserId: resetTarget.user_id, password: resetPassword },
+      });
+      if (invokeError) {
+        let message = getArabicErrorMessage(invokeError);
+        const responseContext = (invokeError as unknown as { context?: Response }).context;
+        if (responseContext instanceof Response) {
+          try { const payload = await responseContext.clone().json() as { error?: string }; message = payload.error || message; } catch { /* keep original message */ }
+        }
+        throw new Error(message);
+      }
+      if (data?.error) throw new Error(data.error);
+      setNotice(`تم تغيير كلمة مرور ${resetTarget.display_name}. سلّم كلمة المرور الجديدة له بشكل آمن.`);
+      setResetTarget(null); setResetPassword("");
+    } catch (err) { setError(getArabicErrorMessage(err, "تعذر تغيير كلمة مرور العضو.")); }
+    finally { setResetBusy(false); }
+  }
+
   function openEditor(member: Member) {
     setEditing(member);
     setPhotoFile(null);
@@ -216,7 +244,7 @@ function AddEmployeePage() {
                 <p className="mt-1 text-xs text-muted-foreground">{m.role === "supervisor" ? "مشرف" : "موظف"} · {m.employee_type === "electronic" ? "أونلاين" : "حضوري"}</p>
               </div>
             </div>
-            <button onClick={() => openEditor(m)} className="rounded-lg bg-secondary px-3 py-2 text-xs font-semibold">فتح الملف وتعديله</button>
+            <div className="flex flex-wrap gap-2"><button onClick={() => openEditor(m)} className="rounded-lg bg-secondary px-3 py-2 text-xs font-semibold">فتح الملف وتعديله</button><button onClick={() => { setResetTarget(m); setResetPassword(""); setError(""); setNotice(""); }} className="rounded-lg border border-primary/30 px-3 py-2 text-xs font-semibold text-primary">إعادة تعيين كلمة المرور</button></div>
           </div>
           <div className="mt-4 grid grid-cols-2 gap-2 text-xs sm:grid-cols-3">
             <p><span className="text-muted-foreground">الهاتف:</span><br/><b dir="ltr">{m.phone || "غير مسجل"}</b></p>
@@ -230,6 +258,7 @@ function AddEmployeePage() {
       })}</div>}
     </Card>}
 
+    {resetTarget && <div className="fixed inset-0 z-[60] flex items-center justify-center bg-black/50 p-3"><div className="w-full max-w-md rounded-2xl bg-background p-5 shadow-xl"><h2 className="text-lg font-bold">إعادة تعيين كلمة المرور</h2><p className="mt-1 text-xs text-muted-foreground">{resetTarget.display_name} · {resetTarget.role === "supervisor" ? "مشرف" : "موظف"}</p><label className="mt-4 grid gap-1.5 text-xs font-medium">كلمة المرور الجديدة<input type="password" autoComplete="new-password" minLength={12} value={resetPassword} onChange={event=>setResetPassword(event.target.value)} className={inputClass} placeholder="12 حرفاً: كبير وصغير ورقم ورمز"/></label><p className="mt-2 text-[11px] leading-5 text-muted-foreground">بعد الحفظ، أعطِ الموظف كلمة المرور الجديدة عبر وسيلة آمنة. لا يستطيع المدير رؤية كلمة المرور القديمة.</p><div className="mt-4 flex gap-2"><button disabled={resetBusy} onClick={()=>void resetMemberPassword()} className="flex-1 rounded-xl bg-primary px-4 py-3 text-sm font-bold text-primary-foreground disabled:opacity-50">{resetBusy?"جارٍ التغيير...":"حفظ كلمة المرور"}</button><button type="button" onClick={()=>{setResetTarget(null);setResetPassword("");}} className="rounded-xl border px-4 py-3 text-sm">إلغاء</button></div></div></div>}
     {vaultUnlocked && editing && <div className="fixed inset-0 z-50 flex items-center justify-center overflow-y-auto bg-black/50 p-3"><div className="my-auto max-h-[94vh] w-full max-w-2xl overflow-y-auto rounded-2xl bg-background p-4 shadow-xl sm:p-6">
       <div className="flex items-center justify-between gap-3"><div><h2 className="text-lg font-bold">الملف الوظيفي الكامل</h2><p className="text-xs text-muted-foreground">{editing.display_name} · {editing.role === "supervisor" ? "مشرف" : "موظف"}</p></div><button onClick={() => setEditing(null)} className="rounded-lg border px-3 py-2 text-sm">إغلاق</button></div>
       <form onSubmit={(e) => void saveHr(e)} className="mt-4 grid gap-3 sm:grid-cols-2">
