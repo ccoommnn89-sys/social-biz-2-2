@@ -1,4 +1,5 @@
 import { createFileRoute } from "@tanstack/react-router";
+import { getArabicErrorMessage } from "@/lib/error-messages";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { Card, Page, PageHeader, Pill, SectionTitle } from "@/components/app/ui";
 import { useAuth } from "@/lib/auth";
@@ -56,7 +57,7 @@ function TicketsPage() {
       .eq("company_id", membership.companyId).order("created_at", { ascending: false }).limit(300);
     if (role === "agent" && user) query = query.eq("assigned_to", user.id);
     const { data, error: fetchError } = await query;
-    if (fetchError) setError(fetchError.message);
+    if (fetchError) setError(getArabicErrorMessage(fetchError));
     else setTickets((data ?? []) as TicketRow[]);
     setLoading(false);
   }, [membership, role, user]);
@@ -96,7 +97,7 @@ function TicketsPage() {
       p_category: category, p_priority: priority, p_source: source,
       p_assigned_to: assignedTo || null,
     });
-    if (createError) setError(createError.message);
+    if (createError) setError(getArabicErrorMessage(createError));
     else {
       await recordAudit(membership.companyId, "إنشاء تذكرة دعم", "support_ticket", data, { category, priority, assigned_to: assignedTo || null });
       setSubject(""); setDescription(""); setCustomerId(""); setAssignedTo("");
@@ -113,7 +114,7 @@ function TicketsPage() {
     const { data, error: updateError } = await supabase.rpc("update_company_ticket_status", {
       p_ticket_id: ticket.id, p_status: nextStatus,
     });
-    if (updateError) setError(updateError.message);
+    if (updateError) setError(getArabicErrorMessage(updateError));
     else if (!data) setError("التذكرة غير موجودة أو لا تملك صلاحية تحديثها.");
     else {
       await recordAudit(membership.companyId, "تحديث حالة تذكرة دعم", "support_ticket", ticket.id, { from: ticket.status, to: nextStatus });
