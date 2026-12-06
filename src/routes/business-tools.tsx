@@ -7,7 +7,7 @@ import { supabase } from "@/lib/supabase";
 import { pageHead } from "@/lib/seo";
 
 export const Route = createFileRoute("/business-tools")({
-  head: () => pageHead("أدوات إدارة الأعمال", "المخزون والعمولات والمنافسون والتقارير والقرارات."),
+  head: () => pageHead("أدوات إدارة الأعمال", "المخزون والمواعيد وأوامر العمل والعقارات والدورات والتقارير."),
   component: BusinessToolsPage,
 });
 
@@ -279,7 +279,7 @@ function BusinessToolsPage() {
   const money=(n:number,c:string)=>Number(n).toLocaleString("en-US")+" "+c;
   return <Page>
     <PageHeader title="أدوات إدارة الأعمال" subtitle="مركز تجريبي للمخزون والعمولات والمنافسين والتقارير والمصروفات والقرارات."/>
-    <div className="rounded-xl border border-dashed p-3 text-xs text-muted-foreground">كل البيانات هنا تجريبية وتحتاج اختباراً عملياً مع حسابات الشركة. مقارنة المنافسين ومؤشرات الصفحات تُسجل يدوياً حالياً، وليست مراقبة تلقائية أو ربطاً مباشراً بالمنصات.</div>
+    <div className="rounded-xl border border-dashed p-3 text-xs text-muted-foreground">سجلات التشغيل تُحفظ داخل قاعدة بيانات الشركة. مقارنة المنافسين ومؤشرات الصفحات تُدخل يدوياً حالياً، وليست مراقبة تلقائية أو ربطاً مباشراً بالمنصات.</div>
     {error&&<p role="alert" className="rounded-xl bg-destructive/10 p-3 text-sm text-destructive">{error}</p>}
     {notice&&<p role="status" className="rounded-xl bg-success-soft p-3 text-sm text-success">{notice}</p>}
     <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
