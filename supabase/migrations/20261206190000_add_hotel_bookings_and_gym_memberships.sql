@@ -1,4 +1,10 @@
-create extension if not exists btree_gist;
+create schema if not exists extensions;
+create extension if not exists btree_gist with schema extensions;
+do $ begin
+ if exists(select 1 from pg_extension e join pg_namespace n on n.oid=e.extnamespace where e.extname='btree_gist' and n.nspname='public') then
+  alter extension btree_gist set schema extensions;
+ end if;
+end $;
 
 create table if not exists public.company_hotel_bookings (
  id uuid primary key default gen_random_uuid(),
