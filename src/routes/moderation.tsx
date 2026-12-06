@@ -1,4 +1,5 @@
 import { createFileRoute } from "@tanstack/react-router";
+import { getArabicErrorMessage } from "@/lib/error-messages";
 import { useCallback,useEffect,useState } from "react";
 import { Card,Page,PageHeader,PlatformBadge,Pill } from "@/components/app/ui";
 import { useAuth } from "@/lib/auth";
@@ -17,13 +18,13 @@ function ModerationPage(){
  const load=useCallback(async()=>{
   if(!membership)return;
   const {data,error:err}=await supabase.from("moderation_items").select("id,platform,author_name,body,classification,status,created_at").eq("company_id",membership.companyId).order("created_at",{ascending:false}).limit(100);
-  if(err)setError(err.message);else setItems((data??[]) as Item[]);
+  if(err)setError(getArabicErrorMessage(err));else setItems((data??[]) as Item[]);
   setLoading(false);
  },[membership]);
  useEffect(()=>{if(canReview)void load()},[load,canReview]);
  async function update(item:Item,status:"approved"|"hidden"|"escalated"){
   const {error:err}=await supabase.from("moderation_items").update({status,reviewed_by:(await supabase.auth.getUser()).data.user?.id,reviewed_at:new Date().toISOString()}).eq("id",item.id);
-  if(err)setError(err.message);else{await recordAudit(membership!.companyId,"تحديث حالة تعليق: "+status,"moderation_item",item.id);setNotice(status==="approved"?"تمت الموافقة على التعليق.":status==="hidden"?"تم إخفاء التعليق داخل سجل المراجعة.":"تم تصعيد التعليق للمراجعة.");await load();}
+  if(err)setError(getArabicErrorMessage(err));else{await recordAudit(membership!.companyId,"تحديث حالة تعليق: "+status,"moderation_item",item.id);setNotice(status==="approved"?"تمت الموافقة على التعليق.":status==="hidden"?"تم إخفاء التعليق داخل سجل المراجعة.":"تم تصعيد التعليق للمراجعة.");await load();}
  }
  if(!canReview)return <Page><PageHeader title="مراجعة التعليقات" subtitle="هذه الصفحة متاحة للمدير والمشرف فقط."/><Card><p className="text-sm text-muted-foreground">لا تملك صلاحية مراجعة التعليقات.</p></Card></Page>;
  return <Page>
