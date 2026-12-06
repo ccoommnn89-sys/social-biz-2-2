@@ -243,52 +243,75 @@ function AttendancePage() {
     }
   }
 
-  return <Page>
-    <PageHeader title={isElectronic ? "بصمة الموظف الإلكتروني" : "بصمة الموظف الحضوري"} subtitle={isElectronic ? "تسجيل حضور وانصراف من أي مكان بدون GPS أو موقع أو نطاق جغرافي." : "تسجيل حضور وانصراف من داخل نطاق موقع العمل المحدد من المدير."} />
-    {!isElectronic && <div className="rounded-xl border border-warning/30 bg-warning/5 px-3 py-3 text-xs leading-6 text-muted-foreground"><strong className="text-foreground">نسخة تجريبية:</strong> يجب السماح بالموقع ودقة GPS لا تتجاوز 100 متر. فحص النطاق يتم على الخادم.</div>}
-    {error && <p role="alert" className="rounded-xl bg-destructive/10 p-3 text-xs text-destructive">{error}</p>}
-    {notice && <p role="status" className="rounded-xl bg-success-soft p-3 text-xs text-success">{notice}</p>}
+  const timeLabel = (value: string | null) => value
+    ? new Date(value).toLocaleTimeString("ar-IQ", { timeZone: "Asia/Baghdad", hour: "2-digit", minute: "2-digit" })
+    : "—";
+  const statusLabel = todayRecord?.check_out_at ? "اكتمل دوامك اليوم" : openRecord ? "أنت على رأس العمل" : "بانتظار تسجيل الدخول";
 
-    <Card>
-      <SectionTitle title="بصمة اليوم" hint={loading ? "جارٍ التحميل..." : baghdadDate()} />
-      {todayRecord ? <div className="grid gap-3 sm:grid-cols-2">
-        <div className="rounded-xl bg-secondary/60 p-3">
-          <p className="text-xs text-muted-foreground">وقت الدخول</p>
-          <p className="mt-1 font-bold">{new Date(todayRecord.check_in_at).toLocaleTimeString("ar-IQ")}</p>
-          <p className="mt-1 text-[11px] text-muted-foreground">{todayRecord.check_in_distance_m == null ? "بصمة إلكترونية — بدون تحديد موقع" : `يبعد عن الموقع ${todayRecord.check_in_distance_m} متر`}</p>
+  return <Page>
+    <div className="relative isolate overflow-hidden rounded-[2rem] border border-primary/15 bg-gradient-to-br from-slate-950 via-slate-900 to-indigo-950 p-5 text-white shadow-xl sm:p-8">
+      <div className="pointer-events-none absolute -left-12 -top-16 size-56 rounded-full bg-cyan-400/15 blur-3xl" />
+      <div className="pointer-events-none absolute -bottom-20 right-1/3 size-56 rounded-full bg-violet-500/20 blur-3xl" />
+      <div className="relative flex flex-wrap items-start justify-between gap-4">
+        <div>
+          <p className="text-xs font-bold tracking-[0.18em] text-cyan-200/80">BIZORA · ATTENDANCE</p>
+          <h1 className="mt-2 text-2xl font-black sm:text-3xl">بصمتك اليومية</h1>
+          <p className="mt-2 max-w-md text-xs leading-6 text-slate-300">{isElectronic ? "سجّل دخولك وخروجك بسهولة من أي مكان." : "سجّل حضورك وانصرافك من موقع العمل المعتمد."}</p>
         </div>
-        <div className="rounded-xl bg-secondary/60 p-3">
-          <p className="text-xs text-muted-foreground">وقت الخروج</p>
-          <p className="mt-1 font-bold">{todayRecord.check_out_at ? new Date(todayRecord.check_out_at).toLocaleTimeString("ar-IQ") : "لم تسجل بعد"}</p>
-          {todayRecord.check_out_at && <p className="mt-1 text-[11px] text-muted-foreground">مدة العمل {todayRecord.worked_minutes ?? 0} دقيقة</p>}
+        <span className="rounded-full border border-white/15 bg-white/10 px-3 py-2 text-xs font-semibold text-cyan-100">{baghdadDate()}</span>
+      </div>
+      <div className="relative mt-7 grid gap-3 sm:grid-cols-[1fr_auto_1fr] sm:items-center">
+        <div className="rounded-2xl border border-white/10 bg-white/[0.07] p-4 backdrop-blur">
+          <div className="flex items-center gap-2 text-xs font-semibold text-emerald-200"><span className="size-2 rounded-full bg-emerald-400 shadow-[0_0_12px_rgba(52,211,153,.8)]"/> بصمة الدخول</div>
+          <p className="mt-3 text-3xl font-black tabular-nums">{timeLabel(todayRecord?.check_in_at ?? null)}</p>
+          <p className="mt-1 text-[11px] text-slate-400">{todayRecord ? "تم تسجيل وقت الحضور" : "لم تسجل الدخول بعد"}</p>
         </div>
-        {todayRecord.check_out_at && <div className="rounded-xl bg-primary/5 p-3 sm:col-span-2">
-          <p className="text-xs text-muted-foreground">مستحق اليوم</p>
-          <p className="mt-1 text-xl font-extrabold">{money(todayRecord.earned_amount, todayRecord.currency_code)}</p>
-        </div>}
-      </div> : <p className="text-sm text-muted-foreground">ما مسجل حضورك لهذا اليوم بعد.</p>}
-      <div className="mt-4 grid gap-2 sm:grid-cols-2">
-        {!isElectronic && <label className="grid gap-1 text-xs text-muted-foreground">موقع العمل
-          <select value={selectedSite} onChange={(event) => setSelectedSite(event.target.value)} disabled={openRecord || !activeSites.length}
-            className="rounded-xl border bg-background px-3 py-3 text-sm text-foreground">
-            <option value="">اختر موقع العمل</option>
-            {activeSites.map((site) => <option key={site.id} value={site.id}>{site.name} · نطاق {site.radius_meters}م</option>)}
-          </select>
-        </label>}
-        <div className="flex items-end gap-2">
-          {!todayRecord && <button type="button" disabled={busy || (!isElectronic && !activeSites.length)} onClick={() => void punch("in")}
-            className="flex-1 rounded-xl bg-primary px-4 py-3 text-sm font-bold text-primary-foreground disabled:opacity-50">
-            {busy ? (isElectronic ? "جارٍ التسجيل..." : "جارٍ تحديد الموقع...") : "بصمة دخول"}
-          </button>}
-          {openRecord && <button type="button" disabled={busy} onClick={() => void punch("out")}
-            className="flex-1 rounded-xl bg-destructive px-4 py-3 text-sm font-bold text-destructive-foreground disabled:opacity-50">
-            {busy ? (isElectronic ? "جارٍ التسجيل..." : "جارٍ تحديد الموقع...") : "بصمة خروج"}
-          </button>}
-          {todayRecord?.check_out_at && <Pill tone="success">اكتمل دوام اليوم</Pill>}
+        <div className="hidden text-center text-2xl text-cyan-200/70 sm:block">⇄</div>
+        <div className="rounded-2xl border border-white/10 bg-white/[0.07] p-4 backdrop-blur">
+          <div className="flex items-center gap-2 text-xs font-semibold text-rose-200"><span className="size-2 rounded-full bg-rose-400"/> بصمة الخروج</div>
+          <p className="mt-3 text-3xl font-black tabular-nums">{timeLabel(todayRecord?.check_out_at ?? null)}</p>
+          <p className="mt-1 text-[11px] text-slate-400">{todayRecord?.check_out_at ? "تم تسجيل وقت الانصراف" : "بانتظار تسجيل الخروج"}</p>
         </div>
       </div>
-      {!isElectronic && !activeSites.length && <p className="mt-3 text-xs text-muted-foreground">لا يوجد موقع عمل فعال. على المدير إضافة الموقع أولاً.</p>}
-      {ownCompensation && <p className="mt-3 text-xs text-muted-foreground">الأجر اليومي: {money(ownCompensation.daily_wage, ownCompensation.currency_code)} · ساعات الدوام: {(ownCompensation.scheduled_minutes / 60).toLocaleString("ar-IQ")} ساعة</p>}
+      <div className="relative mt-4 flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-white/10 bg-black/15 px-4 py-3">
+        <div className="flex items-center gap-2 text-xs font-semibold"><span className={`size-2.5 rounded-full ${todayRecord?.check_out_at ? "bg-emerald-400" : openRecord ? "bg-cyan-300 animate-pulse" : "bg-amber-300"}`}/>{statusLabel}</div>
+        {todayRecord?.check_out_at && <span className="text-xs text-cyan-100">مدة العمل: {Math.floor((todayRecord.worked_minutes ?? 0) / 60)} س {(todayRecord.worked_minutes ?? 0) % 60} د</span>}
+      </div>
+    </div>
+
+    {error && <p role="alert" className="rounded-2xl border border-destructive/20 bg-destructive/10 p-3 text-xs text-destructive">{error}</p>}
+    {notice && <p role="status" className="rounded-2xl border border-success/20 bg-success-soft p-3 text-xs text-success">{notice}</p>}
+    {!isElectronic && <div className="rounded-2xl border border-warning/30 bg-warning/5 px-4 py-3 text-xs leading-6 text-muted-foreground"><strong className="text-foreground">تنبيه الموقع:</strong> اسمح بالوصول إلى GPS، ويجب أن تكون دقته 100 متر أو أفضل. التحقق من نطاق الموقع يتم على الخادم.</div>}
+
+    <Card>
+      <div className="flex items-center gap-3">
+        <div className="grid size-14 place-items-center rounded-2xl bg-primary/10 text-3xl">🫆</div>
+        <div><h2 className="text-base font-extrabold">مركز البصمة</h2><p className="mt-1 text-xs text-muted-foreground">{loading ? "جارٍ تحديث بيانات الدوام..." : "اختر العملية المطلوبة لتسجيل وقتك"}</p></div>
+      </div>
+      {!isElectronic && <label className="mt-5 grid gap-2 text-xs font-semibold text-muted-foreground">موقع العمل
+        <select value={selectedSite} onChange={(event) => setSelectedSite(event.target.value)} disabled={openRecord || !activeSites.length}
+          className="rounded-xl border bg-background px-3 py-3 text-sm text-foreground">
+          <option value="">اختر موقع العمل</option>
+          {activeSites.map((site) => <option key={site.id} value={site.id}>{site.name} · نطاق {site.radius_meters}م</option>)}
+        </select>
+      </label>}
+      <div className="mt-5 grid gap-3 sm:grid-cols-2">
+        <button type="button" disabled={busy || Boolean(todayRecord) || (!isElectronic && !activeSites.length)} onClick={() => void punch("in")}
+          className="group flex min-h-24 items-center gap-4 rounded-2xl border border-emerald-500/25 bg-emerald-500/[0.07] p-4 text-start transition hover:border-emerald-500/50 hover:bg-emerald-500/10 disabled:cursor-not-allowed disabled:opacity-45">
+          <span className="grid size-14 shrink-0 place-items-center rounded-2xl bg-emerald-500 text-3xl text-white shadow-lg shadow-emerald-500/20">🫆</span>
+          <span className="min-w-0 flex-1"><span className="block text-base font-extrabold text-emerald-700 dark:text-emerald-300">بصمة دخول</span><span className="mt-1 block text-[11px] text-muted-foreground">{todayRecord ? "تم تسجيل الدخول لهذا اليوم" : "ابدأ تسجيل حضورك الآن"}</span></span>
+          <span className="text-xl text-emerald-600">←</span>
+        </button>
+        <button type="button" disabled={busy || !openRecord} onClick={() => void punch("out")}
+          className="group flex min-h-24 items-center gap-4 rounded-2xl border border-rose-500/25 bg-rose-500/[0.07] p-4 text-start transition hover:border-rose-500/50 hover:bg-rose-500/10 disabled:cursor-not-allowed disabled:opacity-45">
+          <span className="grid size-14 shrink-0 place-items-center rounded-2xl bg-rose-500 text-3xl text-white shadow-lg shadow-rose-500/20">🫆</span>
+          <span className="min-w-0 flex-1"><span className="block text-base font-extrabold text-rose-700 dark:text-rose-300">بصمة خروج</span><span className="mt-1 block text-[11px] text-muted-foreground">{openRecord ? "أنهِ دوامك وسجّل وقت الانصراف" : "تتفعل بعد تسجيل بصمة الدخول"}</span></span>
+          <span className="text-xl text-rose-600">←</span>
+        </button>
+      </div>
+      {busy && <p className="mt-3 text-center text-xs text-muted-foreground">جارٍ تنفيذ البصمة، انتظر قليلاً...</p>}
+      {!isElectronic && !activeSites.length && <p className="mt-3 text-xs text-muted-foreground">لا يوجد موقع عمل فعال. على المدير إضافة موقع أولاً.</p>}
+      {ownCompensation && <div className="mt-4 flex flex-wrap items-center justify-between gap-2 rounded-xl bg-secondary/60 px-4 py-3 text-xs"><span className="text-muted-foreground">الأجر اليومي</span><strong>{money(ownCompensation.daily_wage, ownCompensation.currency_code)}</strong><span className="text-muted-foreground">ساعات الدوام</span><strong>{(ownCompensation.scheduled_minutes / 60).toLocaleString("ar-IQ")} ساعة</strong></div>}
     </Card>
 
     {isManager && <Card>
