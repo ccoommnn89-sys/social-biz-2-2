@@ -151,7 +151,7 @@ function InboxPage() {
       const itemLines = cart.map((line) => `${line.item.name} × ${line.quantity} = ${(Number(line.item.price) * line.quantity).toLocaleString("en-US")} ${line.item.currency_code}`);
       const totalLine = `المجموع: ${Number(data.total_amount).toLocaleString("en-US")} ${data.currency_code}`;
       const body = ["عرض طلب بانتظار تأكيد الزبون", ...itemLines, totalLine, "رابط مراجعة وتأكيد الزبون: " + link, "لن يُرسل للمطبخ قبل تأكيد الزبون."].join("\n");
-      const digits = String(data.customer_phone ?? "").replace(/\\D/g, "");
+      const digits = String(data.customer_phone ?? "").replace(/\D/g, "");
       const waNumber = digits.startsWith("00") ? digits.slice(2) : digits.startsWith("0") ? "964" + digits.slice(1) : digits;
       const waMessage = ["مرحباً، هذا عرض طلبك من المطعم:", ...itemLines, totalLine, "راجع التفاصيل وأكد الطلب من هنا:", link].join("\n");
       if (waNumber.length >= 10 && waNumber.length <= 15) setQuoteWhatsAppUrl(`https://wa.me/${waNumber}?text=${encodeURIComponent(waMessage)}`);
