@@ -17,13 +17,13 @@ const labels={ai:"المساعد الذكي",human:"موظف بشري",waiting:"
 const baghdadDate=()=>new Intl.DateTimeFormat("en-CA",{timeZone:"Asia/Baghdad",year:"numeric",month:"2-digit",day:"2-digit"}).format(new Date());
 function Dashboard(){
  const {role}=useRole();const {membership}=useAuth();
- const [items,setItems]=useState<Conversation[]>([]);const [counts,setCounts]=useState({open:0,ai:0,waiting:0,closed:0});const [loading,setLoading]=useState(true);const [error,setError]=useState("");
+ const [items,setItems]=useState<Conversation[]>([]);const [activityRows,setActivityRows]=useState<Conversation[]>([]);const [counts,setCounts]=useState({open:0,ai:0,waiting:0,closed:0});const [loading,setLoading]=useState(true);const [error,setError]=useState("");
  const [teamAttendance,setTeamAttendance]=useState<TeamAttendance[]>([]);const [attendanceLoading,setAttendanceLoading]=useState(false);const [attendanceError,setAttendanceError]=useState("");
  const load=useCallback(async()=>{
   if(!membership)return;
-  const {data,error:err}=await supabase.from("conversations").select("id,customer_name,platform,status,last_message_at").eq("company_id",membership.companyId).order("last_message_at",{ascending:false}).limit(100);
+  const {data,error:err}=await supabase.from("conversations").select("id,customer_name,platform,status,last_message_at").eq("company_id",membership.companyId).order("last_message_at",{ascending:false}).limit(500);
   if(err){setError(getArabicErrorMessage(err));setLoading(false);return;}
-  const rows=(data??[]) as Conversation[];setItems(rows.slice(0,6));setCounts({open:rows.filter(x=>x.status!=="closed").length,ai:rows.filter(x=>x.status==="ai").length,waiting:rows.filter(x=>x.status==="waiting").length,closed:rows.filter(x=>x.status==="closed").length});setLoading(false);
+  const rows=(data??[]) as Conversation[];setActivityRows(rows);setItems(rows.slice(0,6));setCounts({open:rows.filter(x=>x.status!=="closed").length,ai:rows.filter(x=>x.status==="ai").length,waiting:rows.filter(x=>x.status==="waiting").length,closed:rows.filter(x=>x.status==="closed").length});setLoading(false);
  },[membership]);
  const loadAttendance=useCallback(async()=>{
   if(!membership||role!=="manager")return;
@@ -50,12 +50,33 @@ function Dashboard(){
  const presentCount=teamAttendance.filter(item=>item.check_in_at&&!item.check_out_at).length;
  const finishedCount=teamAttendance.filter(item=>item.check_in_at&&item.check_out_at).length;
  const absentCount=teamAttendance.filter(item=>!item.check_in_at).length;
+ const activityDays=Array.from({length:7},(_,index)=>{
+  const date=new Date();date.setDate(date.getDate()-(6-index));
+  const key=new Intl.DateTimeFormat("en-CA",{timeZone:"Asia/Baghdad",year:"numeric",month:"2-digit",day:"2-digit"}).format(date);
+  const count=activityRows.filter(row=>new Intl.DateTimeFormat("en-CA",{timeZone:"Asia/Baghdad",year:"numeric",month:"2-digit",day:"2-digit"}).format(new Date(row.last_message_at))===key).length;
+  return {key,label:new Intl.DateTimeFormat("ar-IQ",{timeZone:"Asia/Baghdad",weekday:"short"}).format(date),count};
+ });
+ const activityMax=Math.max(1,...activityDays.map(day=>day.count));
  return <Page>
   <PageHeader title="لوحة التحكم 👋" subtitle={`أنت تتصفح كـ ${roleLabels[role]} · ${membership?.companyName??""}`}/>
   <Hero kicker="مساحة خدمة العملاء الموحّدة" title="ردّ على عملائك وبِع أكثر باحتراف" text="إدارة محادثات الشركة والمنتجات والفريق من مكان واحد."/>
   {error&&<p className="rounded-xl bg-destructive/10 p-3 text-xs text-destructive">{error}</p>}
   <section><SectionTitle title="نظرة عامة" hint="بيانات محفوظة في قاعدة شركتك"/>
    <div className="grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-4"><Stat label="محادثات مفتوحة" value={loading?"—":counts.open} note="غير مغلقة"/><Stat label="يتولاها المساعد" value={loading?"—":counts.ai} note="حالة المحادثة"/><Stat label="بانتظار موظف" value={loading?"—":counts.waiting} note="تحتاج متابعة"/><Stat label="محادثات مغلقة" value={loading?"—":counts.closed} note="ضمن الشركة"/></div>
+  </section>
+  <section>
+   <SectionTitle title="نشاط المحادثات" hint="آخر 7 أيام · من أحدث 500 محادثة"/>
+   <Card className="p-4 sm:p-5">
+    <div className="flex h-36 items-end justify-between gap-2 sm:gap-4" role="img" aria-label="مخطط نشاط المحادثات لآخر سبعة أيام">
+     {activityDays.map(day=><div key={day.key} className="flex h-full min-w-0 flex-1 flex-col items-center justify-end gap-2">
+      <span className="text-[11px] font-bold tabular-nums text-foreground">{loading?"—":day.count}</span>
+      <div className="flex h-24 w-full items-end justify-center rounded-lg bg-emerald-50 px-1 dark:bg-emerald-950/30">
+       <div className="w-full max-w-8 rounded-md bg-primary transition-all" style={{height:loading?"0%":`${Math.max(day.count?8:0,day.count/activityMax*100)}%`}}/>
+      </div>
+      <span className="text-[10px] text-muted-foreground">{day.label}</span>
+     </div>)}
+    </div>
+   </Card>
   </section>
   {role==="manager"&&<section>
    <div className="flex flex-wrap items-center justify-between gap-2"><SectionTitle title="حضور الموظفين اليوم" hint={baghdadDate()}/><Link to="/attendance" className="rounded-xl bg-secondary px-3 py-2 text-xs font-semibold">إدارة الحضور</Link></div>
@@ -72,5 +93,12 @@ function Dashboard(){
   <div className="grid gap-6 lg:grid-cols-5"><section className="lg:col-span-3"><SectionTitle title="آخر المحادثات" hint="من قاعدة البيانات"/><Card className="p-0 sm:p-0">{loading?<p className="p-5 text-sm text-muted-foreground">جارٍ التحميل...</p>:items.length?<ul className="divide-y">{items.map(c=><li key={c.id} className="flex items-center justify-between gap-3 px-4 py-3"><div className="min-w-0"><div className="flex items-center gap-2"><p className="truncate text-sm font-semibold">{c.customer_name}</p><PlatformBadge p={c.platform}/></div><p className="mt-1 text-[11px] text-muted-foreground">{new Date(c.last_message_at).toLocaleString("ar-IQ")}</p></div><Pill tone={tone[c.status]}>{labels[c.status]}</Pill></li>)}</ul>:<p className="p-6 text-center text-sm text-muted-foreground">ماكو محادثات بعد. اربط قنوات الشركة حتى تبدأ بالظهور.</p>}</Card></section>
    <section className="lg:col-span-2"><SectionTitle title="اختصارات سريعة"/><Card className="p-0 sm:p-0"><ul className="divide-y">{([["/inbox","فتح صندوق الرسائل"],["/handoff","طلبات التحويل"],["/moderation","مراجعة التعليقات"],["/shifts","الورديات والفريق"],["/knowledge","المنتجات والأسعار"]] as const).map(([to,label])=><li key={to} className="flex items-center justify-between px-4 py-3.5"><span className="text-sm font-semibold">{label}</span><Link to={to} className="rounded-xl bg-secondary px-3 py-2 text-xs font-semibold">فتح</Link></li>)}</ul></Card></section>
   </div>
+  <section>
+   <SectionTitle title="مركز المساعدة" hint="خطوات سريعة للبدء"/>
+   <div className="grid gap-3 sm:grid-cols-2">
+    <Card className="flex flex-col gap-2 p-4"><p className="text-sm font-bold">جهز قنوات التواصل</p><p className="text-xs leading-6 text-muted-foreground">اربط حسابات الشركة من صفحة الربط حتى تتمكن من إدارة الرسائل والقنوات المتاحة.</p><Link to="/integrations" className="mt-1 text-xs font-bold text-primary">إعداد الربط ←</Link></Card>
+    <Card className="flex flex-col gap-2 p-4"><p className="text-sm font-bold">نظم منتجاتك وخدماتك</p><p className="text-xs leading-6 text-muted-foreground">أضف المنتجات والأسعار والأسئلة الشائعة حتى تكون معلومات فريقك مرتبة بمكان واحد.</p><Link to="/knowledge" className="mt-1 text-xs font-bold text-primary">إدارة المعلومات ←</Link></Card>
+   </div>
+  </section>
  </Page>;
 }
