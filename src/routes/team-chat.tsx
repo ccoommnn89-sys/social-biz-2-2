@@ -1,4 +1,5 @@
 import { createFileRoute } from "@tanstack/react-router";
+import { getArabicErrorMessage } from "@/lib/error-messages";
 import { useCallback, useEffect, useState, type FormEvent } from "react";
 import { MessageCircle, Send, RefreshCw } from "lucide-react";
 import { Card, Page, PageHeader } from "@/components/app/ui";
@@ -37,7 +38,7 @@ function TeamChatPage() {
       .eq("company_id", membership.companyId)
       .order("created_at", { ascending: true })
       .limit(500);
-    if (queryError) { setError(queryError.message); setLoading(false); return; }
+    if (queryError) { setError(getArabicErrorMessage(queryError)); setLoading(false); return; }
     const rows = (data ?? []) as GroupMessage[];
     setMessages(rows);
     const ids = [...new Set(rows.map((item) => item.sender_id))];
@@ -79,7 +80,7 @@ function TeamChatPage() {
       sender_id: user.id,
       body,
     });
-    if (sendError) setError(sendError.message);
+    if (sendError) setError(getArabicErrorMessage(sendError));
     else { setDraft(""); await loadMessages(); }
     setSending(false);
   }
