@@ -260,6 +260,21 @@ function AttendancePage() {
         </div>
         <span className="rounded-full border border-white/15 bg-white/10 px-3 py-2 text-xs font-semibold text-cyan-100">{baghdadDate()}</span>
       </div>
+      <div className="relative mt-7 flex flex-col items-center gap-3">
+        <button type="button" disabled={busy || loading || Boolean(todayRecord?.check_out_at) || (!isElectronic && !openRecord && !activeSites.length) || (!isElectronic && !openRecord && !selectedSite)}
+          onClick={() => void punch(openRecord ? "out" : "in")}
+          className={`group relative grid size-40 place-items-center rounded-full border-[6px] border-white/20 bg-gradient-to-br from-cyan-300 via-teal-400 to-violet-500 p-2 text-center shadow-[0_0_0_10px_rgba(34,211,238,.08),0_18px_55px_rgba(20,184,166,.28)] transition duration-300 hover:scale-[1.03] hover:shadow-[0_0_0_14px_rgba(34,211,238,.12),0_22px_65px_rgba(20,184,166,.38)] active:scale-95 disabled:cursor-not-allowed disabled:opacity-50 sm:size-44`}>
+          <span className="grid size-full place-items-center rounded-full border border-white/30 bg-slate-950/75 backdrop-blur-sm">
+            <span className="flex flex-col items-center gap-1">
+              <span className="text-5xl leading-none drop-shadow-md">🫆</span>
+              <span className="text-base font-black text-white">{openRecord ? "بصمة خروج" : todayRecord?.check_out_at ? "اكتمل الدوام" : "بصمة دخول"}</span>
+              <span className="text-[10px] font-semibold text-cyan-100">{openRecord ? "اضغط لإنهاء الدوام" : todayRecord?.check_out_at ? "تم تسجيل الدخول والخروج" : "اضغط لتسجيل الحضور"}</span>
+            </span>
+          </span>
+          {!busy && !todayRecord?.check_out_at && <span className="pointer-events-none absolute -inset-2 rounded-full border border-cyan-200/30 animate-pulse" />}
+        </button>
+        <p className="text-xs font-semibold text-cyan-100/90">{busy ? "جارٍ تسجيل البصمة..." : todayRecord?.check_out_at ? "تم إكمال بصمتَي اليوم" : openRecord ? "أنت مسجل حضور — الزر الآن للخروج" : "زر واحد يتبدل تلقائياً بين الدخول والخروج"}</p>
+      </div>
       <div className="relative mt-7 grid gap-3 sm:grid-cols-[1fr_auto_1fr] sm:items-center">
         <div className="rounded-2xl border border-white/10 bg-white/[0.07] p-4 backdrop-blur">
           <div className="flex items-center gap-2 text-xs font-semibold text-emerald-200"><span className="size-2 rounded-full bg-emerald-400 shadow-[0_0_12px_rgba(52,211,153,.8)]"/> بصمة الدخول</div>
@@ -282,37 +297,6 @@ function AttendancePage() {
     {error && <p role="alert" className="rounded-2xl border border-destructive/20 bg-destructive/10 p-3 text-xs text-destructive">{error}</p>}
     {notice && <p role="status" className="rounded-2xl border border-success/20 bg-success-soft p-3 text-xs text-success">{notice}</p>}
     {!isElectronic && <div className="rounded-2xl border border-warning/30 bg-warning/5 px-4 py-3 text-xs leading-6 text-muted-foreground"><strong className="text-foreground">تنبيه الموقع:</strong> اسمح بالوصول إلى GPS، ويجب أن تكون دقته 100 متر أو أفضل. التحقق من نطاق الموقع يتم على الخادم.</div>}
-
-    <Card>
-      <div className="flex items-center gap-3">
-        <div className="grid size-14 place-items-center rounded-2xl bg-primary/10 text-3xl">🫆</div>
-        <div><h2 className="text-base font-extrabold">مركز البصمة</h2><p className="mt-1 text-xs text-muted-foreground">{loading ? "جارٍ تحديث بيانات الدوام..." : "اختر العملية المطلوبة لتسجيل وقتك"}</p></div>
-      </div>
-      {!isElectronic && <label className="mt-5 grid gap-2 text-xs font-semibold text-muted-foreground">موقع العمل
-        <select value={selectedSite} onChange={(event) => setSelectedSite(event.target.value)} disabled={openRecord || !activeSites.length}
-          className="rounded-xl border bg-background px-3 py-3 text-sm text-foreground">
-          <option value="">اختر موقع العمل</option>
-          {activeSites.map((site) => <option key={site.id} value={site.id}>{site.name} · نطاق {site.radius_meters}م</option>)}
-        </select>
-      </label>}
-      <div className="mt-5 grid gap-3 sm:grid-cols-2">
-        <button type="button" disabled={busy || Boolean(todayRecord) || (!isElectronic && !activeSites.length)} onClick={() => void punch("in")}
-          className="group flex min-h-24 items-center gap-4 rounded-2xl border border-emerald-500/25 bg-emerald-500/[0.07] p-4 text-start transition hover:border-emerald-500/50 hover:bg-emerald-500/10 disabled:cursor-not-allowed disabled:opacity-45">
-          <span className="grid size-14 shrink-0 place-items-center rounded-2xl bg-emerald-500 text-3xl text-white shadow-lg shadow-emerald-500/20">🫆</span>
-          <span className="min-w-0 flex-1"><span className="block text-base font-extrabold text-emerald-700 dark:text-emerald-300">بصمة دخول</span><span className="mt-1 block text-[11px] text-muted-foreground">{todayRecord ? "تم تسجيل الدخول لهذا اليوم" : "ابدأ تسجيل حضورك الآن"}</span></span>
-          <span className="text-xl text-emerald-600">←</span>
-        </button>
-        <button type="button" disabled={busy || !openRecord} onClick={() => void punch("out")}
-          className="group flex min-h-24 items-center gap-4 rounded-2xl border border-rose-500/25 bg-rose-500/[0.07] p-4 text-start transition hover:border-rose-500/50 hover:bg-rose-500/10 disabled:cursor-not-allowed disabled:opacity-45">
-          <span className="grid size-14 shrink-0 place-items-center rounded-2xl bg-rose-500 text-3xl text-white shadow-lg shadow-rose-500/20">🫆</span>
-          <span className="min-w-0 flex-1"><span className="block text-base font-extrabold text-rose-700 dark:text-rose-300">بصمة خروج</span><span className="mt-1 block text-[11px] text-muted-foreground">{openRecord ? "أنهِ دوامك وسجّل وقت الانصراف" : "تتفعل بعد تسجيل بصمة الدخول"}</span></span>
-          <span className="text-xl text-rose-600">←</span>
-        </button>
-      </div>
-      {busy && <p className="mt-3 text-center text-xs text-muted-foreground">جارٍ تنفيذ البصمة، انتظر قليلاً...</p>}
-      {!isElectronic && !activeSites.length && <p className="mt-3 text-xs text-muted-foreground">لا يوجد موقع عمل فعال. على المدير إضافة موقع أولاً.</p>}
-      {ownCompensation && <div className="mt-4 flex flex-wrap items-center justify-between gap-2 rounded-xl bg-secondary/60 px-4 py-3 text-xs"><span className="text-muted-foreground">الأجر اليومي</span><strong>{money(ownCompensation.daily_wage, ownCompensation.currency_code)}</strong><span className="text-muted-foreground">ساعات الدوام</span><strong>{(ownCompensation.scheduled_minutes / 60).toLocaleString("ar-IQ")} ساعة</strong></div>}
-    </Card>
 
     {isManager && <Card>
       <SectionTitle title="تحديد موقع العمل" hint="للمدير فقط" />
