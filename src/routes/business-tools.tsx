@@ -48,6 +48,7 @@ function BusinessToolsPage() {
   const [enrollments,setEnrollments] = useState<Enrollment[]>([]);
   const [hotelBookings,setHotelBookings] = useState<HotelBooking[]>([]);
   const [gymMemberships,setGymMemberships] = useState<GymMembership[]>([]);
+  const [inventoryEnabled,setInventoryEnabled] = useState(false);
   const [propertyEnabled,setPropertyEnabled] = useState(false);
   const [courseEnabled,setCourseEnabled] = useState(false);
   const [hotelEnabled,setHotelEnabled] = useState(false);
@@ -172,8 +173,10 @@ function BusinessToolsPage() {
     setEnrollments((enrollmentRows.data ?? []) as Enrollment[]);
     setHotelBookings((hotelRows.data ?? []) as HotelBooking[]);
     setGymMemberships((gymRows.data ?? []) as GymMembership[]);
-    setAppointmentEnabled((units.data ?? []).some((unit) => ["beauty","healthcare","education","sports_entertainment","hospitality_tourism","automotive","daily_services","real_estate"].includes(unit.category_code)));
-    setJobsEnabled((units.data ?? []).some((unit) => ["automotive","electronics","daily_services","construction","professional_services","real_estate"].includes(unit.category_code)));
+    const categories = new Set((units.data ?? []).map((unit) => unit.category_code));
+    setInventoryEnabled(["food_restaurants","grocery_retail","fashion","electronics","home_furniture","ecommerce_wholesale"].some((code) => categories.has(code)));
+    setAppointmentEnabled(["beauty","healthcare","education","sports_entertainment","hospitality_tourism","automotive","daily_services","real_estate","professional_services"].some((code) => categories.has(code)));
+    setJobsEnabled(["automotive","electronics","daily_services","construction","professional_services","real_estate","home_furniture"].some((code) => categories.has(code)));
     setPropertyEnabled((units.data ?? []).some((unit) => unit.category_code==="real_estate"));
     setCourseEnabled((units.data ?? []).some((unit) => unit.category_code==="education"));
     setHotelEnabled((units.data ?? []).some((unit) => unit.category_code==="hospitality_tourism"));
@@ -341,12 +344,12 @@ function BusinessToolsPage() {
     {error&&<p role="alert" className="rounded-xl bg-destructive/10 p-3 text-sm text-destructive">{error}</p>}
     {notice&&<p role="status" className="rounded-xl bg-success-soft p-3 text-sm text-success">{notice}</p>}
     <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
-      <Card><p className="text-xs text-muted-foreground">المنتجات</p><p className="mt-1 text-2xl font-bold">{products.length}</p></Card>
-      <Card><p className="text-xs text-muted-foreground">تنبيهات انخفاض المخزون</p><p className="mt-1 text-2xl font-bold">{lowStock.length}</p></Card>
+      {inventoryEnabled&&<><Card><p className="text-xs text-muted-foreground">المنتجات</p><p className="mt-1 text-2xl font-bold">{products.length}</p></Card>
+      <Card><p className="text-xs text-muted-foreground">تنبيهات انخفاض المخزون</p><p className="mt-1 text-2xl font-bold">{lowStock.length}</p></Card></>}
       <Card><p className="text-xs text-muted-foreground">سجلات العمولات</p><p className="mt-1 text-2xl font-bold">{commissions.length}</p></Card>
       <Card><p className="text-xs text-muted-foreground">قرارات بانتظار الموافقة</p><p className="mt-1 text-2xl font-bold">{decisions.filter(x=>x.status==="pending").length}</p></Card>
     </div>
-    <Card>
+    {inventoryEnabled&&<Card>
       <SectionTitle title="إدارة المخزون" hint="إضافة أو سحب كمية مع سبب موثق"/>
       <div className="mb-3 space-y-2">{lowStock.map(p=><div key={p.id} className="flex justify-between rounded-lg bg-warning/10 px-3 py-2 text-xs"><span>{p.name} · الحد {p.low_stock_threshold}</span><strong>{p.stock_quantity} متبقي</strong></div>)}{!lowStock.length&&<p className="text-xs text-muted-foreground">لا توجد منتجات تحت حد التنبيه.</p>}</div>
       {canOperate&&<form onSubmit={stockSubmit} className="grid gap-2 sm:grid-cols-2">
@@ -356,7 +359,7 @@ function BusinessToolsPage() {
         <button disabled={busy||!products.length} className={btn}>تسجيل حركة المخزون</button>
       </form>}
       <div className="mt-4 overflow-x-auto"><table className="w-full min-w-[440px] text-right text-xs"><thead><tr className="border-b text-muted-foreground"><th className="p-2">المنتج</th><th className="p-2">المتوفر</th><th className="p-2">حد التنبيه</th><th className="p-2">الحالة</th></tr></thead><tbody>{products.map(p=><tr key={p.id} className="border-b"><td className="p-2">{p.name}</td><td className="p-2">{p.stock_quantity}</td><td className="p-2">{p.low_stock_threshold}</td><td className="p-2"><Pill tone={Number(p.stock_quantity)<=Number(p.low_stock_threshold)?"warning":"success"}>{Number(p.stock_quantity)<=Number(p.low_stock_threshold)?"منخفض":"متوفر"}</Pill></td></tr>)}</tbody></table></div>
-    </Card>
+    </Card>}
     <Card>
       <SectionTitle title="عمولات الموظفين" hint="تحديد نسبة ثم تسجيل مبلغ أساس لحساب العمولة"/>
       {canOperate&&<><form onSubmit={commissionRateSubmit} className="grid gap-2 sm:grid-cols-3"><select required value={memberId} onChange={e=>setMemberId(e.target.value)} className={field}><option value="">اختر الموظف</option>{members.map(m=><option key={m.user_id} value={m.user_id}>{m.display_name}</option>)}</select><input required type="number" min="0" max="100" step="0.001" value={commissionRate} onChange={e=>setCommissionRate(e.target.value)} placeholder="النسبة %" className={field}/><button disabled={busy||!manager} className={btn}>حفظ النسبة (مدير)</button></form><form onSubmit={commissionSubmit} className="mt-3 grid gap-2 sm:grid-cols-3"><input required type="number" min="0.01" step="0.01" value={commissionBasis} onChange={e=>setCommissionBasis(e.target.value)} placeholder="قيمة المبيعات/الأساس" className={field}/><select value={commissionCurrency} onChange={e=>setCommissionCurrency(e.target.value)} className={field}><option value="IQD">IQD</option><option value="USD">USD</option></select><button disabled={busy||!memberId} className={btn}>احتساب عمولة</button></form></>}
