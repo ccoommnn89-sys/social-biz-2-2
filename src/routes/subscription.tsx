@@ -1,4 +1,5 @@
 import { createFileRoute } from "@tanstack/react-router";
+import { getArabicErrorMessage } from "@/lib/error-messages";
 import { useCallback, useEffect, useState } from "react";
 import { Card, Page, PageHeader, Pill } from "@/components/app/ui";
 import { useAuth } from "@/lib/auth";
@@ -65,7 +66,7 @@ function SubscriptionPage() {
       amount_iqd: selectedPlan.amount_iqd,
       payment_reference: reference.trim() || null,
     });
-    if (insertError) setError("تعذر إرسال الطلب: " + insertError.message);
+    if (insertError) setError("تعذر إرسال الطلب: " + getArabicErrorMessage(insertError));
     else {
       setNotice("وصل طلبك إلى إدارة المنصة. الاشتراك لا يتفعّل إلا بعد التحقق من الدفع واعتماده.");
       setReference("");
