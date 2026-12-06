@@ -1,4 +1,5 @@
 import { createFileRoute } from "@tanstack/react-router";
+import { getArabicErrorMessage } from "@/lib/error-messages";
 import { useCallback,useEffect,useState } from "react";
 import { Card,Page,PageHeader,PlatformBadge,Pill } from "@/components/app/ui";
 import { useAuth } from "@/lib/auth";
@@ -15,7 +16,7 @@ function IntegrationsPage(){
  const load=useCallback(async()=>{
   if(!membership)return;
   const {data,error:err}=await supabase.from("channels").select("id,platform,account_name,connection_status").eq("company_id",membership.companyId).order("created_at",{ascending:false});
-  if(err)setError(err.message);else setChannels((data??[]) as Channel[]);
+  if(err)setError(getArabicErrorMessage(err));else setChannels((data??[]) as Channel[]);
   setLoading(false);
  },[membership]);
  useEffect(()=>{if(role==="manager")void load()},[load,role]);
