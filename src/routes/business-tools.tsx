@@ -1,4 +1,5 @@
 import { createFileRoute } from "@tanstack/react-router";
+import { getArabicErrorMessage } from "@/lib/error-messages";
 import { useCallback, useEffect, useState } from "react";
 import { Card, Page, PageHeader, Pill, SectionTitle } from "@/components/app/ui";
 import { useAuth } from "@/lib/auth";
@@ -156,7 +157,7 @@ function BusinessToolsPage() {
       supabase.from("company_gym_memberships").select("id,membership_number,member_name,phone,plan_name,starts_on,ends_on,fee,paid_amount,currency_code,status,notes").eq("company_id",companyId).order("ends_on",{ascending:true}).limit(200),
     ]);
     const firstError = p.error || m.error || c.error || ob.error || co.error || d.error || pm.error || re.error || ap.error || jobs.error || units.error || propertyRows.error || courseRows.error || enrollmentRows.error || hotelRows.error || gymRows.error;
-    if (firstError) { setError(firstError.message); return; }
+    if (firstError) { setError(getArabicErrorMessage(firstError)); return; }
     setProducts((p.data ?? []) as Product[]);
     setCompetitors((c.data ?? []) as Competitor[]);
     setObservations((ob.data ?? []) as Observation[]);
@@ -180,7 +181,7 @@ function BusinessToolsPage() {
     const ids=(m.data ?? []).map(x=>x.user_id);
     if(ids.length){
       const {data:profiles,error:profileError}=await supabase.from("profiles").select("id,display_name").in("id",ids);
-      if(profileError) setError(profileError.message);
+      if(profileError) setError(getArabicErrorMessage(profileError));
       else setMembers(ids.map(id=>({user_id:id,display_name:profiles?.find(x=>x.id===id)?.display_name ?? id.slice(0,8)})));
     } else setMembers([]);
   },[membership,manager]);
@@ -190,7 +191,7 @@ function BusinessToolsPage() {
     if(!membership) return;
     setBusy(true);setError("");setNotice("");
     const {error:e}=await supabase.rpc("create_business_tool_record",{p_table:kind,p_company_id:membership.companyId,p_payload:payload});
-    if(e) setError(e.message); else {setNotice("تم حفظ السجل.");await load();}
+    if(e) setError(getArabicErrorMessage(e)); else {setNotice("تم حفظ السجل.");await load();}
     setBusy(false);
   };
   async function createAppointment(e:React.FormEvent){
@@ -203,7 +204,7 @@ function BusinessToolsPage() {
       title:appointmentTitle.trim(),customer_name:appointmentCustomer.trim(),customer_phone:appointmentPhone.trim()||null,
       details:appointmentDetails.trim(),starts_at:start.toISOString(),ends_at:end.toISOString(),
     });
-    if(e2)setError(e2.message);else{
+    if(e2)setError(getArabicErrorMessage(e2));else{
       setAppointmentTitle("");setAppointmentCustomer("");setAppointmentPhone("");setAppointmentDetails("");setAppointmentStart("");setAppointmentEnd("");setAppointmentAssignee("");
       setNotice("تم تسجيل الموعد داخل جدول الشركة.");await load();
     }
@@ -212,7 +213,7 @@ function BusinessToolsPage() {
   async function updateAppointmentStatus(item:Appointment,status:string){
     if(!membership||!canOperate)return;setBusy(true);setError("");setNotice("");
     const {error:e2}=await supabase.from("company_appointments").update({status,updated_at:new Date().toISOString()}).eq("company_id",membership.companyId).eq("id",item.id);
-    if(e2)setError(e2.message);else{setNotice("تم تحديث حالة الموعد.");await load();}
+    if(e2)setError(getArabicErrorMessage(e2));else{setNotice("تم تحديث حالة الموعد.");await load();}
     setBusy(false);
   }
   async function createServiceJob(e:React.FormEvent){
@@ -226,7 +227,7 @@ function BusinessToolsPage() {
       details:jobDetails.trim(),priority:jobPriority,estimated_cost:estimate,currency_code:"IQD",
       due_at:jobDueAt?new Date(jobDueAt).toISOString():null,
     });
-    if(e2)setError(e2.message);else{
+    if(e2)setError(getArabicErrorMessage(e2));else{
       setJobCustomer("");setJobPhone("");setJobTitle("");setJobDetails("");setJobPriority("normal");setJobEstimate("0");setJobDueAt("");setJobAssignee("");
       setNotice("تم فتح أمر العمل وإضافته إلى سجل الشركة.");await load();
     }
@@ -235,7 +236,7 @@ function BusinessToolsPage() {
   async function updateServiceJob(item:ServiceJob,status:string){
     if(!membership||!canOperate)return;setBusy(true);setError("");setNotice("");
     const {error:e2}=await supabase.from("company_service_jobs").update({status,completed_at:status==="delivered"?new Date().toISOString():null,updated_at:new Date().toISOString()}).eq("company_id",membership.companyId).eq("id",item.id);
-    if(e2)setError(e2.message);else{setNotice("تم تحديث حالة أمر العمل.");await load();}
+    if(e2)setError(getArabicErrorMessage(e2));else{setNotice("تم تحديث حالة أمر العمل.");await load();}
     setBusy(false);
   }
   async function createProperty(e:React.FormEvent){
@@ -248,13 +249,13 @@ function BusinessToolsPage() {
       listing_type:listingType,address:propertyAddress.trim(),area_m2:area,bedrooms,price:amount,
       currency_code:"IQD",details:propertyDetails.trim(),
     });
-    if(e2)setError(e2.message);else{setPropertyTitle("");setPropertyAddress("");setPropertyArea("");setPropertyBedrooms("");setPropertyPrice("");setPropertyDetails("");setNotice("تمت إضافة العقار إلى قائمة العروض.");await load();}
+    if(e2)setError(getArabicErrorMessage(e2));else{setPropertyTitle("");setPropertyAddress("");setPropertyArea("");setPropertyBedrooms("");setPropertyPrice("");setPropertyDetails("");setNotice("تمت إضافة العقار إلى قائمة العروض.");await load();}
     setBusy(false);
   }
   async function updatePropertyStatus(item:PropertyListing,status:string){
     if(!membership||!canOperate)return;setBusy(true);setError("");setNotice("");
     const {error:e2}=await supabase.from("company_properties").update({status,updated_at:new Date().toISOString()}).eq("company_id",membership.companyId).eq("id",item.id);
-    if(e2)setError(e2.message);else{setNotice("تم تحديث حالة العقار.");await load();}setBusy(false);
+    if(e2)setError(getArabicErrorMessage(e2));else{setNotice("تم تحديث حالة العقار.");await load();}setBusy(false);
   }
   async function createCourse(e:React.FormEvent){
     e.preventDefault();if(!membership||!user||!canOperate)return;
@@ -265,7 +266,7 @@ function BusinessToolsPage() {
       company_id:membership.companyId,created_by:user.id,title:courseTitle.trim(),description:courseDescription.trim(),
       trainer_name:courseTrainer.trim()||null,starts_on:courseStart||null,ends_on:courseEnd||null,fee,currency_code:"IQD",capacity,
     });
-    if(e2)setError(e2.message);else{setCourseTitle("");setCourseDescription("");setCourseTrainer("");setCourseStart("");setCourseEnd("");setCourseFee("0");setCourseCapacity("");setNotice("تم إنشاء الدورة التدريبية.");await load();}
+    if(e2)setError(getArabicErrorMessage(e2));else{setCourseTitle("");setCourseDescription("");setCourseTrainer("");setCourseStart("");setCourseEnd("");setCourseFee("0");setCourseCapacity("");setNotice("تم إنشاء الدورة التدريبية.");await load();}
     setBusy(false);
   }
   async function addEnrollment(e:React.FormEvent){
@@ -273,7 +274,7 @@ function BusinessToolsPage() {
     if(studentName.trim().length<2){setError("اكتب اسم المتدرب.");return;}
     setBusy(true);setError("");setNotice("");
     const {error:e2}=await supabase.from("company_course_enrollments").insert({company_id:membership.companyId,course_id:enrollCourse,student_name:studentName.trim(),phone:studentPhone.trim()||null});
-    if(e2)setError(e2.message);else{setStudentName("");setStudentPhone("");setNotice("تم تسجيل المتدرب بالدورة.");await load();}
+    if(e2)setError(getArabicErrorMessage(e2));else{setStudentName("");setStudentPhone("");setNotice("تم تسجيل المتدرب بالدورة.");await load();}
     setBusy(false);
   }
   async function createHotelBooking(e:React.FormEvent){
@@ -289,7 +290,7 @@ function BusinessToolsPage() {
   async function updateHotelBooking(item:HotelBooking,status:string){
     if(!membership||!canOperate)return;setBusy(true);setError("");setNotice("");
     const {error:e2}=await supabase.from("company_hotel_bookings").update({status,updated_at:new Date().toISOString()}).eq("company_id",membership.companyId).eq("id",item.id);
-    if(e2)setError(e2.message);else{setNotice("تم تحديث حالة الحجز.");await load();}setBusy(false);
+    if(e2)setError(getArabicErrorMessage(e2));else{setNotice("تم تحديث حالة الحجز.");await load();}setBusy(false);
   }
   async function createGymMembership(e:React.FormEvent){
     e.preventDefault();if(!membership||!user||!canOperate)return;
@@ -297,33 +298,33 @@ function BusinessToolsPage() {
     if(gymName.trim().length<2||gymPlan.trim().length<2||!gymStart||!gymEnd||gymEnd<gymStart||!Number.isFinite(fee)||fee<0||!Number.isFinite(paid)||paid<0||paid>fee){setError("تحقق من اسم المشترك والخطة والتواريخ والمبلغ المدفوع.");return;}
     setBusy(true);setError("");setNotice("");
     const {error:e2}=await supabase.from("company_gym_memberships").insert({company_id:membership.companyId,created_by:user.id,member_name:gymName.trim(),phone:gymPhone.trim()||null,plan_name:gymPlan.trim(),starts_on:gymStart,ends_on:gymEnd,fee,paid_amount:paid,notes:gymNotes.trim()});
-    if(e2)setError(e2.message);else{setGymName("");setGymPhone("");setGymPlan("");setGymStart("");setGymEnd("");setGymFee("0");setGymPaid("0");setGymNotes("");setNotice("تم تسجيل اشتراك النادي.");await load();}
+    if(e2)setError(getArabicErrorMessage(e2));else{setGymName("");setGymPhone("");setGymPlan("");setGymStart("");setGymEnd("");setGymFee("0");setGymPaid("0");setGymNotes("");setNotice("تم تسجيل اشتراك النادي.");await load();}
     setBusy(false);
   }
   async function updateGymMembership(item:GymMembership,status:string){
     if(!membership||!canOperate)return;setBusy(true);setError("");setNotice("");
     const {error:e2}=await supabase.from("company_gym_memberships").update({status,updated_at:new Date().toISOString()}).eq("company_id",membership.companyId).eq("id",item.id);
-    if(e2)setError(e2.message);else{setNotice("تم تحديث حالة الاشتراك.");await load();}setBusy(false);
+    if(e2)setError(getArabicErrorMessage(e2));else{setNotice("تم تحديث حالة الاشتراك.");await load();}setBusy(false);
   }
   async function stockSubmit(e:React.FormEvent){
     e.preventDefault();if(!membership)return;
     setBusy(true);setError("");setNotice("");
     const {error:e2}=await supabase.rpc("record_inventory_movement",{p_company_id:membership.companyId,p_product_id:productId,p_quantity_delta:Number(stockDelta),p_reason:stockReason});
-    if(e2)setError(e2.message);else{setNotice("تم تحديث المخزون وتسجيل الحركة.");setStockDelta("");setStockReason("");await load();}
+    if(e2)setError(getArabicErrorMessage(e2));else{setNotice("تم تحديث المخزون وتسجيل الحركة.");setStockDelta("");setStockReason("");await load();}
     setBusy(false);
   }
   async function commissionRateSubmit(e:React.FormEvent){
     e.preventDefault();if(!membership||!memberId)return;
     setBusy(true);setError("");setNotice("");
     const {error:e2}=await supabase.rpc("set_employee_commission_rule",{p_company_id:membership.companyId,p_user_id:memberId,p_rate_percent:Number(commissionRate)});
-    if(e2)setError(e2.message);else setNotice("تم حفظ نسبة العمولة للموظف.");
+    if(e2)setError(getArabicErrorMessage(e2));else setNotice("تم حفظ نسبة العمولة للموظف.");
     setBusy(false);
   }
   async function commissionSubmit(e:React.FormEvent){
     e.preventDefault();if(!membership||!memberId)return;
     setBusy(true);setError("");setNotice("");
     const {error:e2}=await supabase.rpc("create_employee_commission",{p_company_id:membership.companyId,p_user_id:memberId,p_basis_amount:Number(commissionBasis),p_currency_code:commissionCurrency,p_note:"تسجيل يدوي تجريبي"});
-    if(e2)setError(e2.message);else{setNotice("تم احتساب العمولة وتسجيلها.");setCommissionBasis("");await load();}
+    if(e2)setError(getArabicErrorMessage(e2));else{setNotice("تم احتساب العمولة وتسجيلها.");setCommissionBasis("");await load();}
     setBusy(false);
   }
   async function decide(id:string,status:"approved"|"rejected"|"done"){
@@ -485,7 +486,7 @@ function BusinessToolsPage() {
         <button disabled={busy} className={btn+" sm:col-span-2"}>＋ إنشاء دورة</button>
       </form>}
       {canOperate&&courses.length>0&&<form onSubmit={addEnrollment} className="mt-4 grid gap-2 sm:grid-cols-3"><select required value={enrollCourse} onChange={e=>setEnrollCourse(e.target.value)} className={field}><option value="">اختر الدورة</option>{courses.filter(course=>course.status==="open").map(course=><option key={course.id} value={course.id}>{course.title}</option>)}</select><input required minLength={2} value={studentName} onChange={e=>setStudentName(e.target.value)} placeholder="اسم المتدرب" className={field}/><input value={studentPhone} onChange={e=>setStudentPhone(e.target.value)} placeholder="رقم الهاتف" className={field}/><button disabled={busy} className={btn+" sm:col-span-3"}>تسجيل متدرب</button></form>}
-      <div className="mt-4 space-y-3">{courses.map(course=><div key={course.id} className="rounded-xl border p-3"><div className="flex flex-wrap justify-between gap-2"><strong className="text-sm">{course.title}</strong><Pill tone={course.status==="open"?"success":"muted"}>{course.status==="open"?"التسجيل مفتوح":course.status==="full"?"مكتملة":course.status==="completed"?"منتهية":course.status==="cancelled"?"ملغاة":"مسودة"}</Pill></div><p className="mt-1 text-xs text-muted-foreground">{course.trainer_name||"بدون مدرب محدد"} · {course.starts_on||"موعد غير محدد"}{course.ends_on?" إلى "+course.ends_on:""} · الرسوم {money(course.fee,course.currency_code)}</p><p className="mt-2 text-xs">المتدربون: {enrollments.filter(row=>row.course_id===course.id&&row.status!=="cancelled").length}{course.capacity?" / "+course.capacity:""}</p>{canOperate&&<select value={course.status} onChange={async e=>{const {error:e2}=await supabase.from("company_courses").update({status:e.target.value,updated_at:new Date().toISOString()}).eq("id",course.id).eq("company_id",membership!.companyId);if(e2)setError(e2.message);else await load();}} className={field+" mt-2"}><option value="draft">مسودة</option><option value="open">التسجيل مفتوح</option><option value="full">مكتملة</option><option value="completed">منتهية</option><option value="cancelled">ملغاة</option></select>}</div>)}{!courses.length&&<p className="py-4 text-center text-xs text-muted-foreground">لا توجد دورات مسجلة بعد.</p>}</div>
+      <div className="mt-4 space-y-3">{courses.map(course=><div key={course.id} className="rounded-xl border p-3"><div className="flex flex-wrap justify-between gap-2"><strong className="text-sm">{course.title}</strong><Pill tone={course.status==="open"?"success":"muted"}>{course.status==="open"?"التسجيل مفتوح":course.status==="full"?"مكتملة":course.status==="completed"?"منتهية":course.status==="cancelled"?"ملغاة":"مسودة"}</Pill></div><p className="mt-1 text-xs text-muted-foreground">{course.trainer_name||"بدون مدرب محدد"} · {course.starts_on||"موعد غير محدد"}{course.ends_on?" إلى "+course.ends_on:""} · الرسوم {money(course.fee,course.currency_code)}</p><p className="mt-2 text-xs">المتدربون: {enrollments.filter(row=>row.course_id===course.id&&row.status!=="cancelled").length}{course.capacity?" / "+course.capacity:""}</p>{canOperate&&<select value={course.status} onChange={async e=>{const {error:e2}=await supabase.from("company_courses").update({status:e.target.value,updated_at:new Date().toISOString()}).eq("id",course.id).eq("company_id",membership!.companyId);if(e2)setError(getArabicErrorMessage(e2));else await load();}} className={field+" mt-2"}><option value="draft">مسودة</option><option value="open">التسجيل مفتوح</option><option value="full">مكتملة</option><option value="completed">منتهية</option><option value="cancelled">ملغاة</option></select>}</div>)}{!courses.length&&<p className="py-4 text-center text-xs text-muted-foreground">لا توجد دورات مسجلة بعد.</p>}</div>
     </Card>}
     <Card><SectionTitle title="الشكاوى" hint="نظام التذاكر الحالي معتمد لمعالجة الشكاوى"/>
       <a href="/tickets" className="inline-block text-sm font-semibold text-primary">فتح مركز الشكاوى والتذاكر ←</a>
