@@ -1,6 +1,7 @@
 import { useState, type FormEvent, type ReactNode } from "react";
 import { Building2, LockKeyhole, Mail, UserRound, ShieldCheck, BriefcaseBusiness, Users } from "lucide-react";
 import { useAuth, type WorkspaceMembership } from "@/lib/auth";
+import { getArabicErrorMessage } from "@/lib/error-messages";
 const businessActivities = [
  {code:"food_restaurants",label:"المطاعم والأغذية",subtypes:["مطعم","وجبات سريعة","كافيه","مقهى","مخبز","حلويات","عصائر ومثلجات","مطبخ سحابي","تموين وتجهيز مناسبات"]},
  {code:"grocery_retail",label:"الأغذية والتجزئة",subtypes:["بقالة","سوبر ماركت","ميني ماركت","مواد غذائية","مياه ومشروبات"]},
@@ -40,7 +41,7 @@ export function AuthGate({children}:{children:ReactNode}){
    if(user&&!membership)await createWorkspace(companyName,businessCategory,businessSubtype||undefined,businessCategory==="other"?customActivityName:undefined);
    else if(mode==="signup"){const confirmation=await signUp(name,email,password,companyName,businessCategory,businessSubtype||undefined,businessCategory==="other"?customActivityName:undefined);if(confirmation){setMode("login");setNotice("تم إنشاء الحساب. أكّد بريدك الإلكتروني، وبعدها سجّل دخول المدير.");}}
    else await signIn(email,password,role,role==="agent"?employeeType:undefined);
-  }catch(err){setError(err instanceof Error?err.message:"تعذر إكمال العملية");}finally{setBusy(false);}
+  }catch(err){setError(getArabicErrorMessage(err));}finally{setBusy(false);}
  }
  if(loading)return <div className="grid min-h-screen place-items-center text-sm text-muted-foreground">جارٍ التحقق من الحساب...</div>;
  if(user&&membership)return <>{children}</>;
