@@ -66,7 +66,7 @@ function Sidebar({ onNavigate, logoUrl }: { onNavigate?: () => void; logoUrl?: s
     let active = true;
     if (!membership?.companyId) { setEnabledModules(null); return; }
     void supabase.from("company_module_settings").select("module_key").eq("company_id", membership.companyId).eq("enabled", true)
-      .then(({ data, error }) => { if (active) setEnabledModules(error ? null : (data ?? []).map((item) => item.module_key)); });
+      .then(({ data, error }) => { if (active) setEnabledModules(error ? [] : (data ?? []).map((item) => item.module_key)); });
     return () => { active = false; };
   }, [membership?.companyId]);
   const employeePaths: NavPath[] = ["/", "/customers", "/sales", "/orders", "/inbox", "/handoff", "/shifts", "/leave", "/attendance", "/team-chat", "/tasks", "/notifications", "/tickets", "/subscription"];
