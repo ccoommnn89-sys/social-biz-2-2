@@ -130,9 +130,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     window.localStorage.removeItem("socialbiz.pendingCompanyName");
   }, []);
 
-  const createWorkspace = useCallback(async (name: string) => {
+  const createWorkspace = useCallback(async (name: string, businessCategory = "other", subtype?: string, customActivityName?: string) => {
     if (!session?.user) throw new Error("سجّل الدخول أولاً");
-    await createWorkspaceForUser(name);
+    await createWorkspaceForUser(name, businessCategory, subtype, customActivityName);
   }, [session, createWorkspaceForUser]);
 
   const switchWorkspace = useCallback((companyId: string) => {
