@@ -21,6 +21,9 @@ type Metric = { id: string; platform: string; page_name: string; measured_on: st
 type Expense = { id: string; title: string; amount: number; currency_code: string; frequency: string; next_due_date: string };
 type Appointment = { id: string; title: string; customer_name: string; customer_phone: string | null; details: string; starts_at: string; ends_at: string; status: string; assigned_to: string | null };
 type ServiceJob = { id: string; job_number: number; customer_name: string; customer_phone: string | null; title: string; details: string; status: string; priority: string; estimated_cost: number; final_cost: number | null; currency_code: string; due_at: string | null; assigned_to: string | null };
+type PropertyListing = { id: string; listing_number: number; title: string; property_type: string; listing_type: string; address: string; area_m2: number | null; bedrooms: number | null; price: number; currency_code: string; status: string; details: string };
+type Course = { id: string; title: string; description: string; trainer_name: string | null; starts_on: string | null; ends_on: string | null; fee: number; currency_code: string; capacity: number | null; status: string };
+type Enrollment = { id: string; course_id: string; student_name: string; phone: string | null; status: string; paid_amount: number };
 
 function BusinessToolsPage() {
   const { membership, user } = useAuth();
@@ -37,6 +40,29 @@ function BusinessToolsPage() {
   const [expenses,setExpenses] = useState<Expense[]>([]);
   const [appointments,setAppointments] = useState<Appointment[]>([]);
   const [serviceJobs,setServiceJobs] = useState<ServiceJob[]>([]);
+  const [properties,setProperties] = useState<PropertyListing[]>([]);
+  const [courses,setCourses] = useState<Course[]>([]);
+  const [enrollments,setEnrollments] = useState<Enrollment[]>([]);
+  const [propertyEnabled,setPropertyEnabled] = useState(false);
+  const [courseEnabled,setCourseEnabled] = useState(false);
+  const [propertyTitle,setPropertyTitle] = useState("");
+  const [propertyType,setPropertyType] = useState("apartment");
+  const [listingType,setListingType] = useState("sale");
+  const [propertyAddress,setPropertyAddress] = useState("");
+  const [propertyArea,setPropertyArea] = useState("");
+  const [propertyBedrooms,setPropertyBedrooms] = useState("");
+  const [propertyPrice,setPropertyPrice] = useState("");
+  const [propertyDetails,setPropertyDetails] = useState("");
+  const [courseTitle,setCourseTitle] = useState("");
+  const [courseDescription,setCourseDescription] = useState("");
+  const [courseTrainer,setCourseTrainer] = useState("");
+  const [courseStart,setCourseStart] = useState("");
+  const [courseEnd,setCourseEnd] = useState("");
+  const [courseFee,setCourseFee] = useState("0");
+  const [courseCapacity,setCourseCapacity] = useState("");
+  const [enrollCourse,setEnrollCourse] = useState("");
+  const [studentName,setStudentName] = useState("");
+  const [studentPhone,setStudentPhone] = useState("");
   const [jobsEnabled,setJobsEnabled] = useState(false);
   const [jobCustomer,setJobCustomer] = useState("");
   const [jobPhone,setJobPhone] = useState("");
@@ -89,7 +115,7 @@ function BusinessToolsPage() {
   const load = useCallback(async () => {
     if (!membership) return;
     const companyId = membership.companyId;
-    const [p,m,c,ob,co,d,pm,re,ap,jobs,units] = await Promise.all([
+    const [p,m,c,ob,co,d,pm,re,ap,jobs,units,propertyRows,courseRows,enrollmentRows] = await Promise.all([
       supabase.from("products").select("id,name,stock_quantity,low_stock_threshold,price,currency_code").eq("company_id",companyId).order("name"),
       supabase.from("company_members").select("user_id").eq("company_id",companyId),
       supabase.from("competitor_profiles").select("id,name,category").eq("company_id",companyId).order("created_at",{ascending:false}),
@@ -101,8 +127,11 @@ function BusinessToolsPage() {
       supabase.from("company_appointments").select("id,title,customer_name,customer_phone,details,starts_at,ends_at,status,assigned_to").eq("company_id",companyId).order("starts_at",{ascending:true}).limit(100),
       supabase.from("company_service_jobs").select("id,job_number,customer_name,customer_phone,title,details,status,priority,estimated_cost,final_cost,currency_code,due_at,assigned_to").eq("company_id",companyId).order("created_at",{ascending:false}).limit(100),
       supabase.from("company_business_units").select("category_code").eq("company_id",companyId),
+      supabase.from("company_properties").select("id,listing_number,title,property_type,listing_type,address,area_m2,bedrooms,price,currency_code,status,details").eq("company_id",companyId).order("created_at",{ascending:false}).limit(100),
+      supabase.from("company_courses").select("id,title,description,trainer_name,starts_on,ends_on,fee,currency_code,capacity,status").eq("company_id",companyId).order("created_at",{ascending:false}).limit(100),
+      supabase.from("company_course_enrollments").select("id,course_id,student_name,phone,status,paid_amount").eq("company_id",companyId).order("created_at",{ascending:false}).limit(200),
     ]);
-    const firstError = p.error || m.error || c.error || ob.error || co.error || d.error || pm.error || re.error || ap.error || jobs.error || units.error;
+    const firstError = p.error || m.error || c.error || ob.error || co.error || d.error || pm.error || re.error || ap.error || jobs.error || units.error || propertyRows.error || courseRows.error || enrollmentRows.error;
     if (firstError) { setError(firstError.message); return; }
     setProducts((p.data ?? []) as Product[]);
     setCompetitors((c.data ?? []) as Competitor[]);
@@ -113,8 +142,13 @@ function BusinessToolsPage() {
     setExpenses((re.data ?? []) as Expense[]);
     setAppointments((ap.data ?? []) as Appointment[]);
     setServiceJobs((jobs.data ?? []) as ServiceJob[]);
+    setProperties((propertyRows.data ?? []) as PropertyListing[]);
+    setCourses((courseRows.data ?? []) as Course[]);
+    setEnrollments((enrollmentRows.data ?? []) as Enrollment[]);
     setAppointmentEnabled((units.data ?? []).some((unit) => ["beauty","healthcare","education","sports_entertainment","hospitality_tourism","automotive","daily_services","real_estate"].includes(unit.category_code)));
     setJobsEnabled((units.data ?? []).some((unit) => ["automotive","electronics","daily_services","construction","professional_services","real_estate"].includes(unit.category_code)));
+    setPropertyEnabled((units.data ?? []).some((unit) => unit.category_code==="real_estate"));
+    setCourseEnabled((units.data ?? []).some((unit) => unit.category_code==="education"));
     const ids=(m.data ?? []).map(x=>x.user_id);
     if(ids.length){
       const {data:profiles,error:profileError}=await supabase.from("profiles").select("id,display_name").in("id",ids);
@@ -174,6 +208,44 @@ function BusinessToolsPage() {
     if(!membership||!canOperate)return;setBusy(true);setError("");setNotice("");
     const {error:e2}=await supabase.from("company_service_jobs").update({status,completed_at:status==="delivered"?new Date().toISOString():null,updated_at:new Date().toISOString()}).eq("company_id",membership.companyId).eq("id",item.id);
     if(e2)setError(e2.message);else{setNotice("تم تحديث حالة أمر العمل.");await load();}
+    setBusy(false);
+  }
+  async function createProperty(e:React.FormEvent){
+    e.preventDefault();if(!membership||!user||!canOperate)return;
+    const amount=Number(propertyPrice),area=propertyArea?Number(propertyArea):null,bedrooms=propertyBedrooms?Number(propertyBedrooms):null;
+    if(propertyTitle.trim().length<2||propertyAddress.trim().length<4||!Number.isFinite(amount)||amount<0||(area!==null&&(!Number.isFinite(area)||area<=0))||(bedrooms!==null&&(!Number.isInteger(bedrooms)||bedrooms<0))){setError("تحقق من عنوان العقار وموقعه والسعر والمساحة.");return;}
+    setBusy(true);setError("");setNotice("");
+    const {error:e2}=await supabase.from("company_properties").insert({
+      company_id:membership.companyId,created_by:user.id,title:propertyTitle.trim(),property_type:propertyType,
+      listing_type:listingType,address:propertyAddress.trim(),area_m2:area,bedrooms,price:amount,
+      currency_code:"IQD",details:propertyDetails.trim(),
+    });
+    if(e2)setError(e2.message);else{setPropertyTitle("");setPropertyAddress("");setPropertyArea("");setPropertyBedrooms("");setPropertyPrice("");setPropertyDetails("");setNotice("تمت إضافة العقار إلى قائمة العروض.");await load();}
+    setBusy(false);
+  }
+  async function updatePropertyStatus(item:PropertyListing,status:string){
+    if(!membership||!canOperate)return;setBusy(true);setError("");setNotice("");
+    const {error:e2}=await supabase.from("company_properties").update({status,updated_at:new Date().toISOString()}).eq("company_id",membership.companyId).eq("id",item.id);
+    if(e2)setError(e2.message);else{setNotice("تم تحديث حالة العقار.");await load();}setBusy(false);
+  }
+  async function createCourse(e:React.FormEvent){
+    e.preventDefault();if(!membership||!user||!canOperate)return;
+    const fee=Number(courseFee),capacity=courseCapacity?Number(courseCapacity):null;
+    if(courseTitle.trim().length<2||!Number.isFinite(fee)||fee<0||(capacity!==null&&(!Number.isInteger(capacity)||capacity<1))||(courseStart&&courseEnd&&courseEnd<courseStart)){setError("تحقق من اسم الدورة والرسوم والتواريخ والسعة.");return;}
+    setBusy(true);setError("");setNotice("");
+    const {error:e2}=await supabase.from("company_courses").insert({
+      company_id:membership.companyId,created_by:user.id,title:courseTitle.trim(),description:courseDescription.trim(),
+      trainer_name:courseTrainer.trim()||null,starts_on:courseStart||null,ends_on:courseEnd||null,fee,currency_code:"IQD",capacity,
+    });
+    if(e2)setError(e2.message);else{setCourseTitle("");setCourseDescription("");setCourseTrainer("");setCourseStart("");setCourseEnd("");setCourseFee("0");setCourseCapacity("");setNotice("تم إنشاء الدورة التدريبية.");await load();}
+    setBusy(false);
+  }
+  async function addEnrollment(e:React.FormEvent){
+    e.preventDefault();if(!membership||!canOperate||!enrollCourse)return;
+    if(studentName.trim().length<2){setError("اكتب اسم المتدرب.");return;}
+    setBusy(true);setError("");setNotice("");
+    const {error:e2}=await supabase.from("company_course_enrollments").insert({company_id:membership.companyId,course_id:enrollCourse,student_name:studentName.trim(),phone:studentPhone.trim()||null});
+    if(e2)setError(e2.message);else{setStudentName("");setStudentPhone("");setNotice("تم تسجيل المتدرب بالدورة.");await load();}
     setBusy(false);
   }
   async function stockSubmit(e:React.FormEvent){
@@ -286,6 +358,35 @@ function BusinessToolsPage() {
         <div className="mt-2 flex flex-wrap justify-between gap-2 text-xs"><span>التقديري: {money(job.estimated_cost,job.currency_code)}{job.final_cost!==null?" · النهائي: "+money(job.final_cost,job.currency_code):""}</span><span>{job.due_at?"التسليم المتوقع: "+new Date(job.due_at).toLocaleString("ar-IQ"):"بدون موعد تسليم"}</span></div>
         {canOperate&&<select value={job.status} onChange={e=>void updateServiceJob(job,e.target.value)} className={field+" mt-2"}><option value="received">تم الاستلام</option><option value="diagnosing">قيد الفحص</option><option value="waiting_parts">بانتظار قطع</option><option value="in_progress">قيد التنفيذ</option><option value="ready">جاهز</option><option value="delivered">تم التسليم</option><option value="cancelled">ملغي</option></select>}
       </div>)}{!serviceJobs.length&&<p className="py-4 text-center text-xs text-muted-foreground">لا توجد أوامر عمل مسجلة بعد.</p>}</div>
+    </Card>}
+    {propertyEnabled&&<Card>
+      <SectionTitle title="العقارات والعروض" hint="إدارة عقارات البيع والإيجار ومتابعة حالتها"/>
+      {canOperate&&<form onSubmit={createProperty} className="grid gap-2 sm:grid-cols-2">
+        <input required minLength={2} value={propertyTitle} onChange={e=>setPropertyTitle(e.target.value)} placeholder="عنوان العقار" className={field}/>
+        <input required minLength={4} value={propertyAddress} onChange={e=>setPropertyAddress(e.target.value)} placeholder="المنطقة والعنوان" className={field}/>
+        <select value={propertyType} onChange={e=>setPropertyType(e.target.value)} className={field}><option value="apartment">شقة</option><option value="house">دار</option><option value="land">أرض</option><option value="shop">محل</option><option value="office">مكتب</option><option value="commercial">تجاري</option><option value="other">أخرى</option></select>
+        <select value={listingType} onChange={e=>setListingType(e.target.value)} className={field}><option value="sale">للبيع</option><option value="rent">للإيجار</option></select>
+        <input required type="number" min="0" step="0.01" value={propertyPrice} onChange={e=>setPropertyPrice(e.target.value)} placeholder="السعر بالدينار" className={field}/>
+        <div className="grid grid-cols-2 gap-2"><input type="number" min="0" step="0.01" value={propertyArea} onChange={e=>setPropertyArea(e.target.value)} placeholder="المساحة م²" className={field}/><input type="number" min="0" step="1" value={propertyBedrooms} onChange={e=>setPropertyBedrooms(e.target.value)} placeholder="غرف النوم" className={field}/></div>
+        <textarea value={propertyDetails} onChange={e=>setPropertyDetails(e.target.value)} placeholder="تفاصيل العقار" rows={2} className={field+" sm:col-span-2"}/>
+        <button disabled={busy} className={btn+" sm:col-span-2"}>＋ إضافة عقار</button>
+      </form>}
+      <div className="mt-4 space-y-2">{properties.map(item=><div key={item.id} className="rounded-xl border p-3"><div className="flex flex-wrap justify-between gap-2"><strong className="text-sm">#{item.listing_number} · {item.title}</strong><Pill tone={item.status==="available"?"success":item.status==="sold"||item.status==="rented"?"muted":"warning"}>{item.status==="available"?"متاح":item.status==="reserved"?"محجوز":item.status==="sold"?"مباع":item.status==="rented"?"مؤجر":"موقوف"}</Pill></div><p className="mt-1 text-xs text-muted-foreground">{item.address} · {item.listing_type==="sale"?"بيع":"إيجار"} · {item.area_m2?Number(item.area_m2).toLocaleString("ar-IQ")+" م²":"المساحة غير محددة"}</p><p className="mt-2 font-semibold">{money(item.price,item.currency_code)}</p>{item.details&&<p className="mt-1 text-xs text-muted-foreground">{item.details}</p>}{canOperate&&<select value={item.status} onChange={e=>void updatePropertyStatus(item,e.target.value)} className={field+" mt-2"}><option value="available">متاح</option><option value="reserved">محجوز</option><option value="sold">مباع</option><option value="rented">مؤجر</option><option value="inactive">موقوف</option></select>}</div>)}{!properties.length&&<p className="py-4 text-center text-xs text-muted-foreground">لا توجد عقارات مسجلة بعد.</p>}</div>
+    </Card>}
+    {courseEnabled&&<Card>
+      <SectionTitle title="الدورات والتسجيل" hint="إدارة الدورات التدريبية وقوائم المتدربين"/>
+      {canOperate&&<form onSubmit={createCourse} className="grid gap-2 sm:grid-cols-2">
+        <input required minLength={2} value={courseTitle} onChange={e=>setCourseTitle(e.target.value)} placeholder="اسم الدورة" className={field}/>
+        <input value={courseTrainer} onChange={e=>setCourseTrainer(e.target.value)} placeholder="اسم المدرب" className={field}/>
+        <label className="space-y-1 text-xs text-muted-foreground">تاريخ البداية<input type="date" value={courseStart} onChange={e=>setCourseStart(e.target.value)} className={field}/></label>
+        <label className="space-y-1 text-xs text-muted-foreground">تاريخ النهاية<input type="date" value={courseEnd} onChange={e=>setCourseEnd(e.target.value)} className={field}/></label>
+        <input type="number" min="0" step="0.01" value={courseFee} onChange={e=>setCourseFee(e.target.value)} placeholder="رسوم الدورة بالدينار" className={field}/>
+        <input type="number" min="1" step="1" value={courseCapacity} onChange={e=>setCourseCapacity(e.target.value)} placeholder="السعة (اختياري)" className={field}/>
+        <textarea value={courseDescription} onChange={e=>setCourseDescription(e.target.value)} placeholder="وصف الدورة" rows={2} className={field+" sm:col-span-2"}/>
+        <button disabled={busy} className={btn+" sm:col-span-2"}>＋ إنشاء دورة</button>
+      </form>}
+      {canOperate&&courses.length>0&&<form onSubmit={addEnrollment} className="mt-4 grid gap-2 sm:grid-cols-3"><select required value={enrollCourse} onChange={e=>setEnrollCourse(e.target.value)} className={field}><option value="">اختر الدورة</option>{courses.filter(course=>course.status==="open").map(course=><option key={course.id} value={course.id}>{course.title}</option>)}</select><input required minLength={2} value={studentName} onChange={e=>setStudentName(e.target.value)} placeholder="اسم المتدرب" className={field}/><input value={studentPhone} onChange={e=>setStudentPhone(e.target.value)} placeholder="رقم الهاتف" className={field}/><button disabled={busy} className={btn+" sm:col-span-3"}>تسجيل متدرب</button></form>}
+      <div className="mt-4 space-y-3">{courses.map(course=><div key={course.id} className="rounded-xl border p-3"><div className="flex flex-wrap justify-between gap-2"><strong className="text-sm">{course.title}</strong><Pill tone={course.status==="open"?"success":"muted"}>{course.status==="open"?"التسجيل مفتوح":course.status==="full"?"مكتملة":course.status==="completed"?"منتهية":course.status==="cancelled"?"ملغاة":"مسودة"}</Pill></div><p className="mt-1 text-xs text-muted-foreground">{course.trainer_name||"بدون مدرب محدد"} · {course.starts_on||"موعد غير محدد"}{course.ends_on?" إلى "+course.ends_on:""} · الرسوم {money(course.fee,course.currency_code)}</p><p className="mt-2 text-xs">المتدربون: {enrollments.filter(row=>row.course_id===course.id&&row.status!=="cancelled").length}{course.capacity?" / "+course.capacity:""}</p>{canOperate&&<select value={course.status} onChange={async e=>{const {error:e2}=await supabase.from("company_courses").update({status:e.target.value,updated_at:new Date().toISOString()}).eq("id",course.id).eq("company_id",membership!.companyId);if(e2)setError(e2.message);else await load();}} className={field+" mt-2"}><option value="draft">مسودة</option><option value="open">التسجيل مفتوح</option><option value="full">مكتملة</option><option value="completed">منتهية</option><option value="cancelled">ملغاة</option></select>}</div>)}{!courses.length&&<p className="py-4 text-center text-xs text-muted-foreground">لا توجد دورات مسجلة بعد.</p>}</div>
     </Card>}
     <Card><SectionTitle title="الشكاوى" hint="نظام التذاكر الحالي معتمد لمعالجة الشكاوى"/>
       <a href="/tickets" className="inline-block text-sm font-semibold text-primary">فتح مركز الشكاوى والتذاكر ←</a>
