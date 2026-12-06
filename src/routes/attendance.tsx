@@ -334,9 +334,9 @@ function AttendancePage() {
   const statusLabel = todayRecord?.check_out_at ? "اكتمل دوامك اليوم" : openRecord ? "أنت على رأس العمل" : "بانتظار تسجيل الدخول";
 
   return <Page>
-    <div className="relative isolate overflow-hidden rounded-[2rem] border border-primary/15 bg-gradient-to-br from-slate-950 via-slate-900 to-indigo-950 p-5 text-white shadow-xl sm:p-8">
-      <div className="pointer-events-none absolute -left-12 -top-16 size-56 rounded-full bg-cyan-400/15 blur-3xl" />
-      <div className="pointer-events-none absolute -bottom-20 right-1/3 size-56 rounded-full bg-violet-500/20 blur-3xl" />
+    <div className="relative isolate overflow-hidden rounded-[2rem] border border-emerald-200/70 bg-gradient-to-br from-emerald-950 via-emerald-900 to-emerald-800 p-5 text-white shadow-xl sm:p-8">
+      <div className="pointer-events-none absolute -left-12 -top-16 size-56 rounded-full bg-emerald-300/20 blur-3xl" />
+      <div className="pointer-events-none absolute -bottom-20 right-1/3 size-56 rounded-full bg-white/10 blur-3xl" />
       <div className="relative flex flex-wrap items-start justify-between gap-4">
         <div>
           <p className="text-xs font-bold tracking-[0.18em] text-cyan-200/80">BIZORA · ATTENDANCE</p>
