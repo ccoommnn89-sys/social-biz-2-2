@@ -1,4 +1,5 @@
 import { createFileRoute } from "@tanstack/react-router";
+import { getArabicErrorMessage } from "@/lib/error-messages";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { Card, Page, PageHeader, Pill, SectionTitle } from "@/components/app/ui";
 import { useAuth } from "@/lib/auth";
@@ -56,7 +57,7 @@ function CustomersPage() {
       .eq("company_id", membership.companyId)
       .order("updated_at", { ascending: false })
       .limit(500);
-    if (fetchError) setError(fetchError.message);
+    if (fetchError) setError(getArabicErrorMessage(fetchError));
     else setCustomers((data ?? []) as Customer[]);
     setLoading(false);
   }, [membership]);
@@ -86,7 +87,7 @@ function CustomersPage() {
         .from("customers").select("id").eq("company_id", membership.companyId)
         .eq("phone", cleanPhone).limit(1).maybeSingle();
       if (lookupError) {
-        setError(lookupError.message); setBusy(false); return;
+        setError(getArabicErrorMessage(lookupError)); setBusy(false); return;
       }
       customerId = existing?.id ?? null;
     }
@@ -105,7 +106,7 @@ function CustomersPage() {
       notes: notes.trim() || null,
       tags: tagList,
     }).select("id").single();
-    if (insertError) setError(insertError.message);
+    if (insertError) setError(getArabicErrorMessage(insertError));
     else {
       await recordAudit(membership.companyId, "إضافة ملف زبون", "customer", data.id, { source });
       setName(""); setPhone(""); setEmail(""); setNotes(""); setTags(""); setSource("manual");
