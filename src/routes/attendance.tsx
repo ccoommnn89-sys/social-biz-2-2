@@ -1,4 +1,5 @@
 import { createFileRoute } from "@tanstack/react-router";
+import { getArabicErrorMessage } from "@/lib/error-messages";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { Card, Page, PageHeader, Pill, SectionTitle } from "@/components/app/ui";
 import { useAuth } from "@/lib/auth";
@@ -111,7 +112,7 @@ function AttendancePage() {
     const { data: profiles, error: profileError } = ids.length
       ? await supabase.from("profiles").select("id,display_name,username").in("id", ids)
       : { data: [], error: null };
-    if (profileError) setError(profileError.message);
+    if (profileError) setError(getArabicErrorMessage(profileError));
     setMembers(memberRows.map((item: { user_id: string; role: string; employee_type?: string }) => ({
       user_id: item.user_id,
       role: item.role,
@@ -133,7 +134,7 @@ function AttendancePage() {
     if (!membership || !user) return;
     const query = supabase.from("attendance_surprise_checks").select("id,recipient_id,requested_at,responded_at,status").eq("company_id", membership.companyId).order("requested_at", { ascending: false }).limit(100);
     const { data, error: queryError } = await query;
-    if (queryError) { setError(queryError.message); return; }
+    if (queryError) { setError(getArabicErrorMessage(queryError)); return; }
     setSurpriseChecks((data ?? []) as SurpriseCheck[]);
   }, [membership, user]);
   useEffect(() => { void loadSurpriseChecks(); }, [loadSurpriseChecks]);
@@ -143,7 +144,7 @@ function AttendancePage() {
     if (!window.confirm("إرسال طلب بصمة مفاجئة الآن إلى جميع الموظفين والمشرفين؟")) return;
     setSurpriseBusy(true); setError(""); setNotice("");
     const { data, error: sendError } = await supabase.rpc("send_company_surprise_attendance", { p_company_id: membership.companyId });
-    if (sendError) setError(sendError.message);
+    if (sendError) setError(getArabicErrorMessage(sendError));
     else { const count = Number((data as any)?.[0]?.recipient_count ?? 0); setNotice("تم إرسال طلب البصمة المفاجئة إلى " + count + " من الموظفين والمشرفين."); await loadSurpriseChecks(); }
     setSurpriseBusy(false);
   }
@@ -151,7 +152,7 @@ function AttendancePage() {
   async function respondSurpriseAttendance(id: string) {
     setSurpriseBusy(true); setError("");
     const { error: responseError } = await supabase.rpc("respond_surprise_attendance", { p_check_id: id });
-    if (responseError) setError(responseError.message);
+    if (responseError) setError(getArabicErrorMessage(responseError));
     else { setNotice("تم تأكيد استجابتك لطلب البصمة المفاجئة."); await loadSurpriseChecks(); }
     setSurpriseBusy(false);
   }
@@ -182,7 +183,7 @@ function AttendancePage() {
       setSiteLon(position.longitude.toFixed(6));
       setNotice("تم التقاط إحداثيات موقعك. راجعها واحفظ الموقع.");
     } catch (err) {
-      setError(err instanceof Error ? err.message : "تعذر تحديد الموقع.");
+      setError(getArabicErrorMessage(err, "تعذر تحديد الموقع."));
     }
   }
 
@@ -201,7 +202,7 @@ function AttendancePage() {
       company_id: membership.companyId, name: siteName.trim(),
       latitude, longitude, radius_meters: radius, is_active: true,
     });
-    if (insertError) setError(insertError.message);
+    if (insertError) setError(getArabicErrorMessage(insertError));
     else {
       await recordAudit(membership.companyId, "إضافة موقع بصمة", "attendance_site");
       setSiteName(""); setSiteLat(""); setSiteLon(""); setSiteRadius("100");
@@ -215,7 +216,7 @@ function AttendancePage() {
     if (!isManager) return;
     const { error: updateError } = await supabase.from("attendance_sites")
       .update({ is_active: !site.is_active }).eq("id", site.id).eq("company_id", membership!.companyId);
-    if (updateError) setError(updateError.message);
+    if (updateError) setError(getArabicErrorMessage(updateError));
     else { setNotice(site.is_active ? "تم إيقاف موقع البصمة." : "تم تفعيل موقع البصمة."); await load(); }
   }
 
@@ -232,7 +233,7 @@ function AttendancePage() {
       company_id: membership.companyId, user_id: selectedMember,
       daily_wage: wage, scheduled_minutes: Math.round(hours * 60), currency_code: currency,
     }, { onConflict: "company_id,user_id" });
-    if (saveError) setError(saveError.message);
+    if (saveError) setError(getArabicErrorMessage(saveError));
     else {
       await recordAudit(membership.companyId, "تحديث أجر وساعات دوام", "employee_compensation", selectedMember);
       setNotice("تم حفظ الأجر اليومي وساعات الدوام.");
@@ -267,7 +268,7 @@ function AttendancePage() {
       setNotice(kind === "in" ? "تم تسجيل بصمة الدخول بنجاح." : "تم تسجيل بصمة الخروج وحساب مستحقاتك.");
       await load();
     } catch (err) {
-      setError(err instanceof Error ? err.message : "تعذر تسجيل البصمة.");
+      setError(getArabicErrorMessage(err, "تعذر تسجيل البصمة."));
     } finally {
       setBusy(false);
     }
