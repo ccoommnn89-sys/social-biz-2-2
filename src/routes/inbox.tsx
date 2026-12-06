@@ -24,6 +24,7 @@ type CustomerOption = { id: string; full_name: string; phone: string | null };
 type Message = { id: string; sender_type: "customer" | "agent" | "ai" | "system"; body: string; created_at: string; };
 type MenuItem = { id: string; name: string; description: string; price: number; currency_code: string; category_id: string | null; is_available: boolean };
 type CartLine = { item: MenuItem; quantity: number };
+type RestaurantQuote = { id: string; status: "pending_customer" | "confirmed" | "sent_to_kitchen" | "cancelled" | "expired"; order_id: string | null; total_amount: number; currency_code: string; created_at: string };
 const filters: ("all" | Platform)[] = ["all", "instagram", "facebook", "whatsapp", "tiktok"];
 const statusLabels = { ai: "المساعد الذكي", human: "موظف بشري", waiting: "بانتظار موظف", closed: "مغلقة" };
 const statusTone = { ai: "primary", human: "success", waiting: "warning", closed: "muted" } as const;
@@ -48,6 +49,9 @@ function InboxPage() {
   const [cart, setCart] = useState<CartLine[]>([]);
   const [menuLoading, setMenuLoading] = useState(false);
   const [quoteSaving, setQuoteSaving] = useState(false);
+  const [quotes, setQuotes] = useState<RestaurantQuote[]>([]);
+  const [quoteLink, setQuoteLink] = useState("");
+  const [dispatchingQuote, setDispatchingQuote] = useState<string | null>(null);
 
   const loadConversations = useCallback(async () => {
     if (!membership) return;
@@ -115,18 +119,54 @@ function InboxPage() {
   function changeMenuQuantity(itemId: string, delta: number) {
     setCart((current) => current.map((line) => line.item.id === itemId ? { ...line, quantity: line.quantity + delta } : line).filter((line) => line.quantity > 0));
   }
+
+  const loadQuotes = useCallback(async (conversationId: string) => {
+    if (!membership) return;
+    const { data, error: quoteError } = await supabase.from("restaurant_order_quotes")
+      .select("id,status,order_id,total_amount,currency_code,created_at")
+      .eq("company_id", membership.companyId).eq("conversation_id", conversationId).order("created_at", { ascending: false }).limit(10);
+    if (quoteError) setError(getArabicErrorMessage(quoteError));
+    else setQuotes((data ?? []) as RestaurantQuote[]);
+  }, [membership]);
+
+  useEffect(() => {
+    if (!selectedId || !membership) { setQuotes([]); setQuoteLink(""); return; }
+    void loadQuotes(selectedId);
+  }, [selectedId, membership, loadQuotes]);
+
   async function saveQuoteToConversation() {
     if (!selected || !user || !membership || !cart.length || quoteSaving) return;
-    setQuoteSaving(true); setError(""); setNotice("");
-    const body = ["عرض طلب — بانتظار مراجعة الزبون", ...cart.map((line) => `${line.item.name} × ${line.quantity} = ${(Number(line.item.price) * line.quantity).toLocaleString("en-US")} ${line.item.currency_code}`), `المجموع: ${cartTotal.toLocaleString("en-US")} IQD`, "هذا العرض غير مؤكد ولم يُرسل للمطبخ."].join("\\n");
-    const { error: insertError } = await supabase.from("messages").insert({ company_id: membership.companyId, conversation_id: selected.id, sender_type: "agent", sender_user_id: user.id, body, delivery_status: "internal" });
-    if (insertError) setError(getArabicErrorMessage(insertError));
-    else {
-      await recordAudit(membership.companyId, "تجهيز عرض طلب من قائمة الطعام", "conversation", selected.id, { item_count: cart.length, total: cartTotal });
-      setNotice("انحفظ عرض السعر داخل المحادثة. لم يُرسل إلى واتساب لأن الربط الرسمي غير مفعّل، ولم يُرسل أي طلب للمطبخ.");
-      setCart([]); setMenuOpen(false); await loadMessages(selected.id);
+    setQuoteSaving(true); setError(""); setNotice(""); setQuoteLink("");
+    const { data, error: quoteError } = await supabase.rpc("create_restaurant_order_quote", {
+      p_company_id: membership.companyId, p_conversation_id: selected.id,
+      p_items: cart.map((line) => ({ item_id: line.item.id, quantity: line.quantity })),
+    });
+    if (quoteError || !data?.token || !data?.quote_id) {
+      setError(getArabicErrorMessage(quoteError ?? new Error("تعذر إنشاء عرض الطلب")));
+    } else {
+      const link = "https://xgumnyoqwdhsywlhiayr.supabase.co/functions/v1/restaurant-order-confirm?token=" + data.token;
+      setQuoteLink(link);
+      const body = ["عرض طلب بانتظار تأكيد الزبون", ...cart.map((line) => `${line.item.name} × ${line.quantity} = ${(Number(line.item.price) * line.quantity).toLocaleString("en-US")} ${line.item.currency_code}`), `المجموع: ${Number(data.total_amount).toLocaleString("en-US")} ${data.currency_code}`, "رابط مراجعة وتأكيد الزبون: " + link, "لن يُرسل للمطبخ قبل تأكيد الزبون."].join("\\n");
+      const { error: insertError } = await supabase.from("messages").insert({ company_id: membership.companyId, conversation_id: selected.id, sender_type: "agent", sender_user_id: user.id, body, delivery_status: "internal" });
+      if (insertError) setError("تم إنشاء العرض، لكن تعذر حفظ ملخصه بالمحادثة: " + getArabicErrorMessage(insertError));
+      else setNotice("تم إنشاء رابط تأكيد آمن للزبون. انسخه وأرسله له يدوياً؛ واتساب غير مربوط حالياً.");
+      await recordAudit(membership.companyId, "إنشاء عرض طلب بموافقة الزبون", "conversation", selected.id, { quote_id: data.quote_id, item_count: cart.length, total: data.total_amount });
+      setCart([]); setMenuOpen(false); await loadMessages(selected.id); await loadQuotes(selected.id);
     }
     setQuoteSaving(false);
+  }
+
+  async function dispatchQuote(quote: RestaurantQuote) {
+    if (!membership || quote.status !== "confirmed" || dispatchingQuote) return;
+    setDispatchingQuote(quote.id); setError(""); setNotice("");
+    const { data, error: dispatchError } = await supabase.rpc("dispatch_confirmed_restaurant_quote", { p_quote_id: quote.id });
+    if (dispatchError) setError(getArabicErrorMessage(dispatchError));
+    else {
+      await recordAudit(membership.companyId, "إرسال طلب مؤكد للمطبخ", "order", data, { quote_id: quote.id });
+      setNotice("تم إنشاء الطلب في قسم الطلبات وإرساله إلى قائمة المطبخ.");
+      if (selected) await loadQuotes(selected.id);
+    }
+    setDispatchingQuote(null);
   }
 
   async function linkCustomer(customerId: string) {
@@ -204,6 +244,8 @@ function InboxPage() {
               <div className="min-w-0 flex-1"><div className="flex items-center gap-2"><p className="truncate font-semibold">{selected.customer_name}</p><PlatformBadge p={selected.platform}/></div><p className="text-xs text-muted-foreground">{statusLabels[selected.status]}</p>{canManage && <select aria-label="ربط المحادثة بملف زبون" value={selected.customer_id ?? ""} onChange={(event) => void linkCustomer(event.target.value)} className="mt-2 max-w-full rounded-lg border bg-background px-2 py-1.5 text-xs"><option value="">بدون ملف زبون مرتبط</option>{customerOptions.map((customer) => <option key={customer.id} value={customer.id}>{customer.full_name}{customer.phone ? " — " + customer.phone : ""}</option>)}</select>}</div>
               {selected.assigned_to === user?.id ? <Pill tone="success">مسندة إليك</Pill> : role === "agent" ? <button onClick={() => void takeConversation()} className="rounded-xl bg-primary px-3 py-2 text-xs font-semibold text-primary-foreground">استلام المحادثة</button> : <Pill>غير مسندة</Pill>}
             </div>
+            {quotes.length > 0 && <div className="border-b bg-card p-3"><div className="mb-2 flex items-center justify-between"><p className="text-xs font-bold">عروض الطلبات</p><button type="button" onClick={() => selected && void loadQuotes(selected.id)} className="text-[11px] text-primary">تحديث الحالة</button></div><div className="space-y-2">{quotes.map((quote) => <div key={quote.id} className="flex flex-wrap items-center justify-between gap-2 rounded-xl border p-2.5"><div><p className="text-xs font-semibold">{Number(quote.total_amount).toLocaleString("en-US")} {quote.currency_code}</p><p className="mt-1 text-[10px] text-muted-foreground">{quote.status === "pending_customer" ? "بانتظار تأكيد الزبون" : quote.status === "confirmed" ? "الزبون أكد الطلب" : quote.status === "sent_to_kitchen" ? "أُرسل للمطبخ" : quote.status === "expired" ? "انتهت الصلاحية" : "ملغي"}</p></div>{quote.status === "confirmed" && <button type="button" disabled={dispatchingQuote === quote.id} onClick={() => void dispatchQuote(quote)} className="rounded-lg bg-primary px-3 py-2 text-xs font-bold text-primary-foreground disabled:opacity-50">{dispatchingQuote === quote.id ? "جارٍ الإرسال..." : "إرسال للمطبخ"}</button>}{quote.status === "pending_customer" && <Pill tone="warning">بانتظار الزبون</Pill>}{quote.status === "sent_to_kitchen" && <Pill tone="success">قيد التحضير</Pill>}</div>)}</div></div>}
+            {quoteLink && <div className="border-b bg-primary/5 p-3"><p className="mb-2 text-xs font-semibold">رابط تأكيد الزبون — صالح لمدة 24 ساعة</p><p dir="ltr" className="break-all rounded-lg border bg-background p-2 text-[11px]">{quoteLink}</p><button type="button" onClick={() => void navigator.clipboard.writeText(quoteLink).then(() => setNotice("تم نسخ رابط التأكيد."))} className="mt-2 w-full rounded-lg bg-primary px-3 py-2 text-xs font-bold text-primary-foreground">نسخ رابط التأكيد</button></div>}
             {menuOpen && <div className="border-b bg-card p-3 sm:p-4">
               <div className="mb-3 flex items-center justify-between gap-2"><div className="flex items-center gap-2"><Utensils className="size-4 text-primary"/><div><p className="text-sm font-bold">قائمة الطعام</p><p className="text-[11px] text-muted-foreground">أضف الوجبات للطلب بدون مغادرة المحادثة</p></div></div><button type="button" onClick={() => setMenuOpen(false)} className="rounded-lg p-2 hover:bg-muted" aria-label="إغلاق القائمة"><X className="size-4"/></button></div>
               <div className="mb-3 flex items-center gap-2 rounded-xl border bg-background px-3 py-2"><Search className="size-4 text-muted-foreground"/><input value={menuSearch} onChange={(event) => setMenuSearch(event.target.value)} placeholder="ابحث عن وجبة..." className="min-w-0 flex-1 bg-transparent text-sm outline-none"/></div>
