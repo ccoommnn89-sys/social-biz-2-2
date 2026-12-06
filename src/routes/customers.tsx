@@ -122,21 +122,21 @@ function CustomersPage() {
       {error && <p role="alert" className="rounded-xl bg-destructive/10 px-3 py-2 text-xs text-destructive">{error}</p>}
       {notice && <p role="status" className="rounded-xl bg-success-soft px-3 py-2 text-xs text-success">{notice}</p>}
       <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
-        <Card><p className="text-xs text-muted-foreground">إجمالي الزبائن</p><p className="mt-1 text-2xl font-extrabold">{customers.length}</p></Card>
-        <Card><p className="text-xs text-muted-foreground">لديهم رقم هاتف</p><p className="mt-1 text-2xl font-extrabold">{customers.filter((item) => item.phone).length}</p></Card>
-        <Card><p className="text-xs text-muted-foreground">ملفات مع تصنيفات</p><p className="mt-1 text-2xl font-extrabold">{customers.filter((item) => item.tags.length > 0).length}</p></Card>
+        <Card className="border-border/70 shadow-sm"><p className="text-xs text-muted-foreground">إجمالي الزبائن</p><p className="mt-1 text-2xl font-extrabold">{customers.length}</p></Card>
+        <Card className="border-border/70 shadow-sm"><p className="text-xs text-muted-foreground">لديهم رقم هاتف</p><p className="mt-1 text-2xl font-extrabold">{customers.filter((item) => item.phone).length}</p></Card>
+        <Card className="border-border/70 shadow-sm"><p className="text-xs text-muted-foreground">ملفات مع تصنيفات</p><p className="mt-1 text-2xl font-extrabold">{customers.filter((item) => item.tags.length > 0).length}</p></Card>
       </div>
-      {canManage && <Card>
+      {canManage && <Card className="border-border/70 shadow-sm">
         <SectionTitle title="إضافة زبون جديد" hint="يُحفظ داخل مساحة الشركة الحالية" />
         <form onSubmit={(event) => void createCustomer(event)} className="grid gap-2 sm:grid-cols-2">
-          <input required minLength={2} value={name} onChange={(event) => setName(event.target.value)} placeholder="اسم الزبون" className="rounded-xl border bg-background px-3 py-3 text-sm" />
-          <input value={phone} onChange={(event) => setPhone(event.target.value)} placeholder="رقم الهاتف" inputMode="tel" className="rounded-xl border bg-background px-3 py-3 text-sm" />
-          <input value={email} onChange={(event) => setEmail(event.target.value)} placeholder="البريد الإلكتروني (اختياري)" type="email" className="rounded-xl border bg-background px-3 py-3 text-sm" />
-          <select value={source} onChange={(event) => setSource(event.target.value)} className="rounded-xl border bg-background px-3 py-3 text-sm">
+          <input required minLength={2} value={name} onChange={(event) => setName(event.target.value)} placeholder="اسم الزبون" className="rounded-xl border border-border/80 bg-background px-3 py-3 text-sm transition-colors focus-visible:border-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/15" />
+          <input value={phone} onChange={(event) => setPhone(event.target.value)} placeholder="رقم الهاتف" inputMode="tel" className="rounded-xl border border-border/80 bg-background px-3 py-3 text-sm transition-colors focus-visible:border-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/15" />
+          <input value={email} onChange={(event) => setEmail(event.target.value)} placeholder="البريد الإلكتروني (اختياري)" type="email" className="rounded-xl border border-border/80 bg-background px-3 py-3 text-sm transition-colors focus-visible:border-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/15" />
+          <select value={source} onChange={(event) => setSource(event.target.value)} className="rounded-xl border border-border/80 bg-background px-3 py-3 text-sm transition-colors focus-visible:border-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/15">
             {sources.map(([key, label]) => <option key={key} value={key}>{label}</option>)}
           </select>
-          <input value={tags} onChange={(event) => setTags(event.target.value)} placeholder="تصنيفات مفصولة بفاصلة، مثل: VIP، مهتم" className="rounded-xl border bg-background px-3 py-3 text-sm sm:col-span-2" />
-          <textarea value={notes} onChange={(event) => setNotes(event.target.value)} rows={3} placeholder="ملاحظات واحتياجات الزبون..." className="rounded-xl border bg-background px-3 py-3 text-sm sm:col-span-2" />
+          <input value={tags} onChange={(event) => setTags(event.target.value)} placeholder="تصنيفات مفصولة بفاصلة، مثل: VIP، مهتم" className="rounded-xl border border-border/80 bg-background px-3 py-3 text-sm transition-colors focus-visible:border-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/15 sm:col-span-2" />
+          <textarea value={notes} onChange={(event) => setNotes(event.target.value)} rows={3} placeholder="ملاحظات واحتياجات الزبون..." className="rounded-xl border border-border/80 bg-background px-3 py-3 text-sm transition-colors focus-visible:border-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/15 sm:col-span-2" />
           <button disabled={busy} className="rounded-xl bg-primary px-5 py-3 text-sm font-bold text-primary-foreground disabled:opacity-50 sm:col-span-2">
             {busy ? "جارٍ الحفظ..." : "حفظ ملف الزبون"}
           </button>
@@ -160,9 +160,9 @@ function CustomersPage() {
             <p className="mt-3 text-[11px] text-muted-foreground">تاريخ الإضافة: {new Date(customer.created_at).toLocaleDateString("ar-IQ")}</p>
           </Card>)}
         </div>
-        {!loading && visible.length === 0 && <Card><p className="py-5 text-center text-sm text-muted-foreground">{customers.length ? "ماكو نتائج تطابق البحث." : "ماكو ملفات زبائن بعد. أضف أول زبون للبدء."}</p></Card>}
+        {!loading && visible.length === 0 && <Card className="border-border/70 shadow-sm"><p className="py-5 text-center text-sm text-muted-foreground">{customers.length ? "ماكو نتائج تطابق البحث." : "ماكو ملفات زبائن بعد. أضف أول زبون للبدء."}</p></Card>}
       </section>
-      <Card><p className="text-sm font-semibold">وضع التجربة</p><p className="mt-2 text-xs leading-6 text-muted-foreground">ملفات الزبائن محفوظة فعلياً في قاعدة بيانات الشركة ومحمية بصلاحيات الشركة. ربط المحادثات الخارجية والاستيراد التلقائي يبقى غير مفعل إلى أن تكتمل موافقات وربط المنصات الرسمية.</p></Card>
+      <Card className="border-border/70 shadow-sm"><p className="text-sm font-semibold">وضع التجربة</p><p className="mt-2 text-xs leading-6 text-muted-foreground">ملفات الزبائن محفوظة فعلياً في قاعدة بيانات الشركة ومحمية بصلاحيات الشركة. ربط المحادثات الخارجية والاستيراد التلقائي يبقى غير مفعل إلى أن تكتمل موافقات وربط المنصات الرسمية.</p></Card>
     </Page>
   );
 }

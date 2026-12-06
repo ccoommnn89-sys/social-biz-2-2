@@ -60,17 +60,18 @@ function Dashboard(){
  const activityMax=Math.max(1,...activityDays.map(day=>day.count));
  return <Page>
   <PageHeader title="لوحة التحكم 👋" subtitle={`أنت تتصفح كـ ${roleLabels[role]} · ${membership?.companyName??""}`}/>
+  <div className="mb-1 flex flex-wrap items-center gap-2 text-[11px] text-muted-foreground"><span className="inline-flex items-center gap-1.5 rounded-full border border-primary/15 bg-primary/5 px-3 py-1.5 font-semibold text-primary"><span className="size-1.5 rounded-full bg-primary"/> مساحة العمل نشطة</span><span>ملخص مباشر لعمليات الشركة</span></div>
   <Hero kicker="مساحة خدمة العملاء الموحّدة" title="ردّ على عملائك وبِع أكثر باحتراف" text="إدارة محادثات الشركة والمنتجات والفريق من مكان واحد."/>
   {error&&<p className="rounded-xl bg-destructive/10 p-3 text-xs text-destructive">{error}</p>}
   <section><SectionTitle title="نظرة عامة" hint="بيانات محفوظة في قاعدة شركتك"/>
    <div className="grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-4">
     {([
-     {label:"محادثات مفتوحة",value:counts.open,status:"open" as const,note:"اضغط لعرض المفتوحة",icon:MessageSquare,tone:"bg-emerald-50 text-emerald-700"},
-     {label:"يتولاها المساعد",value:counts.ai,status:"ai" as const,note:"اضغط لعرض محادثات المساعد",icon:Bot,tone:"bg-teal-50 text-teal-700"},
+     {label:"محادثات مفتوحة",value:counts.open,status:"open" as const,note:"اضغط لعرض المفتوحة",icon:MessageSquare,tone:"bg-primary/10 text-primary"},
+     {label:"يتولاها المساعد",value:counts.ai,status:"ai" as const,note:"اضغط لعرض محادثات المساعد",icon:Bot,tone:"bg-secondary text-secondary-foreground"},
      {label:"بانتظار موظف",value:counts.waiting,status:"waiting" as const,note:"اضغط لمتابعة المنتظرة",icon:Clock3,tone:"bg-amber-50 text-amber-700"},
      {label:"محادثات مغلقة",value:counts.closed,status:"closed" as const,note:"اضغط لعرض المغلقة",icon:CheckCircle2,tone:"bg-green-50 text-green-700"}
     ]).map((item)=><Link key={item.label} to="/inbox" search={{status:item.status}} className="block rounded-2xl text-inherit outline-none transition-transform hover:-translate-y-0.5 focus-visible:ring-2 focus-visible:ring-primary">
-     <Card className="relative h-full overflow-hidden p-4 sm:p-5">
+     <Card className="relative h-full overflow-hidden border-border/70 bg-card p-4 shadow-sm transition-all duration-200 hover:-translate-y-0.5 hover:border-primary/30 hover:shadow-lg sm:p-5">
      <div className="flex items-start justify-between gap-2"><div className={`grid size-10 shrink-0 place-items-center rounded-xl ${item.tone}`}><item.icon className="size-5"/></div><span className="text-[10px] font-semibold text-muted-foreground">MADARIK</span></div>
      <p className="mt-4 text-2xl font-extrabold tracking-tight tabular-nums">{loading?"—":item.value}</p>
      <p className="mt-1 text-xs font-bold text-foreground">{item.label}</p><p className="mt-1 text-[10px] text-muted-foreground">{item.note}</p>
@@ -83,7 +84,7 @@ function Dashboard(){
     <div className="flex h-36 items-end justify-between gap-2 sm:gap-4" role="img" aria-label="مخطط نشاط المحادثات لآخر سبعة أيام">
      {activityDays.map(day=><div key={day.key} className="flex h-full min-w-0 flex-1 flex-col items-center justify-end gap-2">
       <span className="text-[11px] font-bold tabular-nums text-foreground">{loading?"—":day.count}</span>
-      <div className="flex h-24 w-full items-end justify-center rounded-lg bg-emerald-50 px-1 dark:bg-emerald-950/30">
+      <div className="flex h-24 w-full items-end justify-center rounded-lg bg-secondary/70 px-1">
        <div className="w-full max-w-8 rounded-md bg-primary transition-all" style={{height:loading?"0%":`${Math.max(day.count?8:0,day.count/activityMax*100)}%`}}/>
       </div>
       <span className="text-[10px] text-muted-foreground">{day.label}</span>
@@ -103,14 +104,14 @@ function Dashboard(){
     {attendanceLoading?<p className="p-5 text-sm text-muted-foreground">جارٍ تحميل سجل الحضور...</p>:teamAttendance.length?<ul className="divide-y">{teamAttendance.map(person=><li key={person.user_id} className="flex items-center justify-between gap-3 px-4 py-3"><div className="min-w-0"><p className="truncate text-sm font-semibold">{person.display_name}</p><p className="mt-1 text-[11px] text-muted-foreground">{person.check_in_at?`دخول: ${new Date(person.check_in_at).toLocaleTimeString("ar-IQ",{hour:"2-digit",minute:"2-digit"})}`: "لم يسجل حضور اليوم"}{person.check_out_at?` · خروج: ${new Date(person.check_out_at).toLocaleTimeString("ar-IQ",{hour:"2-digit",minute:"2-digit"})}`:""}</p></div><Pill tone={!person.check_in_at?"danger":person.check_out_at?"muted":"success"}>{!person.check_in_at?"غائب":person.check_out_at?"انصرف":"حاضر"}</Pill></li>)}</ul>:<p className="p-6 text-center text-sm text-muted-foreground">لا يوجد موظفون مسجلون في هذه الشركة بعد.</p>}
    </Card>
   </section>}
-  <div className="grid gap-6 lg:grid-cols-5"><section className="lg:col-span-3"><SectionTitle title="آخر المحادثات" hint="من قاعدة البيانات"/><Card className="p-0 sm:p-0">{loading?<p className="p-5 text-sm text-muted-foreground">جارٍ التحميل...</p>:items.length?<ul className="divide-y">{items.map(c=><li key={c.id} className="flex items-center justify-between gap-3 px-4 py-3"><div className="min-w-0"><div className="flex items-center gap-2"><p className="truncate text-sm font-semibold">{c.customer_name}</p><PlatformBadge p={c.platform}/></div><p className="mt-1 text-[11px] text-muted-foreground">{new Date(c.last_message_at).toLocaleString("ar-IQ")}</p></div><Pill tone={tone[c.status]}>{labels[c.status]}</Pill></li>)}</ul>:<p className="p-6 text-center text-sm text-muted-foreground">ماكو محادثات بعد. اربط قنوات الشركة حتى تبدأ بالظهور.</p>}</Card></section>
+  <div className="grid gap-5 lg:grid-cols-5"><section className="lg:col-span-3"><SectionTitle title="آخر المحادثات" hint="من قاعدة البيانات"/><Card className="p-0 sm:p-0">{loading?<p className="p-5 text-sm text-muted-foreground">جارٍ التحميل...</p>:items.length?<ul className="divide-y">{items.map(c=><li key={c.id} className="flex items-center justify-between gap-3 px-4 py-3"><div className="min-w-0"><div className="flex items-center gap-2"><p className="truncate text-sm font-semibold">{c.customer_name}</p><PlatformBadge p={c.platform}/></div><p className="mt-1 text-[11px] text-muted-foreground">{new Date(c.last_message_at).toLocaleString("ar-IQ")}</p></div><Pill tone={tone[c.status]}>{labels[c.status]}</Pill></li>)}</ul>:<p className="p-6 text-center text-sm text-muted-foreground">ماكو محادثات بعد. اربط قنوات الشركة حتى تبدأ بالظهور.</p>}</Card></section>
    <section className="lg:col-span-2"><SectionTitle title="اختصارات سريعة"/><Card className="p-0 sm:p-0"><ul className="divide-y">{([
-    ["/inbox","صندوق الرسائل الموحّد",Inbox,"bg-emerald-50 text-emerald-700"],
-    ["/handoff","طلبات التحويل",Bot,"bg-teal-50 text-teal-700"],
-    ["/moderation","مراجعة التعليقات",ShieldCheck,"bg-green-50 text-green-700"],
-    ["/shifts","الورديات والفريق",UsersRound,"bg-lime-50 text-lime-700"],
-    ["/knowledge","المنتجات والأسعار",Package,"bg-emerald-50 text-emerald-700"],
-    ["/integrations","ربط المنصات",Plug,"bg-teal-50 text-teal-700"]
+    ["/inbox","صندوق الرسائل الموحّد",Inbox,"bg-primary/10 text-primary"],
+    ["/handoff","طلبات التحويل",Bot,"bg-secondary text-secondary-foreground"],
+    ["/moderation","مراجعة التعليقات",ShieldCheck,"bg-secondary text-secondary-foreground"],
+    ["/shifts","الورديات والفريق",UsersRound,"bg-secondary text-secondary-foreground"],
+    ["/knowledge","المنتجات والأسعار",Package,"bg-primary/10 text-primary"],
+    ["/integrations","ربط المنصات",Plug,"bg-secondary text-secondary-foreground"]
    ] as const).map(([to,label,Icon,tone])=><li key={to} className="flex items-center gap-3 px-4 py-3.5">
     <span className={`grid size-9 shrink-0 place-items-center rounded-xl ${tone}`}><Icon className="size-4"/></span>
     <span className="min-w-0 flex-1 text-sm font-semibold">{label}</span>
@@ -120,7 +121,7 @@ function Dashboard(){
   <section>
    <SectionTitle title="مركز المساعدة" hint="خطوات سريعة للبدء"/>
    <div className="grid gap-3 sm:grid-cols-2">
-    <Card className="flex flex-col gap-2 p-4"><p className="text-sm font-bold">جهز قنوات التواصل</p><p className="text-xs leading-6 text-muted-foreground">اربط حسابات الشركة من صفحة الربط حتى تتمكن من إدارة الرسائل والقنوات المتاحة.</p><Link to="/integrations" className="mt-1 text-xs font-bold text-primary">إعداد الربط ←</Link></Card>
+    <Card className="flex flex-col gap-2 border-border/70 p-4 shadow-sm transition-all duration-200 hover:-translate-y-0.5 hover:border-primary/30 hover:shadow-md"><p className="text-sm font-bold">جهز قنوات التواصل</p><p className="text-xs leading-6 text-muted-foreground">اربط حسابات الشركة من صفحة الربط حتى تتمكن من إدارة الرسائل والقنوات المتاحة.</p><Link to="/integrations" className="mt-1 text-xs font-bold text-primary">إعداد الربط ←</Link></Card>
     <Card className="flex flex-col gap-2 p-4"><p className="text-sm font-bold">نظم منتجاتك وخدماتك</p><p className="text-xs leading-6 text-muted-foreground">أضف المنتجات والأسعار والأسئلة الشائعة حتى تكون معلومات فريقك مرتبة بمكان واحد.</p><Link to="/knowledge" className="mt-1 text-xs font-bold text-primary">إدارة المعلومات ←</Link></Card>
    </div>
   </section>

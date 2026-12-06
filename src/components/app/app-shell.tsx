@@ -97,17 +97,17 @@ function Sidebar({ onNavigate, logoUrl }: { onNavigate?: () => void; logoUrl?: s
       (!item.platformAdminOnly || isPlatformAdmin) && (!item.moduleKey || enabledModules === null || enabledModules.includes(item.moduleKey)) && (!item.managerOnly || role === "manager") && (role !== "agent" || employeePaths.includes(item.to))
     ),
   })).filter((group) => group.items.length > 0);
-  return <div className="flex h-full flex-col overflow-y-auto px-4 py-6">
+  return <div className="flex h-full flex-col overflow-y-auto px-3 py-6">
     <div className="flex items-center gap-3 px-2">
-      <div className="bg-hero grid size-11 shrink-0 place-items-center overflow-hidden rounded-xl text-lg font-bold text-primary-foreground">{<img src="/bizora-logo.svg" alt="BIZORA" className="size-full object-contain"/>}</div>
+      <div className="grid size-11 shrink-0 place-items-center overflow-hidden rounded-2xl bg-sidebar-accent text-lg font-bold text-sidebar-primary shadow-lg shadow-black/20 ring-1 ring-white/10">{<img src="/bizora-logo.svg" alt="BIZORA" className="size-full object-contain"/>}</div>
       <div className="min-w-0 leading-tight"><p className="text-sm font-extrabold">مدارك للاعمال</p><p dir="ltr" className="mt-1 text-[10px] font-bold tracking-wider text-muted-foreground">MADARIK BUSINESS</p></div>
     </div>
     <nav className="mt-8 space-y-6">{visibleGroups.map((g) => <div key={g.label}>
-      <p className="px-3 pb-2 text-[11px] text-muted-foreground">{t(g.label)}</p>
+      <p className="px-3 pb-2 text-[10px] font-bold tracking-wide text-sidebar-foreground/55">{t(g.label)}</p>
       <ul className="space-y-1">{g.items.map((it) => {
         const locked = it.managerOnly && role === "agent";
-        return <li key={it.to}><Link to={it.to} onClick={onNavigate} activeOptions={{ exact: it.to === "/" }} className="flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm text-sidebar-foreground transition-colors hover:bg-sidebar-accent/60" activeProps={{ className: "bg-sidebar-accent font-semibold text-sidebar-accent-foreground" }}>
-          <it.icon className="size-4 shrink-0"/><span className="min-w-0 flex-1 truncate">{t(activityLabels[primaryCategory]?.[it.to] ?? it.label)}</span>{locked&&<span className="text-[10px] text-muted-foreground">للمدير</span>}
+        return <li key={it.to}><Link to={it.to} onClick={onNavigate} activeOptions={{ exact: it.to === "/" }} className="group flex items-center gap-3 rounded-xl border border-transparent px-3 py-2.5 text-sm text-sidebar-foreground/80 transition-all duration-200 hover:border-white/5 hover:bg-sidebar-accent hover:text-sidebar-foreground" activeProps={{ className: "border-sidebar-primary/20 bg-sidebar-accent font-bold text-sidebar-accent-foreground shadow-sm shadow-black/10" }}>
+          <it.icon className="size-4 shrink-0 opacity-80 transition-transform group-hover:scale-110"/><span className="min-w-0 flex-1 truncate">{t(activityLabels[primaryCategory]?.[it.to] ?? it.label)}</span>{locked&&<span className="text-[10px] text-muted-foreground">للمدير</span>}
         </Link>{it.to === "/settings" && <div className="px-3 py-1"><LanguageSwitcher /></div>}</li>;
       })}</ul>
     </div>)}</nav>

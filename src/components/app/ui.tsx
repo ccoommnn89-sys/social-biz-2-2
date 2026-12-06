@@ -13,17 +13,17 @@ export function PageHeader({ title, subtitle }: { title: string; subtitle: strin
 
 export function Hero({ kicker, title, text }: { kicker: string; title: string; text: string }) {
   return (
-    <section className="relative isolate overflow-hidden rounded-2xl border border-emerald-100 bg-white px-5 py-6 shadow-card sm:px-8 sm:py-7">
-      <div aria-hidden="true" className="absolute inset-y-0 end-0 w-1.5 bg-emerald-600" />
-      <div aria-hidden="true" className="pointer-events-none absolute -end-10 -top-16 size-48 rounded-full bg-emerald-50" />
+    <section className="relative isolate overflow-hidden rounded-3xl border border-border bg-card px-5 py-6 shadow-card sm:px-8 sm:py-7">
+      <div aria-hidden="true" className="absolute inset-y-0 end-0 w-1.5 bg-primary" />
+      <div aria-hidden="true" className="pointer-events-none absolute -end-10 -top-16 size-48 rounded-full bg-primary/10 blur-2xl" />
       <div className="relative flex items-start gap-4">
-        <div className="grid size-12 shrink-0 place-items-center rounded-2xl bg-emerald-50 text-emerald-700 ring-1 ring-emerald-100">
+        <div className="grid size-12 shrink-0 place-items-center rounded-2xl bg-primary/10 text-primary ring-1 ring-primary/15">
           <Sparkles className="size-6" strokeWidth={1.8} />
         </div>
         <div className="min-w-0 flex-1">
-          <p className="text-xs font-bold text-emerald-700 sm:text-sm">{kicker}</p>
-          <h2 className="mt-2 text-xl font-extrabold leading-relaxed text-slate-900 sm:text-2xl">{title}</h2>
-          <p className="mt-2 max-w-2xl text-sm leading-6 text-slate-600">{text}</p>
+          <p className="text-xs font-bold text-primary sm:text-sm">{kicker}</p>
+          <h2 className="mt-2 text-xl font-extrabold leading-relaxed text-foreground sm:text-2xl">{title}</h2>
+          <p className="mt-2 max-w-2xl text-sm leading-6 text-muted-foreground">{text}</p>
         </div>
         <ArrowUpLeft aria-hidden="true" className="mt-1 hidden size-5 shrink-0 text-emerald-700 sm:block" />
       </div>
