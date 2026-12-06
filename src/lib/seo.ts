@@ -1,5 +1,5 @@
 export function pageHead(title: string, description: string) {
-  const full = `${title} | BIZORA`;
+  const full = `${title} | مدارك للاعمال`;
   const previewImage = "https://social-biz-2-2.ccoommnn89.workers.dev/social-preview.svg";
   return {
     meta: [
