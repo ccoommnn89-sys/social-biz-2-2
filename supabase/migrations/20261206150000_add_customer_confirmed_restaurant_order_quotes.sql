@@ -87,7 +87,7 @@ begin
  if v_quote.status<>'confirmed' then raise exception 'لا يمكن إرسال الطلب للمطبخ قبل تأكيد الزبون'; end if;
  insert into public.orders(company_id,customer_id,customer_name,customer_phone,currency_code,total_amount,notes,created_by,status,kitchen_status)
  values(v_quote.company_id,v_customer_id,v_quote.customer_name,v_quote.customer_phone,v_quote.currency_code,v_quote.total_amount,
-  'طلب مؤكد من محادثة رقم '||left(v_quote.conversation_id::text,8),auth.uid(),'new','queued')
+  'طلب مؤكد من محادثة رقم '||left(v_quote.conversation_id::text,8),auth.uid(),'processing','preparing')
  returning id into v_order_id;
  for v_item in select value from jsonb_array_elements(v_quote.items_snapshot) loop
   insert into public.order_items(company_id,order_id,product_name,unit_price,quantity,line_total)
