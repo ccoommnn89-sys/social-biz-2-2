@@ -19,7 +19,7 @@ type OrderItem = { id: string; order_id: string; product_name: string; unit_pric
 type Order = {
   id: string; order_number: number; customer_id: string | null; status: string;
   payment_status: string; currency_code: string; total_amount: number;
-  notes: string | null; assigned_to: string | null; created_by: string; customer_name: string | null; customer_phone: string | null; delivery_address: string | null; created_at: string;
+  notes: string | null; assigned_to: string | null; created_by: string; customer_name: string | null; customer_phone: string | null; delivery_address: string | null; fulfillment_type: string; table_label: string | null; kitchen_status: string; created_at: string;
 };
 type DraftItem = { product_id: string; quantity: string };
 const statuses = [
@@ -38,7 +38,7 @@ function OrdersPage() {
   const canManage = role === "manager" || role === "supervisor";
   const isOnlineAgent = role === "agent" && membership?.employeeType === "electronic";
   const canCreateOrder = canManage || isOnlineAgent;
-  const [orders, setOrders] = useState<Order[]>([]);
+  const [orders, setOrders] = useState<Order[]>([]);\n  const [isRestaurant, setIsRestaurant] = useState(false);\n  const [fulfillmentType, setFulfillmentType] = useState("delivery");\n  const [tableLabel, setTableLabel] = useState("");
   const [items, setItems] = useState<OrderItem[]>([]);
   const [products, setProducts] = useState<Product[]>([]);
   const [customers, setCustomers] = useState<Customer[]>([]);
@@ -65,7 +65,7 @@ function OrdersPage() {
     if (!membership) return;
     setLoading(true); setError("");
     let query = supabase.from("orders")
-      .select("id,order_number,customer_id,status,payment_status,currency_code,total_amount,notes,assigned_to,created_by,customer_name,customer_phone,delivery_address,created_at")
+      .select("id,order_number,customer_id,status,payment_status,currency_code,total_amount,notes,assigned_to,created_by,customer_name,customer_phone,delivery_address,fulfillment_type,table_label,kitchen_status,created_at")
       .eq("company_id", membership.companyId).order("created_at", { ascending: false }).limit(250);
     if (role === "agent" && user) query = query.eq(membership.employeeType === "electronic" ? "created_by" : "assigned_to", user.id);
     const { data, error: fetchError } = await query;
@@ -142,11 +142,20 @@ function OrdersPage() {
     });
     if (createError) setError(createError.message);
     else {
+      if (isRestaurant) {
+        const { error: detailsError } = await supabase.rpc("update_restaurant_order_details", {
+          p_order_id: data, p_fulfillment_type: fulfillmentType,
+          p_table_label: fulfillmentType === "dine_in" ? tableLabel.trim() || null : null, p_kitchen_status: null,
+        });
+        if (detailsError) setError("تم إنشاء الطلب، لكن تعذر حفظ نوع الخدمة: " + detailsError.message);
+      }
       await recordAudit(membership.companyId, "إنشاء طلب جديد", "order", data, {
         customer_id: customerId || null, item_count: cleanItems.length, currency,
+        fulfillment_type: isRestaurant ? fulfillmentType : null,
       });
       setCustomerId(""); setAssignedTo(""); setNotes(""); setDraftItems([{ product_id: "", quantity: "1" }]);
-      setNotice("تم إنشاء الطلب وحفظ تفاصيله وحساب مجموعه تلقائياً.");
+      setFulfillmentType("delivery"); setTableLabel("");
+      if (!error) setNotice("تم إنشاء الطلب وحفظ تفاصيله وحساب مجموعه تلقائياً.");
       await load();
     }
     setBusy(false);
@@ -173,6 +182,17 @@ function OrdersPage() {
       setNotice("تم تحويل الطلب وإرسال تنبيه للموظف الحضوري."); await load();
     }
     setBusy(false);
+  }
+
+  async function updateKitchenStatus(order: Order, nextStatus: string) {
+    if (!membership || !isRestaurant) return;
+    setError(""); setNotice("");
+    const { data, error: updateError } = await supabase.rpc("update_restaurant_order_details", {
+      p_order_id: order.id, p_fulfillment_type: null, p_table_label: null, p_kitchen_status: nextStatus,
+    });
+    if (updateError) setError(updateError.message);
+    else if (!data) setError("تعذر تحديث حالة المطبخ.");
+    else { setNotice("تم تحديث حالة تجهيز الطلب."); await load(); }
   }
 
   async function updateOrder(order: Order, nextStatus: string, nextPayment: string) {
@@ -233,6 +253,10 @@ function OrdersPage() {
             <option value="IQD">دينار عراقي IQD</option><option value="USD">دولار USD</option>
           </select>
           <input value={notes} onChange={(event) => setNotes(event.target.value)} placeholder="ملاحظات الطلب (اختياري)" className="rounded-xl border bg-background px-3 py-3 text-sm" />
+          {isRestaurant && <select value={fulfillmentType} onChange={(event) => setFulfillmentType(event.target.value)} className="rounded-xl border bg-background px-3 py-3 text-sm">
+            <option value="delivery">توصيل</option><option value="takeaway">سفري / استلام</option><option value="dine_in">داخل المطعم / طاولة</option>
+          </select>}
+          {isRestaurant && fulfillmentType === "dine_in" && <input value={tableLabel} onChange={(event) => setTableLabel(event.target.value)} placeholder="رقم أو اسم الطاولة" className="rounded-xl border bg-background px-3 py-3 text-sm" />}
         </div>
         <div className="space-y-2">
           {draftItems.map((item, index) => <div key={index} className="grid grid-cols-[minmax(0,1fr)_92px_36px] gap-2">
@@ -276,6 +300,13 @@ function OrdersPage() {
             </div>
             <div className="mt-3 flex items-center justify-between"><span className="text-xs text-muted-foreground">المجموع</span><strong>{Number(order.total_amount).toLocaleString("en-US")} {order.currency_code}</strong></div>
             <div className="mt-1 flex items-center justify-between"><span className="text-xs text-muted-foreground">الدفع</span><Pill tone={order.payment_status === "paid" ? "success" : "warning"}>{paymentLabel(order.payment_status)}</Pill></div>
+            {isRestaurant && <div className="mt-2 rounded-lg bg-secondary/60 px-3 py-2 text-xs">
+              <p>الخدمة: {order.fulfillment_type === "dine_in" ? "داخل المطعم" : order.fulfillment_type === "takeaway" ? "سفري / استلام" : "توصيل"}{order.table_label ? " · الطاولة " + order.table_label : ""}</p>
+              <p className="mt-1">المطبخ: {order.kitchen_status === "preparing" ? "قيد التحضير" : order.kitchen_status === "ready" ? "جاهز" : order.kitchen_status === "served" ? "تم التقديم" : "بانتظار التحضير"}</p>
+              {canManage && <select aria-label="حالة المطبخ" value={order.kitchen_status} onChange={(event) => void updateKitchenStatus(order, event.target.value)} className="mt-2 w-full rounded-lg border bg-background px-2 py-2">
+                <option value="queued">بانتظار التحضير</option><option value="preparing">قيد التحضير</option><option value="ready">جاهز</option><option value="served">تم التقديم</option>
+              </select>}
+            </div>}
             {order.customer_phone && <p className="mt-1 text-xs text-muted-foreground">الهاتف: {order.customer_phone}</p>}
             {order.delivery_address && <p className="mt-1 text-xs text-muted-foreground">العنوان: {order.delivery_address}</p>}
             {order.notes && <p className="mt-2 text-xs text-muted-foreground">{order.notes}</p>}
