@@ -175,7 +175,7 @@ function BusinessToolsPage() {
     setGymMemberships((gymRows.data ?? []) as GymMembership[]);
     const categories = new Set((units.data ?? []).map((unit) => unit.category_code));
     setInventoryEnabled(["food_restaurants","grocery_retail","fashion","electronics","home_furniture","ecommerce_wholesale"].some((code) => categories.has(code)));
-    setAppointmentEnabled(["beauty","healthcare","education","sports_entertainment","hospitality_tourism","automotive","daily_services","real_estate","professional_services"].some((code) => categories.has(code)));
+    setAppointmentEnabled(["food_restaurants","beauty","healthcare","education","sports_entertainment","hospitality_tourism","automotive","daily_services","real_estate","professional_services"].some((code) => categories.has(code)));
     setJobsEnabled(["automotive","electronics","daily_services","construction","professional_services","real_estate","home_furniture"].some((code) => categories.has(code)));
     setPropertyEnabled((units.data ?? []).some((unit) => unit.category_code==="real_estate"));
     setCourseEnabled((units.data ?? []).some((unit) => unit.category_code==="education"));
