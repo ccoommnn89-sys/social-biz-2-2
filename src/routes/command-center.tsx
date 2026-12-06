@@ -1,4 +1,5 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
+import { getArabicErrorMessage } from "@/lib/error-messages";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { Activity, Award, Bot, Coins, Inbox, RefreshCw, ShoppingCart, Wallet } from "lucide-react";
 import { Card, Page, PageHeader, Pill, SectionTitle } from "@/components/app/ui";
@@ -127,7 +128,7 @@ function CommandCenterPage() {
       p_points_delta: loyaltyAction === "earn" ? points : -points,
       p_note: loyaltyNote.trim() || null,
     });
-    if (rpcError) setError(rpcError.message);
+    if (rpcError) setError(getArabicErrorMessage(rpcError));
     else {
       await recordAudit(membership.companyId, loyaltyAction === "earn" ? "إضافة نقاط ولاء" : "استبدال نقاط ولاء", "customer", loyaltyCustomer, { points });
       setNotice(`تم تحديث نقاط الزبون. الرصيد الجديد: ${Number(data).toLocaleString("en-US")} نقطة.`);
@@ -152,7 +153,7 @@ function CommandCenterPage() {
       p_description: financeDescription.trim() || null,
       p_transaction_date: financeDate,
     });
-    if (rpcError) setError(rpcError.message);
+    if (rpcError) setError(getArabicErrorMessage(rpcError));
     else {
       await recordAudit(membership.companyId, financeKind === "income" ? "تسجيل إيراد" : "تسجيل مصروف", "finance", data, { amount, currency: financeCurrency, category: financeCategory.trim() });
       setNotice("تم حفظ الحركة المالية.");
