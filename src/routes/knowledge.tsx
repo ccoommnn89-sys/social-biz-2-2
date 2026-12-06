@@ -1,4 +1,5 @@
 import { createFileRoute } from "@tanstack/react-router";
+import { getArabicErrorMessage } from "@/lib/error-messages";
 import { useCallback, useEffect, useState } from "react";
 import { Card, Page, PageHeader, Pill, SectionTitle } from "@/components/app/ui";
 import { useAuth } from "@/lib/auth";
@@ -66,7 +67,7 @@ function KnowledgePage() {
       supabase.from("product_variants").select("id,product_id,sku,size_label,color_label,price,stock_quantity,is_active").eq("company_id", companyId).order("created_at", { ascending: false }),
     ]);
     const firstError = p.error || k.error || units.error || categories.error || menu.error || variantRows.error;
-    if (firstError) { setError(firstError.message); return; }
+    if (firstError) { setError(getArabicErrorMessage(firstError)); return; }
     setProducts((p.data ?? []) as Product[]);
     setFaqs((k.data ?? []) as KnowledgeItem[]);
     setBusinessCodes([...new Set(((units.data ?? []) as BusinessUnit[]).map((item) => item.category_code))]);
@@ -82,7 +83,7 @@ function KnowledgePage() {
     if (!name.trim() || !Number.isFinite(value) || value < 0) { setError("تأكد من اسم المنتج والسعر."); return; }
     setBusy(true); setError(""); setNotice("");
     const { error: insertError } = await supabase.from("products").insert({ company_id: membership.companyId, name: name.trim(), description: description.trim(), price: value, currency_code: "IQD" });
-    if (insertError) setError(insertError.message);
+    if (insertError) setError(getArabicErrorMessage(insertError));
     else { await recordAudit(membership.companyId, "إضافة منتج", "product"); setName(""); setDescription(""); setPrice(""); setNotice("تم حفظ المنتج."); await load(); }
     setBusy(false);
   }
@@ -92,7 +93,7 @@ function KnowledgePage() {
     if (!question.trim() || !answer.trim()) { setError("اكتب السؤال والجواب."); return; }
     setBusy(true); setError(""); setNotice("");
     const { error: insertError } = await supabase.from("knowledge_items").insert({ company_id: membership.companyId, item_type: "faq", title: question.trim(), content: answer.trim() });
-    if (insertError) setError(insertError.message);
+    if (insertError) setError(getArabicErrorMessage(insertError));
     else { await recordAudit(membership.companyId, "إضافة سؤال شائع", "knowledge_item"); setQuestion(""); setAnswer(""); setNotice("تم حفظ السؤال والجواب."); await load(); }
     setBusy(false);
   }
@@ -101,7 +102,7 @@ function KnowledgePage() {
     e.preventDefault(); if (!membership || !canOperate || menuCategoryName.trim().length < 2) return;
     setBusy(true); setError(""); setNotice("");
     const { error: insertError } = await supabase.from("restaurant_menu_categories").insert({ company_id: membership.companyId, name: menuCategoryName.trim(), sort_order: menuCategories.length });
-    if (insertError) setError(insertError.message);
+    if (insertError) setError(getArabicErrorMessage(insertError));
     else { setMenuCategoryName(""); setNotice("تمت إضافة تصنيف قائمة الطعام."); await load(); }
     setBusy(false);
   }
@@ -116,7 +117,7 @@ function KnowledgePage() {
       p_name: menuItemName.trim(), p_description: menuItemDescription.trim(), p_price: value,
       p_prep_minutes: menuPrepMinutes ? Number(menuPrepMinutes) : null,
     });
-    if (insertError) setError(insertError.message);
+    if (insertError) setError(getArabicErrorMessage(insertError));
     else { setMenuItemName(""); setMenuItemDescription(""); setMenuItemPrice(""); setMenuPrepMinutes(""); setNotice("تمت إضافة العنصر إلى قائمة الطعام."); await load(); }
     setBusy(false);
   }
@@ -124,11 +125,11 @@ function KnowledgePage() {
   async function toggleMenuItem(item: MenuItem) {
     if (!membership || !canManage) return;
     const { error: updateError } = await supabase.from("restaurant_menu_items").update({ is_available: !item.is_available }).eq("company_id", membership.companyId).eq("id", item.id);
-    if (updateError) setError(updateError.message);
+    if (updateError) setError(getArabicErrorMessage(updateError));
     else {
       if (item.product_id) {
         const { error: productError } = await supabase.from("products").update({ is_active: !item.is_available }).eq("company_id", membership.companyId).eq("id", item.product_id);
-        if (productError) { setError(productError.message); await load(); return; }
+        if (productError) { setError(getArabicErrorMessage(productError)); await load(); return; }
       }
       setNotice(item.is_available ? "تم إيقاف توفر العنصر ومنعه من الطلبات الجديدة." : "تم تفعيل العنصر وإتاحته للطلبات.");
       await load();
@@ -146,7 +147,7 @@ function KnowledgePage() {
       company_id: membership.companyId, product_id: variantProductId, sku: variantSku.trim() || null,
       size_label: variantSize.trim() || null, color_label: variantColor.trim() || null, price: value, stock_quantity: stock,
     });
-    if (insertError) setError(insertError.message);
+    if (insertError) setError(getArabicErrorMessage(insertError));
     else { setVariantSku(""); setVariantSize(""); setVariantColor(""); setVariantPrice(""); setVariantStock("0"); setNotice("تم حفظ متغير المنتج ومخزونه المستقل."); await load(); }
     setBusy(false);
   }
@@ -154,7 +155,7 @@ function KnowledgePage() {
   async function toggleProduct(item: Product) {
     if (!membership) return;
     const { error: updateError } = await supabase.from("products").update({ is_active: !item.is_active }).eq("company_id", membership.companyId).eq("id", item.id);
-    if (updateError) setError(updateError.message); else { await recordAudit(membership.companyId, item.is_active ? "إيقاف منتج" : "تفعيل منتج", "product", item.id); await load(); }
+    if (updateError) setError(getArabicErrorMessage(updateError)); else { await recordAudit(membership.companyId, item.is_active ? "إيقاف منتج" : "تفعيل منتج", "product", item.id); await load(); }
   }
 
   const field = "w-full rounded-xl border bg-background px-3 py-3 text-sm";
