@@ -15,7 +15,8 @@ export const Route = createFileRoute("/attendance")({
 type Site = { id: string; name: string; latitude: number; longitude: number; radius_meters: number; is_active: boolean };
 type Member = { user_id: string; role: string; employee_type: "electronic" | "onsite"; display_name: string; username: string | null };
 type Compensation = { user_id: string; daily_wage: number; scheduled_minutes: number; currency_code: "IQD" | "USD" };
-type SurpriseCheck = { id: string; recipient_id: string; requested_at: string; responded_at: string | null; status: "pending" | "responded" };\ntype Attendance = {
+type SurpriseCheck = { id: string; recipient_id: string; requested_at: string; responded_at: string | null; status: "pending" | "responded" };
+type Attendance = {
   id: string; user_id: string; site_id: string | null; work_date: string; check_in_at: string;
   check_in_distance_m: number | null; check_out_at: string | null; check_out_distance_m: number | null;
   worked_minutes: number | null; earned_amount: number | null; currency_code: "IQD" | "USD";
@@ -78,7 +79,9 @@ function AttendancePage() {
   const [busy, setBusy] = useState(false);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
-  const [notice, setNotice] = useState("");\n  const [surpriseChecks, setSurpriseChecks] = useState<SurpriseCheck[]>([]);\n  const [surpriseBusy, setSurpriseBusy] = useState(false);
+  const [notice, setNotice] = useState("");
+  const [surpriseChecks, setSurpriseChecks] = useState<SurpriseCheck[]>([]);
+  const [surpriseBusy, setSurpriseBusy] = useState(false);
 
   const load = useCallback(async () => {
     if (!membership || !user) return;
@@ -124,7 +127,34 @@ function AttendancePage() {
     setLoading(false);
   }, [membership, user, role, canViewTeam, isManager, selectedSite, selectedMember]);
 
-  useEffect(() => { void load(); }, [load]);\n\n  const loadSurpriseChecks = useCallback(async () => {\n    if (!membership || !user) return;\n    const query = supabase.from("attendance_surprise_checks").select("id,recipient_id,requested_at,responded_at,status").eq("company_id", membership.companyId).order("requested_at", { ascending: false }).limit(100);\n    const { data, error: queryError } = await query;\n    if (queryError) { setError(queryError.message); return; }\n    setSurpriseChecks((data ?? []) as SurpriseCheck[]);\n  }, [membership, user]);\n  useEffect(() => { void loadSurpriseChecks(); }, [loadSurpriseChecks]);\n\n  async function sendSurpriseAttendance() {\n    if (!membership || !isManager || surpriseBusy) return;\n    if (!window.confirm("إرسال طلب بصمة مفاجئة الآن إلى جميع الموظفين والمشرفين؟")) return;\n    setSurpriseBusy(true); setError(""); setNotice("");\n    const { data, error: sendError } = await supabase.rpc("send_company_surprise_attendance", { p_company_id: membership.companyId });\n    if (sendError) setError(sendError.message);\n    else { const count = Number((data as any)?.[0]?.recipient_count ?? 0); setNotice("تم إرسال طلب البصمة المفاجئة إلى " + count + " من الموظفين والمشرفين."); await loadSurpriseChecks(); }\n    setSurpriseBusy(false);\n  }\n\n  async function respondSurpriseAttendance(id: string) {\n    setSurpriseBusy(true); setError("");\n    const { error: responseError } = await supabase.rpc("respond_surprise_attendance", { p_check_id: id });\n    if (responseError) setError(responseError.message);\n    else { setNotice("تم تأكيد استجابتك لطلب البصمة المفاجئة."); await loadSurpriseChecks(); }\n    setSurpriseBusy(false);\n  }
+  useEffect(() => { void load(); }, [load]);
+
+  const loadSurpriseChecks = useCallback(async () => {
+    if (!membership || !user) return;
+    const query = supabase.from("attendance_surprise_checks").select("id,recipient_id,requested_at,responded_at,status").eq("company_id", membership.companyId).order("requested_at", { ascending: false }).limit(100);
+    const { data, error: queryError } = await query;
+    if (queryError) { setError(queryError.message); return; }
+    setSurpriseChecks((data ?? []) as SurpriseCheck[]);
+  }, [membership, user]);
+  useEffect(() => { void loadSurpriseChecks(); }, [loadSurpriseChecks]);
+
+  async function sendSurpriseAttendance() {
+    if (!membership || !isManager || surpriseBusy) return;
+    if (!window.confirm("إرسال طلب بصمة مفاجئة الآن إلى جميع الموظفين والمشرفين؟")) return;
+    setSurpriseBusy(true); setError(""); setNotice("");
+    const { data, error: sendError } = await supabase.rpc("send_company_surprise_attendance", { p_company_id: membership.companyId });
+    if (sendError) setError(sendError.message);
+    else { const count = Number((data as any)?.[0]?.recipient_count ?? 0); setNotice("تم إرسال طلب البصمة المفاجئة إلى " + count + " من الموظفين والمشرفين."); await loadSurpriseChecks(); }
+    setSurpriseBusy(false);
+  }
+
+  async function respondSurpriseAttendance(id: string) {
+    setSurpriseBusy(true); setError("");
+    const { error: responseError } = await supabase.rpc("respond_surprise_attendance", { p_check_id: id });
+    if (responseError) setError(responseError.message);
+    else { setNotice("تم تأكيد استجابتك لطلب البصمة المفاجئة."); await loadSurpriseChecks(); }
+    setSurpriseBusy(false);
+  }
 
   const todayRecord = useMemo(
     () => records.find((record) => record.user_id === user?.id && !record.check_out_at)
@@ -294,7 +324,9 @@ function AttendancePage() {
       </div>
     </div>
 
-    {isManager && <Card className="border-primary/25 bg-primary/5"><div className="flex flex-wrap items-center justify-between gap-3"><div><p className="font-bold">البصمة المفاجئة</p><p className="mt-1 text-xs text-muted-foreground">إرسال طلب فوري لكل الموظفين والمشرفين، ومتابعة من استجاب.</p></div><button type="button" disabled={surpriseBusy || !members.some((m) => m.role === "agent" || m.role === "supervisor")} onClick={() => void sendSurpriseAttendance()} className="rounded-xl bg-primary px-4 py-3 text-sm font-bold text-primary-foreground disabled:opacity-50">{surpriseBusy ? "جارٍ الإرسال..." : "إرسال بصمة مفاجئة"}</button></div><div className="mt-3 space-y-2">{surpriseChecks.slice(0, 20).map((item) => <div key={item.id} className="flex items-center justify-between rounded-xl border bg-background p-3 text-xs"><span>{members.find((m) => m.user_id === item.recipient_id)?.display_name ?? "عضو فريق"}</span><Pill tone={item.status === "responded" ? "success" : "warning"}>{item.status === "responded" ? "استجاب" : "بانتظار الاستجابة"}</Pill></div>)}</div></Card>}\n    {!isManager && surpriseChecks.filter((item) => item.recipient_id === user?.id && item.status === "pending").map((item) => <Card key={item.id} className="border-warning/40 bg-warning/5"><p className="font-bold">طلب بصمة مفاجئة</p><p className="mt-1 text-xs text-muted-foreground">المدير طلب تأكيد حضورك الآن. اضغط للاستجابة.</p><button type="button" disabled={surpriseBusy} onClick={() => void respondSurpriseAttendance(item.id)} className="mt-3 w-full rounded-xl bg-primary px-4 py-3 text-sm font-bold text-primary-foreground disabled:opacity-50">{surpriseBusy ? "جارٍ التأكيد..." : "تأكيد الاستجابة"}</button></Card>)}\n    {error && <p role="alert" className="rounded-2xl border border-destructive/20 bg-destructive/10 p-3 text-xs text-destructive">{error}</p>}
+    {isManager && <Card className="border-primary/25 bg-primary/5"><div className="flex flex-wrap items-center justify-between gap-3"><div><p className="font-bold">البصمة المفاجئة</p><p className="mt-1 text-xs text-muted-foreground">إرسال طلب فوري لكل الموظفين والمشرفين، ومتابعة من استجاب.</p></div><button type="button" disabled={surpriseBusy || !members.some((m) => m.role === "agent" || m.role === "supervisor")} onClick={() => void sendSurpriseAttendance()} className="rounded-xl bg-primary px-4 py-3 text-sm font-bold text-primary-foreground disabled:opacity-50">{surpriseBusy ? "جارٍ الإرسال..." : "إرسال بصمة مفاجئة"}</button></div><div className="mt-3 space-y-2">{surpriseChecks.slice(0, 20).map((item) => <div key={item.id} className="flex items-center justify-between rounded-xl border bg-background p-3 text-xs"><span>{members.find((m) => m.user_id === item.recipient_id)?.display_name ?? "عضو فريق"}</span><Pill tone={item.status === "responded" ? "success" : "warning"}>{item.status === "responded" ? "استجاب" : "بانتظار الاستجابة"}</Pill></div>)}</div></Card>}
+    {!isManager && surpriseChecks.filter((item) => item.recipient_id === user?.id && item.status === "pending").map((item) => <Card key={item.id} className="border-warning/40 bg-warning/5"><p className="font-bold">طلب بصمة مفاجئة</p><p className="mt-1 text-xs text-muted-foreground">المدير طلب تأكيد حضورك الآن. اضغط للاستجابة.</p><button type="button" disabled={surpriseBusy} onClick={() => void respondSurpriseAttendance(item.id)} className="mt-3 w-full rounded-xl bg-primary px-4 py-3 text-sm font-bold text-primary-foreground disabled:opacity-50">{surpriseBusy ? "جارٍ التأكيد..." : "تأكيد الاستجابة"}</button></Card>)}
+    {error && <p role="alert" className="rounded-2xl border border-destructive/20 bg-destructive/10 p-3 text-xs text-destructive">{error}</p>}
     {notice && <p role="status" className="rounded-2xl border border-success/20 bg-success-soft p-3 text-xs text-success">{notice}</p>}
     {!isElectronic && <div className="rounded-2xl border border-warning/30 bg-warning/5 px-4 py-3 text-xs leading-6 text-muted-foreground"><strong className="text-foreground">تنبيه الموقع:</strong> اسمح بالوصول إلى GPS، ويجب أن تكون دقته 100 متر أو أفضل. التحقق من نطاق الموقع يتم على الخادم.</div>}
 
