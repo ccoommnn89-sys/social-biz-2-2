@@ -1,30 +1,358 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { getArabicErrorMessage } from "@/lib/error-messages";
-import { useCallback,useEffect,useState } from "react";
-import { Card,Page,PageHeader,SectionTitle,Stat } from "@/components/app/ui";
+import { useCallback, useEffect, useMemo, useState } from "react";
+import { Card, Page, PageHeader, Pill, SectionTitle, Stat } from "@/components/app/ui";
 import { useAuth } from "@/lib/auth";
+import { useRole } from "@/lib/role";
 import { supabase } from "@/lib/supabase";
 import { pageHead } from "@/lib/seo";
 import type { Platform } from "@/lib/demo-data";
 
-export const Route=createFileRoute("/reports")({head:()=>pageHead("التقارير","إحصاءات المحادثات الفعلية لمساحة الشركة."),component:ReportsPage});
-const platformLabels:Record<Platform,string>={instagram:"Instagram",facebook:"Facebook",whatsapp:"WhatsApp",tiktok:"TikTok"};
-function ReportsPage(){
- const {membership}=useAuth();const [rows,setRows]=useState<{platform:Platform;status:string}[]>([]);const [loading,setLoading]=useState(true);const [error,setError]=useState("");
- const load=useCallback(async()=>{
-  if(!membership)return;
-  const {data,error:err}=await supabase.from("conversations").select("platform,status").eq("company_id",membership.companyId);
-  if(err)setError(getArabicErrorMessage(err));else setRows((data??[]) as {platform:Platform;status:string}[]);
-  setLoading(false);
- },[membership]);
- useEffect(()=>{void load()},[load]);
- const platforms=(["instagram","facebook","whatsapp","tiktok"] as Platform[]).map(p=>({platform:p,count:rows.filter(x=>x.platform===p).length}));
- const open=rows.filter(x=>x.status!=="closed").length;const waiting=rows.filter(x=>x.status==="waiting").length;const ai=rows.filter(x=>x.status==="ai").length;
- const max=Math.max(1,...platforms.map(x=>x.count));
- return <Page><PageHeader title="التقارير" subtitle="الأرقام محسوبة من المحادثات المحفوظة في قاعدة البيانات، وليست بيانات تجريبية."/>
- {error&&<p className="rounded-xl bg-destructive/10 p-3 text-xs text-destructive">{error}</p>}
- <div className="grid grid-cols-2 gap-3 sm:grid-cols-4"><Stat label="إجمالي المحادثات" value={loading?"—":rows.length} note="كل الحالات"/><Stat label="محادثات مفتوحة" value={loading?"—":open} note="غير مغلقة"/><Stat label="بانتظار موظف" value={loading?"—":waiting} note="تحتاج متابعة"/><Stat label="تحت المساعد" value={loading?"—":ai} note="حالة مساعدة آلية"/></div>
- <section><SectionTitle title="المحادثات حسب المنصة"/><Card className="space-y-4">{platforms.map(p=><div key={p.platform}><div className="flex justify-between text-xs"><span dir="ltr">{platformLabels[p.platform]}</span><strong>{loading?"—":p.count}</strong></div><div className="mt-2 h-2.5 rounded-full bg-muted"><div className="h-2.5 rounded-full bg-primary" style={{width:`${p.count/max*100}%`}}/></div></div>)}</Card></section>
- <Card><p className="text-sm font-semibold">حدود التقارير الحالية</p><p className="mt-2 text-xs leading-6 text-muted-foreground">هذه التقارير تعرض ما هو محفوظ داخل النظام فقط. لا تعرض أرقام المنصات الخارجية أو المبيعات أو زمن الاستجابة قبل ربط واجهات التواصل وإضافة بيانات الطلبات.</p></Card>
- </Page>;
+export const Route = createFileRoute("/reports")({
+  head: () => pageHead("التقارير", "تقارير المحادثات والطلبات والتحصيل والمخزون."),
+  component: ReportsPage,
+});
+
+const platformLabels: Record<Platform, string> = {
+  instagram: "Instagram",
+  facebook: "Facebook",
+  whatsapp: "WhatsApp",
+  tiktok: "TikTok",
+};
+
+type Period = "day" | "month";
+type Conversation = { platform: Platform; status: string };
+type OrderRow = {
+  id: string;
+  order_number: number;
+  status: string;
+  currency_code: string;
+  total_amount: number;
+  inventory_applied_at: string | null;
+  created_at: string;
+};
+type OrderItemRow = { order_id: string; product_name: string; quantity: number };
+type MoneyRow = { amount: number; currency_code: string; created_at: string };
+type FinanceRow = {
+  amount: number;
+  currency_code: string;
+  kind: string;
+  category: string | null;
+  transaction_date: string;
+};
+type ProductRow = {
+  id: string;
+  name: string;
+  stock_quantity: number | null;
+  low_stock_threshold: number | null;
+};
+
+type BusinessReport = {
+  orders: OrderRow[];
+  items: OrderItemRow[];
+  payments: MoneyRow[];
+  refunds: MoneyRow[];
+  finance: FinanceRow[];
+  products: ProductRow[];
+};
+
+const baghdadDateKey = (date = new Date()) => {
+  const parts = new Intl.DateTimeFormat("en-CA", {
+    timeZone: "Asia/Baghdad",
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+  }).formatToParts(date);
+  const get = (type: string) => parts.find((part) => part.type === type)?.value ?? "";
+  return `${get("year")}-${get("month")}-${get("day")}`;
+};
+
+function getPeriodRange(period: Period) {
+  const today = baghdadDateKey();
+  const [year, month, day] = today.split("-").map(Number);
+  const startDate = period === "day" ? today : `${year}-${String(month).padStart(2, "0")}-01`;
+  const nextDate = period === "day"
+    ? new Date(Date.UTC(year, month - 1, day + 1)).toISOString().slice(0, 10)
+    : new Date(Date.UTC(year, month, 1)).toISOString().slice(0, 10);
+  return {
+    startDate,
+    endDate: nextDate,
+    startAt: new Date(`${startDate}T00:00:00+03:00`).toISOString(),
+    endAt: new Date(`${nextDate}T00:00:00+03:00`).toISOString(),
+  };
+}
+
+const emptyMoney = () => ({ IQD: 0, USD: 0 });
+function sumMoney<T extends { amount: number; currency_code: string }>(rows: T[]) {
+  const result = emptyMoney();
+  for (const row of rows) {
+    if (row.currency_code === "IQD" || row.currency_code === "USD") {
+      result[row.currency_code] += Number(row.amount) || 0;
+    }
+  }
+  return result;
+}
+function formatMoney(value: number, currency: "IQD" | "USD") {
+  return `${value.toLocaleString("en-US", { maximumFractionDigits: 2 })} ${currency}`;
+}
+function MoneyLines({ values }: { values: { IQD: number; USD: number } }) {
+  return (
+    <div className="mt-2 flex flex-wrap gap-x-4 gap-y-1 text-sm font-bold tabular-nums">
+      <span>{formatMoney(values.IQD, "IQD")}</span>
+      <span>{formatMoney(values.USD, "USD")}</span>
+    </div>
+  );
+}
+
+function ReportsPage() {
+  const { membership } = useAuth();
+  const { role } = useRole();
+  const isManager = role === "manager";
+  const [period, setPeriod] = useState<Period>("day");
+  const [rows, setRows] = useState<Conversation[]>([]);
+  const [business, setBusiness] = useState<BusinessReport | null>(null);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState("");
+
+  const range = useMemo(() => getPeriodRange(period), [period]);
+
+  const load = useCallback(async () => {
+    if (!membership) return;
+    setLoading(true);
+    setError("");
+
+    const { data: conversationRows, error: conversationError } = await supabase
+      .from("conversations")
+      .select("platform,status")
+      .eq("company_id", membership.companyId);
+
+    if (conversationError) {
+      setError(getArabicErrorMessage(conversationError));
+      setRows([]);
+    } else {
+      setRows((conversationRows ?? []) as Conversation[]);
+    }
+
+    if (isManager) {
+      const [ordersResult, paymentsResult, refundsResult, financeResult, productsResult] = await Promise.all([
+        supabase.from("orders")
+          .select("id,order_number,status,currency_code,total_amount,inventory_applied_at,created_at")
+          .eq("company_id", membership.companyId)
+          .gte("created_at", range.startAt).lt("created_at", range.endAt)
+          .order("created_at", { ascending: false }).limit(5000),
+        supabase.from("company_order_payments")
+          .select("amount,currency_code,created_at")
+          .eq("company_id", membership.companyId)
+          .gte("created_at", range.startAt).lt("created_at", range.endAt).limit(5000),
+        supabase.from("company_order_payment_refunds")
+          .select("amount,currency_code,created_at")
+          .eq("company_id", membership.companyId)
+          .gte("created_at", range.startAt).lt("created_at", range.endAt).limit(5000),
+        supabase.from("company_financial_transactions")
+          .select("amount,currency_code,kind,category,transaction_date")
+          .eq("company_id", membership.companyId)
+          .gte("transaction_date", range.startDate).lt("transaction_date", range.endDate).limit(5000),
+        supabase.from("products")
+          .select("id,name,stock_quantity,low_stock_threshold")
+          .eq("company_id", membership.companyId).eq("is_active", true).order("name").limit(1000),
+      ]);
+
+      const firstError = ordersResult.error || paymentsResult.error || refundsResult.error || financeResult.error || productsResult.error;
+      if (firstError) {
+        setError((previous) => previous || getArabicErrorMessage(firstError));
+        setBusiness(null);
+      } else {
+        const orders = (ordersResult.data ?? []) as OrderRow[];
+        const orderIds = orders.map((order) => order.id);
+        let items: OrderItemRow[] = [];
+        if (orderIds.length) {
+          const { data: itemRows, error: itemsError } = await supabase.from("order_items")
+            .select("order_id,product_name,quantity")
+            .eq("company_id", membership.companyId).in("order_id", orderIds).limit(10000);
+          if (itemsError) setError((previous) => previous || getArabicErrorMessage(itemsError));
+          else items = (itemRows ?? []) as OrderItemRow[];
+        }
+        setBusiness({
+          orders,
+          items,
+          payments: (paymentsResult.data ?? []) as MoneyRow[],
+          refunds: (refundsResult.data ?? []) as MoneyRow[],
+          finance: (financeResult.data ?? []) as FinanceRow[],
+          products: (productsResult.data ?? []) as ProductRow[],
+        });
+      }
+    } else {
+      setBusiness(null);
+    }
+
+    setLoading(false);
+  }, [membership, isManager, range]);
+
+  useEffect(() => { void load(); }, [load]);
+
+  const platforms = (["instagram", "facebook", "whatsapp", "tiktok"] as Platform[])
+    .map((platform) => ({ platform, count: rows.filter((row) => row.platform === platform).length }));
+  const open = rows.filter((row) => row.status !== "closed").length;
+  const waiting = rows.filter((row) => row.status === "waiting").length;
+  const ai = rows.filter((row) => row.status === "ai").length;
+  const max = Math.max(1, ...platforms.map((item) => item.count));
+
+  const orders = business?.orders ?? [];
+  const validOrders = orders.filter((order) => order.status !== "cancelled");
+  const completedOrders = orders.filter((order) => order.status === "completed");
+  const completedOrderIds = new Set(completedOrders.filter((order) => order.inventory_applied_at).map((order) => order.id));
+  const orderedValue = sumMoney(validOrders.map((order) => ({ amount: order.total_amount, currency_code: order.currency_code })));
+  const collected = sumMoney(business?.payments ?? []);
+  const refunded = sumMoney(business?.refunds ?? []);
+  const expenses = sumMoney((business?.finance ?? []).filter((row) => row.kind === "expense" && row.category !== "استرجاع طلب"));
+  const otherIncome = sumMoney((business?.finance ?? []).filter((row) => row.kind === "income" && row.category !== "تحصيل طلب"));
+  const netCash = {
+    IQD: collected.IQD - refunded.IQD - expenses.IQD,
+    USD: collected.USD - refunded.USD - expenses.USD,
+  };
+  const completedItems = (business?.items ?? []).filter((item) => completedOrderIds.has(item.order_id));
+  const quantityCompleted = completedItems.reduce((total, item) => total + Number(item.quantity || 0), 0);
+  const lowStock = (business?.products ?? []).filter((product) =>
+    product.stock_quantity !== null && product.low_stock_threshold !== null &&
+    Number(product.stock_quantity) <= Number(product.low_stock_threshold)
+  );
+  const topProducts = useMemo(() => {
+    const totals = new Map<string, number>();
+    for (const item of completedItems) totals.set(item.product_name, (totals.get(item.product_name) ?? 0) + Number(item.quantity || 0));
+    return [...totals.entries()].sort((a, b) => b[1] - a[1]).slice(0, 5);
+  }, [business]);
+
+  const periodLabel = period === "day" ? "اليوم" : "هذا الشهر";
+
+  return (
+    <Page>
+      <PageHeader title="التقارير" subtitle="ملخص المحادثات والعمليات التجارية المحفوظة في قاعدة بيانات الشركة." />
+      {error && <p role="alert" className="rounded-xl bg-destructive/10 p-3 text-xs text-destructive">{error}</p>}
+
+      <section>
+        <SectionTitle title="تقارير خدمة العملاء" hint="بيانات المحادثات المحفوظة داخل مدارك" />
+        <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+          <Stat label="إجمالي المحادثات" value={loading ? "—" : rows.length} note="كل الحالات" />
+          <Stat label="محادثات مفتوحة" value={loading ? "—" : open} note="غير مغلقة" />
+          <Stat label="بانتظار موظف" value={loading ? "—" : waiting} note="تحتاج متابعة" />
+          <Stat label="تحت المساعد" value={loading ? "—" : ai} note="حالة مساعدة آلية" />
+        </div>
+        <Card className="space-y-4">
+          <p className="text-sm font-semibold">المحادثات حسب المنصة</p>
+          {platforms.map((item) => (
+            <div key={item.platform}>
+              <div className="flex justify-between text-xs">
+                <span dir="ltr">{platformLabels[item.platform]}</span>
+                <strong>{loading ? "—" : item.count}</strong>
+              </div>
+              <div className="mt-2 h-2.5 rounded-full bg-muted">
+                <div className="h-2.5 rounded-full bg-primary" style={{ width: `${item.count / max * 100}%` }} />
+              </div>
+            </div>
+          ))}
+        </Card>
+      </section>
+
+      {isManager ? (
+        <section className="space-y-3">
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <SectionTitle title="التقرير التجاري" hint="الطلبات والتحصيل والمصروفات والمخزون" />
+            <div className="flex rounded-xl border bg-card p-1" role="group" aria-label="فترة التقرير">
+              <button type="button" onClick={() => setPeriod("day")} aria-pressed={period === "day"}
+                className={`rounded-lg px-4 py-2 text-xs font-semibold transition-colors ${period === "day" ? "bg-primary text-primary-foreground" : "text-muted-foreground"}`}>
+                اليوم
+              </button>
+              <button type="button" onClick={() => setPeriod("month")} aria-pressed={period === "month"}
+                className={`rounded-lg px-4 py-2 text-xs font-semibold transition-colors ${period === "month" ? "bg-primary text-primary-foreground" : "text-muted-foreground"}`}>
+                هذا الشهر
+              </button>
+            </div>
+          </div>
+          <p className="text-xs text-muted-foreground">الفترة: {range.startDate} إلى {new Date(new Date(range.endAt).getTime() - 1).toLocaleDateString("en-CA", { timeZone: "Asia/Baghdad" })} · توقيت بغداد</p>
+
+          <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+            <Stat label="الطلبات المسجلة" value={loading ? "—" : orders.length} note={periodLabel} />
+            <Stat label="الطلبات المكتملة" value={loading ? "—" : completedOrders.length} note="تم إكمالها" />
+            <Stat label="الطلبات الملغاة" value={loading ? "—" : orders.filter((order) => order.status === "cancelled").length} note="ضمن الفترة" />
+            <Stat label="الكميات المنفذة" value={loading ? "—" : quantityCompleted.toLocaleString("en-US")} note="من الطلبات المكتملة والمخصوم مخزونها" />
+          </div>
+
+          <Card className="space-y-3">
+            <div>
+              <p className="text-sm font-semibold">قيمة الطلبات غير الملغاة</p>
+              <MoneyLines values={orderedValue} />
+              <p className="mt-1 text-[11px] text-muted-foreground">قيمة الطلبات المسجلة، وليست بالضرورة مبالغ مستلمة.</p>
+            </div>
+            <div className="border-t border-border pt-3">
+              <p className="text-sm font-semibold">المبالغ المحصّلة فعلياً</p>
+              <MoneyLines values={collected} />
+            </div>
+            <div className="border-t border-border pt-3">
+              <p className="text-sm font-semibold">المبالغ المسترجعة</p>
+              <MoneyLines values={refunded} />
+            </div>
+            <div className="border-t border-border pt-3">
+              <p className="text-sm font-semibold">المصروفات المسجلة</p>
+              <MoneyLines values={expenses} />
+              <p className="mt-1 text-[11px] text-muted-foreground">لا تشمل استرجاعات الطلبات حتى لا تُحسب مرتين.</p>
+            </div>
+            <div className="border-t border-border pt-3">
+              <p className="text-sm font-semibold">صافي التحصيل بعد الاسترجاعات والمصروفات</p>
+              <MoneyLines values={netCash} />
+              <p className="mt-1 text-[11px] text-muted-foreground">مؤشر تدفق نقدي، وليس صافي ربح محاسبي.</p>
+            </div>
+            {(otherIncome.IQD > 0 || otherIncome.USD > 0) && (
+              <div className="border-t border-border pt-3">
+                <p className="text-sm font-semibold">إيرادات أخرى مسجلة</p>
+                <MoneyLines values={otherIncome} />
+              </div>
+            )}
+          </Card>
+
+          <div className="grid gap-3 sm:grid-cols-2">
+            <Card className="space-y-2">
+              <div className="flex items-center justify-between gap-2">
+                <p className="text-sm font-semibold">تنبيهات المخزون</p>
+                <Pill tone={lowStock.length ? "warning" : "success"}>{loading ? "—" : lowStock.length}</Pill>
+              </div>
+              {lowStock.length ? lowStock.slice(0, 6).map((product) => (
+                <div key={product.id} className="flex items-center justify-between gap-2 border-t border-border pt-2 text-xs">
+                  <span className="truncate">{product.name}</span>
+                  <strong className="shrink-0 tabular-nums">{product.stock_quantity} متبقي</strong>
+                </div>
+              )) : <p className="text-xs text-muted-foreground">{loading ? "جارٍ الفحص..." : "لا توجد منتجات مسجلة تحت حد التنبيه."}</p>}
+            </Card>
+            <Card className="space-y-2">
+              <p className="text-sm font-semibold">أكثر المنتجات تنفيذاً</p>
+              {topProducts.length ? topProducts.map(([name, quantity]) => (
+                <div key={name} className="flex items-center justify-between gap-2 border-t border-border pt-2 text-xs">
+                  <span className="truncate">{name}</span>
+                  <strong className="shrink-0 tabular-nums">{quantity.toLocaleString("en-US")} قطعة</strong>
+                </div>
+              )) : <p className="text-xs text-muted-foreground">{loading ? "جارٍ التحميل..." : "لا توجد كميات منفذة ضمن هذه الفترة."}</p>}
+            </Card>
+          </div>
+
+          <Card>
+            <p className="text-sm font-semibold">ملاحظة دقة الأرباح</p>
+            <p className="mt-2 text-xs leading-6 text-muted-foreground">
+              مدارك يسجل حالياً سعر البيع والتحصيل والمصروفات، لكن سجل المنتجات لا يحتوي بعد على تكلفة شراء موثقة لكل منتج.
+              لذلك لا يعرض هذا التقرير صافي الربح حتى لا يعطي رقماً مضللاً. نضيف تكلفة الشراء وربطها بكل صنف في مرحلة المحاسبة التالية.
+            </p>
+          </Card>
+        </section>
+      ) : (
+        <Card>
+          <p className="text-sm font-semibold">التقارير التجارية والمالية</p>
+          <p className="mt-2 text-xs leading-6 text-muted-foreground">تفاصيل الطلبات والتحصيل والمصروفات متاحة لمدير الشركة فقط حسب صلاحيات قاعدة البيانات.</p>
+        </Card>
+      )}
+      <Card>
+        <p className="text-sm font-semibold">حدود تقارير التواصل</p>
+        <p className="mt-2 text-xs leading-6 text-muted-foreground">
+          أرقام التواصل تعرض ما هو محفوظ داخل مدارك فقط. لا تعرض أرقام المنصات الخارجية أو الرسائل الواردة مباشرة قبل إكمال ربط OAuth وWebhooks الرسمية واختبارها.
+        </p>
+      </Card>
+    </Page>
+  );
 }
