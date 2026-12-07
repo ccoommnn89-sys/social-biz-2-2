@@ -60,10 +60,10 @@ function BaghdadDateTime() {
   const weekday = new Intl.DateTimeFormat("ar-IQ", { timeZone: "Asia/Baghdad", weekday: "long" }).format(now);
   const date = new Intl.DateTimeFormat("ar-IQ", { timeZone: "Asia/Baghdad", day: "numeric", month: "short", year: "numeric" }).format(now);
   const time = new Intl.DateTimeFormat("en-GB", { timeZone: "Asia/Baghdad", hour: "2-digit", minute: "2-digit", hour12: false }).format(now);
-  return <div dir="rtl" className="min-w-0 shrink-0 text-left leading-tight">
-    <p className="text-xs font-bold text-sidebar-foreground">{weekday}</p>
-    <p className="mt-1 text-[10px] text-muted-foreground">{date}</p>
-    <p dir="ltr" className="mt-1 text-xs font-extrabold tabular-nums text-sidebar-foreground">{time}</p>
+  return <div dir="rtl" className="min-w-[7.5rem] shrink-0 rounded-xl bg-sidebar-accent/60 px-3 py-2 text-center font-sans leading-snug">
+    <p className="text-sm font-extrabold text-sidebar-foreground">{weekday}</p>
+    <p className="mt-1 text-xs font-semibold text-muted-foreground">{date}</p>
+    <p dir="ltr" className="mt-1 text-base font-black tabular-nums tracking-wide text-sidebar-foreground">{time}</p>
   </div>;
 }
 
@@ -120,7 +120,7 @@ function Sidebar({ onNavigate, logoUrl, mobile = false }: { onNavigate?: () => v
     <div className="flex items-center justify-between gap-2 px-2">
       <div className="flex min-w-0 items-center gap-3">
         <div className="grid size-11 shrink-0 place-items-center overflow-hidden rounded-2xl bg-sidebar-accent text-lg font-bold text-sidebar-primary shadow-lg shadow-black/20 ring-1 ring-white/10">{<img src="/madarik-logo.svg" alt="مدارك" className="size-full object-contain"/>}</div>
-        <div className="min-w-0 leading-tight"><p className="text-sm font-extrabold">مدارك</p><p dir="ltr" className="mt-1 text-[10px] font-bold tracking-wider text-muted-foreground">MADARIK</p></div>
+        <div className="min-w-0 leading-tight font-sans"><p className="text-base font-extrabold">مدارك</p><p dir="ltr" className="mt-1 text-xs font-extrabold tracking-wider text-muted-foreground">MADARIK</p></div>
       </div>
       <BaghdadDateTime />
     </div>
