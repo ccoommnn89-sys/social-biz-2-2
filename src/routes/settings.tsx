@@ -32,18 +32,42 @@ const defaultAppearance: Appearance = { fontSize: 16, palette: "green", logoUrl:
 function applyPalette(paletteId: string) {
   const palette = palettes.find((item) => item.id === paletteId) ?? palettes[0];
   const root = document.documentElement.style;
-  root.setProperty("--primary", palette.primary);
+  const primary = palette.primary;
+  const mix = (amount: number, other: string) => `color-mix(in oklab, ${primary} ${amount}%, ${other})`;
+
+  // Apply one coordinated set of semantic tokens so old green tints cannot remain
+  // mixed with the newly selected palette.
+  root.setProperty("--primary", primary);
+  root.setProperty("--primary-foreground", "oklch(0.99 0 0)");
+  root.setProperty("--primary-glow", mix(72, "white"));
   root.setProperty("--background", palette.background);
-  root.setProperty("--ring", palette.primary);
-  root.setProperty("--sidebar-primary", palette.primary);
-  root.setProperty("--sidebar-ring", palette.primary);
-  root.setProperty("--primary-glow", palette.primary);
-  root.setProperty("--secondary", `color-mix(in oklab, ${palette.primary} 10%, white)`);
-  root.setProperty("--secondary-foreground", `color-mix(in oklab, ${palette.primary} 78%, black)`);
-  root.setProperty("--accent", `color-mix(in oklab, ${palette.primary} 15%, white)`);
-  root.setProperty("--accent-foreground", `color-mix(in oklab, ${palette.primary} 82%, black)`);
-  root.setProperty("--sidebar-accent", `color-mix(in oklab, ${palette.primary} 12%, white)`);
-  root.setProperty("--sidebar-accent-foreground", `color-mix(in oklab, ${palette.primary} 82%, black)`);
+  root.setProperty("--foreground", "oklch(0.22 0.015 250)");
+  root.setProperty("--card", "oklch(1 0 0)");
+  root.setProperty("--card-foreground", "oklch(0.22 0.015 250)");
+  root.setProperty("--popover", "oklch(1 0 0)");
+  root.setProperty("--popover-foreground", "oklch(0.22 0.015 250)");
+  root.setProperty("--secondary", mix(10, "white"));
+  root.setProperty("--secondary-foreground", mix(78, "black"));
+  root.setProperty("--muted", mix(6, "oklch(0.96 0.006 250)"));
+  root.setProperty("--muted-foreground", "oklch(0.48 0.015 250)");
+  root.setProperty("--accent", mix(14, "white"));
+  root.setProperty("--accent-foreground", mix(82, "black"));
+  root.setProperty("--border", mix(16, "oklch(0.90 0.006 250)"));
+  root.setProperty("--input", mix(18, "oklch(0.89 0.006 250)"));
+  root.setProperty("--ring", primary);
+  root.setProperty("--sidebar", palette.background);
+  root.setProperty("--sidebar-foreground", "oklch(0.24 0.015 250)");
+  root.setProperty("--sidebar-primary", primary);
+  root.setProperty("--sidebar-primary-foreground", "oklch(0.99 0 0)");
+  root.setProperty("--sidebar-accent", mix(11, "white"));
+  root.setProperty("--sidebar-accent-foreground", mix(82, "black"));
+  root.setProperty("--sidebar-border", mix(16, "oklch(0.90 0.006 250)"));
+  root.setProperty("--sidebar-ring", primary);
+  root.setProperty("--chart-1", primary);
+  root.setProperty("--chart-2", mix(72, "oklch(0.64 0.09 175)"));
+  root.setProperty("--chart-3", mix(48, "oklch(0.68 0.13 75)"));
+  root.setProperty("--chart-4", mix(38, "oklch(0.58 0.08 225)"));
+  root.setProperty("--chart-5", mix(28, "oklch(0.73 0.11 90)"));
 }
 
 function SettingsPage() {
