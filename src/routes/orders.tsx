@@ -348,11 +348,12 @@ function OrdersPage() {
     const amount = Number(refundAmounts[payment.id] ?? "");
     if (!Number.isFinite(amount) || amount <= 0 || amount > refundable) { setError("أدخل مبلغ استرجاع صحيحاً لا يتجاوز المتبقي لهذه الدفعة."); return; }
     const storageKey = "madarik:order-refund:" + membership.companyId + ":" + payment.id;
-    let savedKey = "";
-    try { savedKey = JSON.parse(localStorage.getItem(storageKey) ?? "null")?.idempotencyKey ?? ""; } catch { /* Ignore unavailable retry state. */ }
+    let saved: { idempotencyKey?: string; amount?: number; refundMethod?: string; reason?: string } | null = null;
+    try { saved = JSON.parse(localStorage.getItem(storageKey) ?? "null"); } catch { /* Ignore unavailable retry state. */ }
     const refundMethod = refundMethods[payment.id] ?? payment.payment_method;
     const reason = (refundReasons[payment.id] ?? "").trim();
-    const idempotencyKey = savedKey || crypto.randomUUID();
+    const samePendingRequest = saved?.amount === amount && saved?.refundMethod === refundMethod && (saved?.reason ?? "") === reason;
+    const idempotencyKey = samePendingRequest && saved?.idempotencyKey ? saved.idempotencyKey : crypto.randomUUID();
     try { localStorage.setItem(storageKey, JSON.stringify({ idempotencyKey, amount, refundMethod, reason })); } catch { /* Database idempotency remains active. */ }
     setBusyRefundPayment(payment.id); setError(""); setNotice("");
     const { data, error: refundError } = await supabase.rpc("record_company_order_payment_refund", {
