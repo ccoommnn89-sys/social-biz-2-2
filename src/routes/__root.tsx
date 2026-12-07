@@ -58,7 +58,11 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
   head: () => ({
     meta: [
       { charSet: "utf-8" },
-      { name: "viewport", content: "width=device-width, initial-scale=1" },
+      { name: "viewport", content: "width=device-width, initial-scale=1, viewport-fit=cover" },
+      { name: "theme-color", content: "#047857" },
+      { name: "apple-mobile-web-app-capable", content: "yes" },
+      { name: "apple-mobile-web-app-status-bar-style", content: "default" },
+      { name: "apple-mobile-web-app-title", content: "MADARIK" },
       { title: "مدارك | MADARIK" },
       { name: "description", content: "منصة إدارة خدمة العملاء والمبيعات عبر السوشيال ميديا لعدة شركات" },
       { name: "author", content: "مدارك" },
@@ -76,6 +80,7 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
       { rel: "preconnect", href: "https://fonts.googleapis.com" },
       { rel: "preconnect", href: "https://fonts.gstatic.com", crossOrigin: "anonymous" },
       { rel: "stylesheet", href: "https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Arabic:wght@400;500;600;700&display=swap" },
+      { rel: "manifest", href: "/site.webmanifest" },
       { rel: "icon", href: "/madarik-logo.svg", type: "image/svg+xml" },
       { rel: "apple-touch-icon", href: "/madarik-logo.svg" },
     ],
