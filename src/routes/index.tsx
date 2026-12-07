@@ -72,7 +72,7 @@ function Dashboard(){
      {label:"محادثات مغلقة",value:counts.closed,status:"closed" as const,note:"اضغط لعرض المغلقة",icon:CheckCircle2,tone:"bg-green-50 text-green-700"}
     ]).map((item)=><Link key={item.label} to="/inbox" search={{status:item.status}} className="block rounded-2xl text-inherit outline-none transition-transform hover:-translate-y-0.5 focus-visible:ring-2 focus-visible:ring-primary">
      <Card className="relative h-full overflow-hidden border-border/70 bg-card p-4 shadow-sm transition-all duration-200 hover:-translate-y-0.5 hover:border-primary/30 hover:shadow-lg sm:p-5">
-     <div className="flex items-start justify-between gap-2"><p className="text-xs font-bold text-foreground">{item.label}</p><span className="text-[10px] font-semibold text-muted-foreground">MADARIK</span></div>
+     <div className="flex items-start justify-between gap-2"><p className="text-xs font-bold text-foreground">{item.label}</p><span dir="ltr" className="inline-flex items-center leading-none text-[10px] font-semibold text-muted-foreground">MADARIK</span></div>
      <div className="mt-3 flex justify-center"><div className={`grid size-11 shrink-0 place-items-center rounded-xl ${item.tone}`}><item.icon className="size-5"/></div></div>
      <p className="mt-3 text-center text-2xl font-extrabold tracking-tight tabular-nums">{loading?"—":item.value}</p>
      <p className="mt-2 text-center text-[10px] text-muted-foreground">{item.note}</p>
