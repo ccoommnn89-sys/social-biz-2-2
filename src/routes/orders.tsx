@@ -16,7 +16,8 @@ export const Route = createFileRoute("/orders")({
 type Product = { id: string; name: string; price: number; currency_code: string; is_active: boolean };
 type Customer = { id: string; full_name: string; phone: string | null };
 type Member = { user_id: string; role: string; employee_type: "electronic" | "onsite"; display_name: string | null };
-type OrderItem = { id: string; order_id: string; product_name: string; unit_price: number; quantity: number; line_total: number };
+type OrderItem = { id: string; order_id: string; product_id: string | null; variant_id: string | null; product_name: string; unit_price: number; quantity: number; line_total: number };
+type OrderItemReturn = { id: string; order_id: string; order_item_id: string; quantity: number; reason: string | null; created_at: string };
 type OrderPayment = { id: string; order_id: string; amount: number; currency_code: string; payment_method: string; created_at: string };
 type OrderRefund = { id: string; order_id: string; payment_id: string; amount: number; currency_code: string; refund_method: string; reason: string | null; created_at: string };
 type Order = {
@@ -53,6 +54,10 @@ function OrdersPage() {
   const [items, setItems] = useState<OrderItem[]>([]);
   const [paymentsByOrder, setPaymentsByOrder] = useState<Record<string, OrderPayment[]>>({});
   const [refundsByOrder, setRefundsByOrder] = useState<Record<string, OrderRefund[]>>({});
+  const [returnsByOrder, setReturnsByOrder] = useState<Record<string, OrderItemReturn[]>>({});
+  const [returnQuantities, setReturnQuantities] = useState<Record<string, string>>({});
+  const [returnReasons, setReturnReasons] = useState<Record<string, string>>({});
+  const [busyReturnItem, setBusyReturnItem] = useState<string | null>(null);
   const [refundAmounts, setRefundAmounts] = useState<Record<string, string>>({});
   const [refundMethods, setRefundMethods] = useState<Record<string, string>>({});
   const [refundReasons, setRefundReasons] = useState<Record<string, string>>({});
@@ -103,7 +108,7 @@ function OrdersPage() {
     setOrders(rows);
     if (rows.length) {
       const { data: itemRows, error: itemError } = await supabase.from("order_items")
-        .select("id,order_id,product_name,unit_price,quantity,line_total")
+        .select("id,order_id,product_id,variant_id,product_name,unit_price,quantity,line_total")
         .eq("company_id", membership.companyId).in("order_id", rows.map((row) => row.id));
       if (itemError) setError(getArabicErrorMessage(itemError));
       else setItems((itemRows ?? []) as OrderItem[]);
@@ -132,6 +137,18 @@ function OrdersPage() {
         const grouped: Record<string, OrderPayment[]> = {};
         for (const payment of (paymentRows ?? []) as OrderPayment[]) (grouped[payment.order_id] ??= []).push(payment);
         setPaymentsByOrder(grouped);
+        if (canCollectPayments) {
+          const { data: returnRows, error: returnError } = await supabase.from("company_order_item_returns")
+            .select("id,order_id,order_item_id,quantity,reason,created_at")
+            .eq("company_id", membership.companyId).in("order_id", rows.map((row) => row.id))
+            .order("created_at", { ascending: false });
+          if (returnError) setError(getArabicErrorMessage(returnError));
+          else {
+            const returnGroups: Record<string, OrderItemReturn[]> = {};
+            for (const itemReturn of (returnRows ?? []) as OrderItemReturn[]) (returnGroups[itemReturn.order_id] ??= []).push(itemReturn);
+            setReturnsByOrder(returnGroups);
+          }
+        }
         const { data: refundRows, error: refundError } = await supabase.from("company_order_payment_refunds")
           .select("id,order_id,payment_id,amount,currency_code,refund_method,reason,created_at")
           .eq("company_id", membership.companyId).in("order_id", rows.map((row) => row.id))
@@ -143,7 +160,7 @@ function OrdersPage() {
           setRefundsByOrder(refundGroups);
         }
       }
-    } else { setPaymentsByOrder({}); setRefundsByOrder({}); }
+    } else { setPaymentsByOrder({}); setRefundsByOrder({}); setReturnsByOrder({}); }
     setLoading(false);
   }, [membership, role, user, canCollectPayments]);
 
@@ -341,6 +358,46 @@ function OrdersPage() {
     setNotice("تم تسجيل التحصيل وربطه بالإيرادات وتحديث حالة الدفع."); await load(); setBusyPaymentOrder(null);
   }
 
+  async function recordOrderItemReturn(order: Order, item: OrderItem) {
+    if (!membership || !canCollectPayments || busyReturnItem) return;
+    const alreadyReturned = (returnsByOrder[order.id] ?? []).filter((entry) => entry.order_item_id === item.id).reduce((sum, entry) => sum + Number(entry.quantity), 0);
+    const remaining = Math.max(0, Number(item.quantity) - alreadyReturned);
+    const quantity = Number(returnQuantities[item.id] ?? "");
+    if (!Number.isFinite(quantity) || quantity <= 0 || quantity > remaining) {
+      setError("أدخل كمية صحيحة لا تتجاوز الكمية المتبقية للإرجاع."); return;
+    }
+    const storageKey = "madarik:order-item-return:" + membership.companyId + ":" + item.id;
+    let saved: { idempotencyKey?: string; quantity?: number; reason?: string } | null = null;
+    try { saved = JSON.parse(localStorage.getItem(storageKey) ?? "null"); } catch { /* Ignore unavailable retry state. */ }
+    const reason = (returnReasons[item.id] ?? "").trim();
+    const samePendingRequest = saved?.quantity === quantity && (saved?.reason ?? "") === reason;
+    const idempotencyKey = samePendingRequest && saved?.idempotencyKey ? saved.idempotencyKey : crypto.randomUUID();
+    try { localStorage.setItem(storageKey, JSON.stringify({ idempotencyKey, quantity, reason })); } catch { /* Database idempotency remains active. */ }
+    setBusyReturnItem(item.id); setError(""); setNotice("");
+    const { data, error: returnError } = await supabase.rpc("record_company_order_item_return", {
+      p_order_item_id: item.id, p_quantity: quantity, p_reason: reason || null, p_idempotency_key: idempotencyKey,
+    });
+    let confirmed = !returnError && Boolean(data);
+    if (returnError || !data) {
+      const { data: retryCheck } = await supabase.from("company_order_item_returns")
+        .select("id,order_id,order_item_id,quantity").eq("idempotency_key", idempotencyKey).maybeSingle();
+      confirmed = retryCheck?.order_id === order.id && retryCheck?.order_item_id === item.id && Number(retryCheck.quantity) === quantity;
+    }
+    if (!confirmed) {
+      setError(returnError ? getArabicErrorMessage(returnError) : "تعذر تأكيد إرجاع الصنف. أعد المحاولة بنفس البيانات.");
+      await load(); setBusyReturnItem(null); return;
+    }
+    await recordAudit(membership.companyId, "إرجاع صنف إلى المخزون", "order", order.id, {
+      order_item_id: item.id, product_id: item.product_id, variant_id: item.variant_id,
+      quantity, reason: reason || null,
+    });
+    try { localStorage.removeItem(storageKey); } catch { /* Ignore unavailable browser storage. */ }
+    setReturnQuantities((current) => ({ ...current, [item.id]: "" }));
+    setReturnReasons((current) => ({ ...current, [item.id]: "" }));
+    setNotice("تم تسجيل إرجاع الصنف وتحديث المخزون إذا كان تتبع مخزونه مفعّلاً.");
+    await load(); setBusyReturnItem(null);
+  }
+
   async function recordOrderPaymentRefund(order: Order, payment: OrderPayment) {
     if (!membership || !canCollectPayments || busyRefundPayment) return;
     const alreadyRefunded = (refundsByOrder[order.id] ?? []).filter((refund) => refund.payment_id === payment.id).reduce((sum, refund) => sum + Number(refund.amount), 0);
@@ -472,6 +529,26 @@ function OrdersPage() {
             <div className="mt-3 space-y-1.5 border-y py-3">
               {orderLines.map((line) => <div key={line.id} className="flex justify-between gap-2 text-xs"><span>{line.product_name} × {Number(line.quantity).toLocaleString("en-US")}</span><span className="font-semibold">{Number(line.line_total).toLocaleString("en-US")}</span></div>)}
             </div>
+            {canCollectPayments && order.inventory_applied_at && order.status === "completed" && orderLines.some((line) => line.product_id) && <div className="mt-2 rounded-lg border border-border/60 p-3">
+              <p className="text-xs font-semibold">إرجاع البضاعة للمخزون</p>
+              <p className="mt-1 text-[11px] text-muted-foreground">يسجل الكمية المستلمة فعلياً، ولا يسمح بإرجاع أكثر من الكمية المباعة.</p>
+              {orderLines.filter((line) => line.product_id).map((line) => {
+                const itemReturns = (returnsByOrder[order.id] ?? []).filter((entry) => entry.order_item_id === line.id);
+                const returned = itemReturns.reduce((sum, entry) => sum + Number(entry.quantity), 0);
+                const returnable = Math.max(0, Number(line.quantity) - returned);
+                return <div key={line.id} className="mt-2 border-t pt-2">
+                  <div className="flex justify-between gap-2 text-xs"><span>{line.product_name}</span><strong>المُرجع {returned} / {line.quantity}</strong></div>
+                  {itemReturns.map((entry) => <p key={entry.id} className="mt-1 text-[10px] text-muted-foreground">{Number(entry.quantity)} وحدة · {new Date(entry.created_at).toLocaleString("ar-IQ")}{entry.reason ? " · " + entry.reason : ""}</p>)}
+                  {returnable > 0 && <form onSubmit={(event) => { event.preventDefault(); void recordOrderItemReturn(order, line); }} className="mt-2 grid grid-cols-2 gap-2">
+                    <input aria-label="كمية الإرجاع" type="number" min="0.001" max={returnable} step="0.001" required value={returnQuantities[line.id] ?? ""} onChange={(event) => setReturnQuantities((current) => ({ ...current, [line.id]: event.target.value }))} placeholder={"كمية حتى " + returnable} className="min-w-0 rounded-lg border bg-background px-2 py-2" />
+                    <input aria-label="سبب إرجاع الصنف" maxLength={300} value={returnReasons[line.id] ?? ""} onChange={(event) => setReturnReasons((current) => ({ ...current, [line.id]: event.target.value }))} placeholder="سبب الإرجاع (اختياري)" className="min-w-0 rounded-lg border bg-background px-2 py-2" />
+                    <button type="submit" disabled={busyReturnItem === line.id} className="col-span-2 rounded-lg border border-primary/40 px-3 py-2 font-semibold text-primary disabled:opacity-50">
+                      {busyReturnItem === line.id ? "جارٍ تسجيل الإرجاع..." : "تسجيل إرجاع الصنف للمخزون"}
+                    </button>
+                  </form>}
+                </div>;
+              })}
+            </div>}
             <div className="mt-3 flex items-center justify-between"><span className="text-xs text-muted-foreground">المجموع</span><strong>{Number(order.total_amount).toLocaleString("en-US")} {order.currency_code}</strong></div>
             <div className="mt-1 flex items-center justify-between"><span className="text-xs text-muted-foreground">الدفع</span><Pill tone={order.payment_status === "paid" ? "success" : "warning"}>{paymentLabel(order.payment_status)}</Pill></div>
             {canCollectPayments && (() => {
