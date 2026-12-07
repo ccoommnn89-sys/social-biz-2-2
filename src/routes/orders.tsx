@@ -395,6 +395,30 @@ function OrdersPage() {
             </div>
             <div className="mt-3 flex items-center justify-between"><span className="text-xs text-muted-foreground">المجموع</span><strong>{Number(order.total_amount).toLocaleString("en-US")} {order.currency_code}</strong></div>
             <div className="mt-1 flex items-center justify-between"><span className="text-xs text-muted-foreground">الدفع</span><Pill tone={order.payment_status === "paid" ? "success" : "warning"}>{paymentLabel(order.payment_status)}</Pill></div>
+            {canCollectPayments && (() => {
+              const orderPayments = paymentsByOrder[order.id] ?? [];
+              const paidAmount = orderPayments.reduce((sum, payment) => sum + Number(payment.amount), 0);
+              const remainingAmount = Math.max(0, Number(order.total_amount) - paidAmount);
+              return <div className="mt-2 rounded-lg bg-secondary/50 p-3 text-xs">
+                <div className="flex justify-between gap-2"><span>المبلغ المحصّل</span><strong>{paidAmount.toLocaleString("en-US")} {order.currency_code}</strong></div>
+                <div className="mt-1 flex justify-between gap-2"><span>المتبقي</span><strong>{remainingAmount.toLocaleString("en-US")} {order.currency_code}</strong></div>
+                {orderPayments.length > 0 && <div className="mt-2 space-y-1 border-t pt-2">
+                  {orderPayments.map((payment) => <div key={payment.id} className="flex justify-between gap-2 text-[11px] text-muted-foreground">
+                    <span>{paymentMethodLabel(payment.payment_method)} · {new Date(payment.created_at).toLocaleString("ar-IQ")}</span>
+                    <span>{Number(payment.amount).toLocaleString("en-US")} {payment.currency_code}</span>
+                  </div>)}
+                </div>}
+                {remainingAmount > 0 && order.status !== "cancelled" && order.payment_status !== "refunded" && <form onSubmit={(event) => { event.preventDefault(); void recordOrderPayment(order); }} className="mt-3 grid grid-cols-2 gap-2">
+                  <input aria-label="مبلغ التحصيل" type="number" min="0.01" max={remainingAmount} step="0.01" required value={paymentAmounts[order.id] ?? ""} onChange={(event) => setPaymentAmounts((current) => ({ ...current, [order.id]: event.target.value }))} placeholder="مبلغ الدفعة" className="min-w-0 rounded-lg border bg-background px-2 py-2" />
+                  <select aria-label="طريقة الدفع" value={paymentMethods[order.id] ?? "cash"} onChange={(event) => setPaymentMethods((current) => ({ ...current, [order.id]: event.target.value }))} className="min-w-0 rounded-lg border bg-background px-2 py-2">
+                    <option value="cash">نقداً</option><option value="card">بطاقة</option><option value="bank_transfer">تحويل مصرفي</option><option value="wallet">محفظة إلكترونية</option><option value="other">أخرى</option>
+                  </select>
+                  <button type="submit" disabled={busyPaymentOrder === order.id} className="col-span-2 rounded-lg bg-primary px-3 py-2 font-semibold text-primary-foreground disabled:opacity-50">
+                    {busyPaymentOrder === order.id ? "جارٍ تسجيل التحصيل..." : "تسجيل دفعة وربطها بالإيرادات"}
+                  </button>
+                </form>}
+              </div>;
+            })()}
             {isRestaurant && <div className="mt-2 rounded-lg bg-secondary/60 px-3 py-2 text-xs">
               <p>الخدمة: {order.fulfillment_type === "dine_in" ? "داخل المطعم" : order.fulfillment_type === "takeaway" ? "سفري / استلام" : "توصيل"}{order.table_label ? " · الطاولة " + order.table_label : ""}</p>
               <p className="mt-1">المطبخ: {order.kitchen_status === "preparing" ? "قيد التحضير" : order.kitchen_status === "ready" ? "جاهز" : order.kitchen_status === "served" ? "تم التقديم" : "بانتظار التحضير"}</p>
@@ -414,12 +438,10 @@ function OrdersPage() {
             {order.notes && <p className="mt-2 text-xs text-muted-foreground">{order.notes}</p>}
             <p className="mt-2 text-[11px] text-muted-foreground">{new Date(order.created_at).toLocaleString("ar-IQ")}</p>
             <div className="mt-3 grid gap-2 sm:grid-cols-2">
-              {(!isOnlineAgent) && <select aria-label="حالة الطلب" value={order.status} onChange={(event) => void updateOrder(order, event.target.value, order.payment_status)} className="rounded-lg border bg-background px-2 py-2 text-xs">
+              {(!isOnlineAgent) && <select aria-label="حالة الطلب" value={order.status} onChange={(event) => void updateOrder(order, event.target.value)} className="rounded-lg border bg-background px-2 py-2 text-xs">
                 {statuses.map(([value,label]) => <option key={value} value={value}>{label}</option>)}
               </select>}
-              {canManage ? <select aria-label="حالة الدفع" value={order.payment_status} onChange={(event) => void updateOrder(order, order.status, event.target.value)} className="rounded-lg border bg-background px-2 py-2 text-xs">
-                {payments.map(([value,label]) => <option key={value} value={value}>{label}</option>)}
-              </select> : <span className="self-center text-xs text-muted-foreground">{order.assigned_to === user?.id ? "مسند إليك" : "للعرض فقط"}</span>}
+              {!canManage && <span className="self-center text-xs text-muted-foreground">{order.assigned_to === user?.id ? "مسند إليك" : "للعرض فقط"}</span>}
             </div>
           </Card>;
         })}
