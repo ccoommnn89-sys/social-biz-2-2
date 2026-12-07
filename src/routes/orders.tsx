@@ -17,6 +17,7 @@ type Product = { id: string; name: string; price: number; currency_code: string;
 type Customer = { id: string; full_name: string; phone: string | null };
 type Member = { user_id: string; role: string; employee_type: "electronic" | "onsite"; display_name: string | null };
 type OrderItem = { id: string; order_id: string; product_name: string; unit_price: number; quantity: number; line_total: number };
+type OrderPayment = { id: string; order_id: string; amount: number; currency_code: string; payment_method: string; created_at: string };
 type Order = {
   id: string; order_number: number; customer_id: string | null; status: string;
   payment_status: string; currency_code: string; total_amount: number;
@@ -33,6 +34,7 @@ const statusLabel = (value: string) => statuses.find((x) => x[0] === value)?.[1]
 const statusTone = (value: string): "primary" | "warning" | "success" | "danger" | "muted" =>
   statuses.find((x) => x[0] === value)?.[2] as "primary" | "warning" | "success" | "danger" | undefined ?? "muted";
 const paymentLabel = (value: string) => payments.find((x) => x[0] === value)?.[1] ?? value;
+const paymentMethodLabel = (value: string) => ({ cash: "نقداً", card: "بطاقة", bank_transfer: "تحويل مصرفي", wallet: "محفظة إلكترونية", other: "أخرى" }[value] ?? value);
 const deliveryStatuses = [["pending", "بانتظار المندوب"], ["assigned", "تم تعيين المندوب"], ["picked_up", "استلم المندوب الطلب"], ["delivered", "تم التسليم"], ["failed", "تعذر التسليم"]] as const;
 const deliveryLabel = (value: string) => deliveryStatuses.find((x) => x[0] === value)?.[1] ?? value;
 
@@ -40,6 +42,7 @@ function OrdersPage() {
   const { membership, user } = useAuth();
   const { role } = useRole();
   const canManage = role === "manager" || role === "supervisor";
+  const canCollectPayments = role === "manager";
   const isOnlineAgent = role === "agent" && membership?.employeeType === "electronic";
   const canCreateOrder = canManage || isOnlineAgent;
   const [orders, setOrders] = useState<Order[]>([]);
@@ -47,6 +50,11 @@ function OrdersPage() {
   const [fulfillmentType, setFulfillmentType] = useState("delivery");
   const [tableLabel, setTableLabel] = useState("");
   const [items, setItems] = useState<OrderItem[]>([]);
+  const [paymentsByOrder, setPaymentsByOrder] = useState<Record<string, OrderPayment[]>>({});
+  const [paymentAmounts, setPaymentAmounts] = useState<Record<string, string>>({});
+  const [paymentMethods, setPaymentMethods] = useState<Record<string, string>>({});
+  const [paymentRequestKeys, setPaymentRequestKeys] = useState<Record<string, string>>({});
+  const [busyPaymentOrder, setBusyPaymentOrder] = useState<string | null>(null);
   const [products, setProducts] = useState<Product[]>([]);
   const [productVariants, setProductVariants] = useState<ProductVariant[]>([]);
   const [isFashion, setIsFashion] = useState(false);
@@ -94,8 +102,20 @@ function OrdersPage() {
       if (itemError) setError(getArabicErrorMessage(itemError));
       else setItems((itemRows ?? []) as OrderItem[]);
     } else setItems([]);
+    if (canCollectPayments && rows.length) {
+      const { data: paymentRows, error: paymentError } = await supabase.from("company_order_payments")
+        .select("id,order_id,amount,currency_code,payment_method,created_at")
+        .eq("company_id", membership.companyId).in("order_id", rows.map((row) => row.id))
+        .order("created_at", { ascending: false });
+      if (paymentError) setError(getArabicErrorMessage(paymentError));
+      else {
+        const grouped: Record<string, OrderPayment[]> = {};
+        for (const payment of (paymentRows ?? []) as OrderPayment[]) (grouped[payment.order_id] ??= []).push(payment);
+        setPaymentsByOrder(grouped);
+      }
+    } else setPaymentsByOrder({});
     setLoading(false);
-  }, [membership, role, user]);
+  }, [membership, role, user, canCollectPayments]);
 
   useEffect(() => { void load(); }, [load]);
   useEffect(() => {
@@ -237,23 +257,46 @@ function OrdersPage() {
     }
   }
 
-  async function updateOrder(order: Order, nextStatus: string, nextPayment: string) {
+  async function updateOrder(order: Order, nextStatus: string) {
     if (!membership) return;
     setError(""); setNotice("");
     const { data, error: updateError } = await supabase.rpc("update_company_order_status", {
-      p_order_id: order.id, p_status: nextStatus, p_payment_status: canManage ? nextPayment : null,
+      p_order_id: order.id, p_status: nextStatus, p_payment_status: null,
     });
     if (updateError) setError(getArabicErrorMessage(updateError));
     else if (!data) setError("تعذر تحديث الطلب أو لا تملك صلاحية الوصول إليه.");
     else {
       await recordAudit(membership.companyId, "تحديث حالة الطلب", "order", order.id, {
-        from_status: order.status, to_status: nextStatus, payment_status: canManage ? nextPayment : order.payment_status,
+        from_status: order.status, to_status: nextStatus,
       });
       setNotice(nextStatus === "completed" ? "اكتمل الطلب وتم تطبيق حركة المخزون مرة واحدة." : "تم تحديث الطلب.");
       await load();
     }
   }
 
+  async function recordOrderPayment(order: Order) {
+    if (!membership || !canCollectPayments || busyPaymentOrder) return;
+    const amount = Number(paymentAmounts[order.id] ?? "");
+    const paid = (paymentsByOrder[order.id] ?? []).reduce((sum, payment) => sum + Number(payment.amount), 0);
+    const remaining = Math.max(0, Number(order.total_amount) - paid);
+    if (!Number.isFinite(amount) || amount <= 0 || amount > remaining) { setError("أدخل مبلغاً صحيحاً لا يتجاوز المبلغ المتبقي."); return; }
+    const idempotencyKey = paymentRequestKeys[order.id] ?? crypto.randomUUID();
+    setPaymentRequestKeys((current) => ({ ...current, [order.id]: idempotencyKey }));
+    setBusyPaymentOrder(order.id); setError(""); setNotice("");
+    const { data, error: paymentError } = await supabase.rpc("record_company_order_payment", {
+      p_order_id: order.id, p_amount: amount, p_payment_method: paymentMethods[order.id] ?? "cash", p_idempotency_key: idempotencyKey,
+    });
+    let confirmed = !paymentError && Boolean(data);
+    if (paymentError || !data) {
+      const { data: retryCheck } = await supabase.from("company_order_payments").select("id").eq("idempotency_key", idempotencyKey).maybeSingle();
+      confirmed = Boolean(retryCheck?.id);
+    }
+    if (!confirmed) { setError(paymentError ? getArabicErrorMessage(paymentError) : "تعذر تأكيد عملية التحصيل. أعد المحاولة بنفس البيانات."); await load(); setBusyPaymentOrder(null); return; }
+    await recordAudit(membership.companyId, "تسجيل تحصيل طلب", "order", order.id, { amount, currency_code: order.currency_code, payment_method: paymentMethods[order.id] ?? "cash" });
+    setPaymentAmounts((current) => ({ ...current, [order.id]: "" }));
+    setPaymentRequestKeys((current) => { const next = { ...current }; delete next[order.id]; return next; });
+    setNotice("تم تسجيل التحصيل وربطه بالإيرادات وتحديث حالة الدفع."); await load(); setBusyPaymentOrder(null);
+  }
   return <Page>
     <PageHeader title="الطلبات والمبيعات" subtitle="إنشاء الطلبات من كتالوج الشركة ومتابعة التجهيز والدفع." />
     {error && <p role="alert" className="rounded-xl bg-destructive/10 px-3 py-2 text-xs text-destructive">{error}</p>}
