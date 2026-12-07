@@ -6,6 +6,7 @@ import { useAuth } from "@/lib/auth";
 import { supabase } from "@/lib/supabase";
 import { recordAudit } from "@/lib/audit";
 import { pageHead } from "@/lib/seo";
+import { playNotificationSound, type NotificationSoundType } from "@/lib/notification-sound";
 
 export const Route = createFileRoute("/notifications")({
   head: () => pageHead("التنبيهات", "تنبيهات المهام والطلبات والرسائل الجديدة."),
@@ -48,15 +49,8 @@ function NotificationsPage() {
       }, () => {
         try {
           const prefs = JSON.parse(localStorage.getItem(`socialbiz.appearance.${user.id}`) ?? "{}");
-          if (prefs.sounds !== false && typeof window.AudioContext !== "undefined") {
-            const context = new window.AudioContext();
-            const oscillator = context.createOscillator();
-            const gain = context.createGain();
-            oscillator.type = "sine"; oscillator.frequency.value = 740;
-            gain.gain.value = 0.045;
-            oscillator.connect(gain); gain.connect(context.destination);
-            oscillator.start(); oscillator.stop(context.currentTime + 0.16);
-            oscillator.onended = () => void context.close();
+          if (prefs.sounds !== false) {
+            playNotificationSound((prefs.soundType ?? "chime") as NotificationSoundType);
           }
         } catch { /* Sound is optional; notification delivery must continue if audio is unavailable. */ }
         void load();
