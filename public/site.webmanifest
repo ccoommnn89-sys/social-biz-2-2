@@ -3,7 +3,7 @@
   "short_name": "مدارك",
   "start_url": "/",
   "display": "standalone",
-  "background_color": "#09142b",
-  "theme_color": "#09142b",
+  "background_color": "#ecfdf5",
+  "theme_color": "#047857",
   "icons": [{ "src": "/madarik-logo.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any maskable" }]
 }
