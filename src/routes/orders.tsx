@@ -51,6 +51,9 @@ function OrdersPage() {
   const [customers, setCustomers] = useState<Customer[]>([]);
   const [members, setMembers] = useState<Member[]>([]);
   const [customerId, setCustomerId] = useState("");
+  const [customerName, setCustomerName] = useState("");
+  const [customerPhone, setCustomerPhone] = useState("");
+  const [deliveryAddress, setDeliveryAddress] = useState("");
   const [assignedTo, setAssignedTo] = useState("");
   const [currency, setCurrency] = useState("IQD");
   const [notes, setNotes] = useState("");
@@ -148,13 +151,16 @@ function OrdersPage() {
     if (!cleanItems.length) { setError("أضف منتجاً واحداً على الأقل وحدد الكمية."); return; }
     if (cleanItems.some((item) => !Number.isFinite(item.quantity) || item.quantity <= 0)) { setError("تأكد من كميات المنتجات."); return; }
     setBusy(true); setError(""); setNotice("");
-    const { data, error: createError } = await supabase.rpc("create_company_order", {
+    const { data, error: createError } = await supabase.rpc("create_company_order_with_delivery", {
       p_company_id: membership.companyId,
       p_customer_id: customerId || null,
       p_currency_code: currency,
       p_notes: notes.trim() || null,
       p_items: cleanItems,
       p_assigned_to: assignedTo || null,
+      p_customer_name: customerName.trim() || null,
+      p_customer_phone: customerPhone.trim() || null,
+      p_delivery_address: deliveryAddress.trim() || null,
     });
     if (createError) setError(getArabicErrorMessage(createError));
     else {
@@ -170,7 +176,7 @@ function OrdersPage() {
         customer_id: customerId || null, item_count: cleanItems.length, currency,
         fulfillment_type: isRestaurant ? fulfillmentType : null,
       });
-      setCustomerId(""); setAssignedTo(""); setNotes(""); setDraftItems([{ product_id: "", variant_id: "", quantity: "1" }]);
+      setCustomerId(""); setCustomerName(""); setCustomerPhone(""); setDeliveryAddress(""); setAssignedTo(""); setNotes(""); setDraftItems([{ product_id: "", variant_id: "", quantity: "1" }]);
       setFulfillmentType("delivery"); setTableLabel("");
       if (serviceDetailsSaved) setNotice("تم إنشاء الطلب وحفظ تفاصيله وحساب مجموعه تلقائياً.");
       await load();
@@ -262,6 +268,9 @@ function OrdersPage() {
             <option value="">طلب بدون ربط زبون</option>
             {customers.map((customer) => <option key={customer.id} value={customer.id}>{customer.full_name}{customer.phone ? " — " + customer.phone : ""}</option>)}
           </select>
+          <input maxLength={120} value={customerName} onChange={(event) => setCustomerName(event.target.value)} placeholder="اسم الزبون (اختياري إذا اخترت زبوناً)" className="rounded-xl border bg-background px-3 py-3 text-sm" />
+          <input maxLength={40} inputMode="tel" value={customerPhone} onChange={(event) => setCustomerPhone(event.target.value)} placeholder="رقم هاتف الزبون" className="rounded-xl border bg-background px-3 py-3 text-sm" />
+          <input maxLength={500} value={deliveryAddress} onChange={(event) => setDeliveryAddress(event.target.value)} placeholder="عنوان التوصيل" className="rounded-xl border bg-background px-3 py-3 text-sm sm:col-span-2" />
           <select value={assignedTo} onChange={(event) => setAssignedTo(event.target.value)} className="rounded-xl border bg-background px-3 py-3 text-sm">
             <option value="">بدون إسناد لموظف</option>
             {members.map((member) => <option key={member.user_id} value={member.user_id}>{member.display_name || member.user_id.slice(0, 8)} — {member.role === "manager" ? "مدير" : member.role === "supervisor" ? "مشرف" : "موظف"}</option>)}
