@@ -123,7 +123,7 @@ function Dashboard(){
    <SectionTitle title="مركز المساعدة" hint="خطوات سريعة للبدء"/>
    <div className="grid gap-3 sm:grid-cols-2">
     <Card className="flex flex-col gap-2 border-border/70 p-4 shadow-sm transition-all duration-200 hover:-translate-y-0.5 hover:border-primary/30 hover:shadow-md"><p className="text-sm font-bold">جهز قنوات التواصل</p><p className="text-xs leading-6 text-muted-foreground">اربط حسابات الشركة من صفحة الربط حتى تتمكن من إدارة الرسائل والقنوات المتاحة.</p><Link to="/integrations" className="mt-1 text-xs font-bold text-primary">إعداد الربط ←</Link></Card>
-    <Card className="flex flex-col gap-2 p-4"><p className="text-sm font-bold">نظم منتجاتك وخدماتك</p><p className="text-xs leading-6 text-muted-foreground">أضف المنتجات والأسعار والأسئلة الشائعة حتى تكون معلومات فريقك مرتبة بمكان واحد.</p><Link to="/knowledge" className="mt-1 text-xs font-bold text-primary">إدارة المعلومات ←</Link></Card>
+    <Card className="flex flex-col gap-2 p-4"><p className="text-sm font-bold">نظم منتجاتك وخدماتك</p><p className="text-xs leading-6 text-muted-foreground">أضف المنتجات والأسعار والأسئلة الشائعة حتى تكون معلومات فريقك مرتبة بمكان واحد.</p><Link to="/knowledge" className="mt-2 inline-flex min-h-11 w-full items-center justify-center rounded-xl bg-primary px-4 py-3 text-sm font-bold text-primary-foreground shadow-sm transition-colors hover:bg-primary/90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2">إدارة المعلومات ←</Link></Card>
    </div>
   </section>
  </Page>;
