@@ -95,7 +95,8 @@ function sumMoney<T extends { amount: number; currency_code: string }>(rows: T[]
 function formatMoney(value: number, currency: "IQD" | "USD") {
   return `${value.toLocaleString("en-US", { maximumFractionDigits: 2 })} ${currency}`;
 }
-function MoneyLines({ values }: { values: { IQD: number; USD: number } }) {
+function MoneyLines({ values, loading = false }: { values: { IQD: number; USD: number }; loading?: boolean }) {
+  if (loading) return <p className="mt-2 text-sm text-muted-foreground">جارٍ الحساب...</p>;
   return (
     <div className="mt-2 flex flex-wrap gap-x-4 gap-y-1 text-sm font-bold tabular-nums">
       <span>{formatMoney(values.IQD, "IQD")}</span>
@@ -120,6 +121,7 @@ function ReportsPage() {
     if (!membership) return;
     setLoading(true);
     setError("");
+    if (isManager) setBusiness(null);
 
     const { data: conversationRows, error: conversationError } = await supabase
       .from("conversations")
@@ -280,31 +282,31 @@ function ReportsPage() {
           <Card className="space-y-3">
             <div>
               <p className="text-sm font-semibold">قيمة الطلبات غير الملغاة</p>
-              <MoneyLines values={orderedValue} />
+              <MoneyLines values={orderedValue} loading={loading} />
               <p className="mt-1 text-[11px] text-muted-foreground">قيمة الطلبات المسجلة، وليست بالضرورة مبالغ مستلمة.</p>
             </div>
             <div className="border-t border-border pt-3">
               <p className="text-sm font-semibold">المبالغ المحصّلة فعلياً</p>
-              <MoneyLines values={collected} />
+              <MoneyLines values={collected} loading={loading} />
             </div>
             <div className="border-t border-border pt-3">
               <p className="text-sm font-semibold">المبالغ المسترجعة</p>
-              <MoneyLines values={refunded} />
+              <MoneyLines values={refunded} loading={loading} />
             </div>
             <div className="border-t border-border pt-3">
               <p className="text-sm font-semibold">المصروفات المسجلة</p>
-              <MoneyLines values={expenses} />
+              <MoneyLines values={expenses} loading={loading} />
               <p className="mt-1 text-[11px] text-muted-foreground">لا تشمل استرجاعات الطلبات حتى لا تُحسب مرتين.</p>
             </div>
             <div className="border-t border-border pt-3">
               <p className="text-sm font-semibold">صافي التحصيل بعد الاسترجاعات والمصروفات</p>
-              <MoneyLines values={netCash} />
+              <MoneyLines values={netCash} loading={loading} />
               <p className="mt-1 text-[11px] text-muted-foreground">مؤشر تدفق نقدي، وليس صافي ربح محاسبي.</p>
             </div>
             {(otherIncome.IQD > 0 || otherIncome.USD > 0) && (
               <div className="border-t border-border pt-3">
                 <p className="text-sm font-semibold">إيرادات أخرى مسجلة</p>
-                <MoneyLines values={otherIncome} />
+                <MoneyLines values={otherIncome} loading={loading} />
               </div>
             )}
           </Card>
