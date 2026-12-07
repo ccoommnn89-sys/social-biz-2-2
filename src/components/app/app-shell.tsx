@@ -103,10 +103,10 @@ function Sidebar({ onNavigate, logoUrl }: { onNavigate?: () => void; logoUrl?: s
       <div className="min-w-0 leading-tight"><p className="text-sm font-extrabold">مدارك</p><p dir="ltr" className="mt-1 text-[10px] font-bold tracking-wider text-muted-foreground">MADARIK</p></div>
     </div>
     <nav className="mt-8 space-y-6">{visibleGroups.map((g) => <div key={g.label}>
-      <p className="px-3 pb-2 text-[10px] font-bold tracking-wide text-sidebar-foreground/55">{t(g.label)}</p>
+      <p className="px-3 pb-2 text-xs font-bold tracking-wide text-sidebar-foreground/65">{t(g.label)}</p>
       <ul className="space-y-1">{g.items.map((it) => {
         const locked = it.managerOnly && role === "agent";
-        return <li key={it.to}><Link to={it.to} onClick={onNavigate} activeOptions={{ exact: it.to === "/" }} className="group flex items-center gap-3 rounded-xl border border-transparent px-3 py-2.5 text-sm text-sidebar-foreground/80 transition-all duration-200 hover:border-white/5 hover:bg-sidebar-accent hover:text-sidebar-foreground" activeProps={{ className: "border-sidebar-primary/20 bg-sidebar-accent font-bold text-sidebar-accent-foreground shadow-sm shadow-black/10" }}>
+        return <li key={it.to}><Link to={it.to} onClick={onNavigate} activeOptions={{ exact: it.to === "/" }} className="group flex items-center gap-3 rounded-xl border border-transparent px-3 py-3 text-base font-semibold text-sidebar-foreground/90 transition-all duration-200 hover:border-white/5 hover:bg-sidebar-accent hover:text-sidebar-foreground" activeProps={{ className: "border-sidebar-primary/20 bg-sidebar-accent font-bold text-sidebar-accent-foreground shadow-sm shadow-black/10" }}>
           <it.icon className="size-4 shrink-0 opacity-80 transition-transform group-hover:scale-110"/><span className="min-w-0 flex-1 truncate">{t(activityLabels[primaryCategory]?.[it.to] ?? it.label)}</span>{locked&&<span className="text-[10px] text-muted-foreground">للمدير</span>}
         </Link>{it.to === "/settings" && <div className="px-3 py-1"><LanguageSwitcher /></div>}</li>;
       })}</ul>
@@ -139,7 +139,7 @@ function BottomNavigation({ path, onMenuClick }: { path: string; onMenuClick: ()
   return (
     <nav aria-label="التنقل الرئيسي" className="fixed inset-x-0 bottom-0 z-30 border-t border-border bg-background/95 px-2 pt-2 shadow-[0_-8px_24px_-18px_rgba(0,0,0,0.25)] backdrop-blur-lg pb-[max(env(safe-area-inset-bottom),0.5rem)] lg:hidden">
       <div className="mx-auto grid max-w-xl grid-cols-7 items-end gap-0.5">
-        <button type="button" onClick={onMenuClick} aria-label="فتح القائمة" className="flex min-h-[3.5rem] flex-col items-center justify-center gap-1 rounded-xl text-[10px] font-semibold text-muted-foreground transition-colors hover:text-primary">
+        <button type="button" onClick={onMenuClick} aria-label="فتح القائمة" className="flex min-h-[3.5rem] flex-col items-center justify-center gap-1 rounded-xl text-xs font-bold text-muted-foreground transition-colors hover:text-primary">
           <Menu className="size-5" strokeWidth={2.2} />
           <span>القائمة</span>
         </button>
@@ -148,8 +148,8 @@ function BottomNavigation({ path, onMenuClick }: { path: string; onMenuClick: ()
           return (
             <Link key={item.to} to={item.to} aria-current={item.active ? "page" : undefined}
               className={item.featured
-                ? "relative -mt-7 flex min-h-[4.5rem] flex-col items-center justify-end gap-1 text-[10px] font-bold text-primary"
-                : `flex min-h-[3.5rem] flex-col items-center justify-center gap-1 rounded-xl text-[10px] font-semibold transition-colors ${item.active || ("purple" in item && item.purple) ? "text-primary" : "text-muted-foreground"}`}>
+                ? "relative -mt-7 flex min-h-[4.5rem] flex-col items-center justify-end gap-1 text-xs font-extrabold text-primary"
+                : `flex min-h-[3.5rem] flex-col items-center justify-center gap-1 rounded-xl text-xs font-bold transition-colors ${item.active || ("purple" in item && item.purple) ? "text-primary" : "text-muted-foreground"}`}>
               <span className={item.featured
                 ? `grid size-[3.65rem] place-items-center rounded-full border-[5px] border-background shadow-lg ${item.active ? "bg-primary text-primary-foreground" : "bg-primary/10 text-primary"}`
                 : ""}>
