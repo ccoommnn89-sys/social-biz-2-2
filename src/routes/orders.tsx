@@ -148,7 +148,7 @@ function OrdersPage() {
             for (const itemReturn of (returnRows ?? []) as OrderItemReturn[]) (returnGroups[itemReturn.order_id] ??= []).push(itemReturn);
             setReturnsByOrder(returnGroups);
           }
-        }
+        } else setReturnsByOrder({});
         const { data: refundRows, error: refundError } = await supabase.from("company_order_payment_refunds")
           .select("id,order_id,payment_id,amount,currency_code,refund_method,reason,created_at")
           .eq("company_id", membership.companyId).in("order_id", rows.map((row) => row.id))
