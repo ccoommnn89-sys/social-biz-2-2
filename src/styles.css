@@ -231,7 +231,7 @@
 }
 
 @media (max-width: 639px) {
-  main { overflow-wrap: anywhere; padding-bottom: calc(9rem + env(safe-area-inset-bottom)); }
+  main { overflow-wrap: anywhere; padding-bottom: calc(8rem + env(safe-area-inset-bottom)); }
   main :where(input, select, textarea) { max-width: 100%; }
   main :where(table) { display: block; max-width: 100%; overflow-x: auto; }
   main :where(.rounded-2xl, .rounded-xl) { scroll-margin-top: 5rem; }
