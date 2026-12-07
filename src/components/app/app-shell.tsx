@@ -59,7 +59,7 @@ function BaghdadDateTime() {
   if (!now) return <div className="w-[5.8rem] shrink-0 text-left" aria-hidden="true" />;
   const weekday = new Intl.DateTimeFormat("ar-IQ", { timeZone: "Asia/Baghdad", weekday: "long" }).format(now);
   const date = new Intl.DateTimeFormat("ar-IQ", { timeZone: "Asia/Baghdad", day: "numeric", month: "long", year: "numeric" }).format(now);
-  const time = new Intl.DateTimeFormat("ar-IQ", { timeZone: "Asia/Baghdad", hour: "2-digit", minute: "2-digit", hourCycle: "h23" }).format(now);
+  const time = new Intl.DateTimeFormat("ar-IQ", { timeZone: "Asia/Baghdad", hour: "numeric", minute: "numeric", hourCycle: "h12" }).format(now);
   return <div dir="rtl" className="min-w-[7.5rem] shrink-0 rounded-xl bg-sidebar-accent/60 px-3 py-2 text-center font-sans leading-snug">
     <p className="text-sm font-extrabold text-sidebar-foreground">{weekday}</p>
     <p className="mt-1 text-sm font-extrabold text-sidebar-foreground">{date}</p>
