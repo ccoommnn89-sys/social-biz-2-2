@@ -11,7 +11,6 @@ type AuthContextValue = {
   switchWorkspace: (companyId: string) => void;
   loading: boolean;
   signIn: (email: string, password: string, expectedRole: WorkspaceMembership["role"], expectedEmployeeType?: "electronic" | "onsite") => Promise<void>;
-  signInWithPasskey: (expectedRole: WorkspaceMembership["role"]) => Promise<void>;
   signUp: (name: string, email: string, password: string, companyName: string, businessCategory?: string, subtype?: string, customActivityName?: string) => Promise<boolean>;
   createWorkspace: (name: string, businessCategory?: string, subtype?: string, customActivityName?: string) => Promise<void>;
   signOut: () => Promise<void>;
@@ -160,22 +159,6 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     window.localStorage.setItem("socialbiz.activeCompanyId", selected.companyId);
   }, [refreshMembership]);
 
-  const signInWithPasskey = useCallback(async (expectedRole: WorkspaceMembership["role"]) => {
-    const { data, error } = await supabase.auth.signInWithPasskey();
-    if (error) throw error;
-    setSession(data.session);
-    if (!data.user) throw new Error("تعذر التحقق من البصمة");
-    const available = await refreshMembership(data.user.id);
-    const selected = available.find((item) => item.role === expectedRole);
-    if (!selected) {
-      await supabase.auth.signOut();
-      setSession(null); setMembership(null); setWorkspaces([]);
-      throw new Error("نوع الدخول لا يطابق صلاحية حسابك.");
-    }
-    setMembership(selected);
-    window.localStorage.setItem("socialbiz.activeCompanyId", selected.companyId);
-  }, [refreshMembership]);
-
   const signUp = useCallback(async (name: string, email: string, password: string, companyName: string, businessCategory = "food_restaurants", subtype?: string, customActivityName?: string) => {
     window.localStorage.setItem("socialbiz.pendingCompanyName", companyName.trim());
     const { data, error } = await supabase.auth.signUp({
@@ -201,7 +184,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     window.localStorage.removeItem("socialbiz.activeCompanyId");
   }, []);
 
-  return <AuthContext.Provider value={{ session, user: session?.user ?? null, membership, workspaces, switchWorkspace, loading, signIn, signInWithPasskey, signUp, createWorkspace, signOut }}>{children}</AuthContext.Provider>;
+  return <AuthContext.Provider value={{ session, user: session?.user ?? null, membership, workspaces, switchWorkspace, loading, signIn, signUp, createWorkspace, signOut }}>{children}</AuthContext.Provider>;
 }
 
 export function useAuth() {
