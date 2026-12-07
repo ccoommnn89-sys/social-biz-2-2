@@ -7,6 +7,7 @@
     "nodejs_compat"
   ],
   "upload_source_maps": true,
+  "workers_dev": true,
   "previews": {},
   "account_id": "d34930ec6b420f1d0d9ea1bd0c4b1583"
 }
