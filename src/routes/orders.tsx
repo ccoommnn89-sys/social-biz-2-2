@@ -103,6 +103,20 @@ function OrdersPage() {
       else setItems((itemRows ?? []) as OrderItem[]);
     } else setItems([]);
     if (canCollectPayments && rows.length) {
+      const restoredKeys: Record<string, string> = {};
+      const restoredAmounts: Record<string, string> = {};
+      const restoredMethods: Record<string, string> = {};
+      for (const row of rows) {
+        try {
+          const saved = JSON.parse(localStorage.getItem("madarik:order-payment:" + membership.companyId + ":" + row.id) ?? "null");
+          if (saved?.idempotencyKey) restoredKeys[row.id] = saved.idempotencyKey;
+          if (saved?.amount) restoredAmounts[row.id] = String(saved.amount);
+          if (saved?.paymentMethod) restoredMethods[row.id] = saved.paymentMethod;
+        } catch { /* Ignore unavailable or malformed local retry state. */ }
+      }
+      setPaymentRequestKeys((current) => ({ ...current, ...restoredKeys }));
+      setPaymentAmounts((current) => ({ ...current, ...restoredAmounts }));
+      setPaymentMethods((current) => ({ ...current, ...restoredMethods }));
       const { data: paymentRows, error: paymentError } = await supabase.from("company_order_payments")
         .select("id,order_id,amount,currency_code,payment_method,created_at")
         .eq("company_id", membership.companyId).in("order_id", rows.map((row) => row.id))
@@ -280,19 +294,32 @@ function OrdersPage() {
     const paid = (paymentsByOrder[order.id] ?? []).reduce((sum, payment) => sum + Number(payment.amount), 0);
     const remaining = Math.max(0, Number(order.total_amount) - paid);
     if (!Number.isFinite(amount) || amount <= 0 || amount > remaining) { setError("أدخل مبلغاً صحيحاً لا يتجاوز المبلغ المتبقي."); return; }
-    const idempotencyKey = paymentRequestKeys[order.id] ?? crypto.randomUUID();
+    const storageKey = "madarik:order-payment:" + membership.companyId + ":" + order.id;
+    let savedKey = "";
+    try { savedKey = JSON.parse(localStorage.getItem(storageKey) ?? "null")?.idempotencyKey ?? ""; } catch { /* Ignore unavailable retry state. */ }
+    const paymentMethod = paymentMethods[order.id] ?? "cash";
+    const idempotencyKey = paymentRequestKeys[order.id] ?? savedKey ?? crypto.randomUUID();
     setPaymentRequestKeys((current) => ({ ...current, [order.id]: idempotencyKey }));
+    try { localStorage.setItem(storageKey, JSON.stringify({ idempotencyKey, amount, paymentMethod })); } catch { /* Database idempotency remains active for this session. */ }
     setBusyPaymentOrder(order.id); setError(""); setNotice("");
     const { data, error: paymentError } = await supabase.rpc("record_company_order_payment", {
-      p_order_id: order.id, p_amount: amount, p_payment_method: paymentMethods[order.id] ?? "cash", p_idempotency_key: idempotencyKey,
+      p_order_id: order.id, p_amount: amount, p_payment_method: paymentMethod, p_idempotency_key: idempotencyKey,
     });
     let confirmed = !paymentError && Boolean(data);
+    let confirmedAmount = amount;
+    let confirmedMethod = paymentMethod;
     if (paymentError || !data) {
-      const { data: retryCheck } = await supabase.from("company_order_payments").select("id").eq("idempotency_key", idempotencyKey).maybeSingle();
-      confirmed = Boolean(retryCheck?.id);
+      const { data: retryCheck } = await supabase.from("company_order_payments")
+        .select("id,order_id,amount,payment_method").eq("idempotency_key", idempotencyKey).maybeSingle();
+      confirmed = retryCheck?.order_id === order.id;
+      if (confirmed) {
+        confirmedAmount = Number(retryCheck.amount);
+        confirmedMethod = retryCheck.payment_method;
+      }
     }
     if (!confirmed) { setError(paymentError ? getArabicErrorMessage(paymentError) : "تعذر تأكيد عملية التحصيل. أعد المحاولة بنفس البيانات."); await load(); setBusyPaymentOrder(null); return; }
-    await recordAudit(membership.companyId, "تسجيل تحصيل طلب", "order", order.id, { amount, currency_code: order.currency_code, payment_method: paymentMethods[order.id] ?? "cash" });
+    await recordAudit(membership.companyId, "تسجيل تحصيل طلب", "order", order.id, { amount: confirmedAmount, currency_code: order.currency_code, payment_method: confirmedMethod });
+    try { localStorage.removeItem(storageKey); } catch { /* Ignore unavailable browser storage. */ }
     setPaymentAmounts((current) => ({ ...current, [order.id]: "" }));
     setPaymentRequestKeys((current) => { const next = { ...current }; delete next[order.id]; return next; });
     setNotice("تم تسجيل التحصيل وربطه بالإيرادات وتحديث حالة الدفع."); await load(); setBusyPaymentOrder(null);
