@@ -1,4 +1,4 @@
-name: Build and deploy BIZORA to Cloudflare Workers
+name: Build and deploy MADARIK to Cloudflare Workers
 
 on:
   push:
