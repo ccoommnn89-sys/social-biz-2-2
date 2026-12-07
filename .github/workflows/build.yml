@@ -1,4 +1,4 @@
-name: Verify Netlify build
+name: Verify MADARIK tests and production build
 
 on:
   push:
