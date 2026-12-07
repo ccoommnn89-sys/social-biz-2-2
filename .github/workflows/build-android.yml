@@ -117,7 +117,7 @@ jobs:
           <resources>
               <style name="AppTheme" parent="@android:style/Theme.Material.Light.NoActionBar">
                   <item name="android:fontFamily">sans</item>
-                  <item name="android:colorAccent">#2563EB</item>
+                  <item name="android:colorAccent">#047857</item>
               </style>
           </resources>
           EOF
