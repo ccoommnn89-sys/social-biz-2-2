@@ -20,7 +20,7 @@ type OrderItem = { id: string; order_id: string; product_name: string; unit_pric
 type Order = {
   id: string; order_number: number; customer_id: string | null; status: string;
   payment_status: string; currency_code: string; total_amount: number;
-  notes: string | null; assigned_to: string | null; created_by: string; customer_name: string | null; customer_phone: string | null; delivery_address: string | null; fulfillment_type: string; delivery_status: string; table_label: string | null; kitchen_status: string; created_at: string;
+  notes: string | null; assigned_to: string | null; created_by: string; customer_name: string | null; customer_phone: string | null; delivery_address: string | null; fulfillment_type: string; delivery_status: string; inventory_applied_at: string | null; table_label: string | null; kitchen_status: string; created_at: string;
 };
 type ProductVariant = { id: string; product_id: string; sku: string | null; size_label: string | null; color_label: string | null; price: number; stock_quantity: number; is_active: boolean };
 type DraftItem = { product_id: string; variant_id: string; quantity: string };
@@ -80,7 +80,7 @@ function OrdersPage() {
     setIsRestaurant((businessUnits ?? []).some((unit) => unit.category_code === "food_restaurants"));
     setIsFashion((businessUnits ?? []).some((unit) => unit.category_code === "fashion"));
     let query = supabase.from("orders")
-      .select("id,order_number,customer_id,status,payment_status,currency_code,total_amount,notes,assigned_to,created_by,customer_name,customer_phone,delivery_address,fulfillment_type,delivery_status,table_label,kitchen_status,created_at")
+      .select("id,order_number,customer_id,status,payment_status,currency_code,total_amount,notes,assigned_to,created_by,customer_name,customer_phone,delivery_address,fulfillment_type,delivery_status,inventory_applied_at,table_label,kitchen_status,created_at")
       .eq("company_id", membership.companyId).order("created_at", { ascending: false }).limit(250);
     if (role === "agent" && user) query = query.eq(membership.employeeType === "electronic" ? "created_by" : "assigned_to", user.id);
     const { data, error: fetchError } = await query;
@@ -249,7 +249,7 @@ function OrdersPage() {
       await recordAudit(membership.companyId, "تحديث حالة الطلب", "order", order.id, {
         from_status: order.status, to_status: nextStatus, payment_status: canManage ? nextPayment : order.payment_status,
       });
-      setNotice("تم تحديث الطلب.");
+      setNotice(nextStatus === "completed" ? "اكتمل الطلب وتم تطبيق حركة المخزون مرة واحدة." : "تم تحديث الطلب.");
       await load();
     }
   }
@@ -367,6 +367,7 @@ function OrdersPage() {
                 {deliveryStatuses.map(([value,label]) => <option key={value} value={value}>{label}</option>)}
               </select>}
             </div>}
+            {order.inventory_applied_at && <p className="mt-2 text-xs font-medium text-success">تم تحديث المخزون عند إكمال الطلب · {new Date(order.inventory_applied_at).toLocaleString("ar-IQ")}</p>}
             {order.notes && <p className="mt-2 text-xs text-muted-foreground">{order.notes}</p>}
             <p className="mt-2 text-[11px] text-muted-foreground">{new Date(order.created_at).toLocaleString("ar-IQ")}</p>
             <div className="mt-3 grid gap-2 sm:grid-cols-2">
