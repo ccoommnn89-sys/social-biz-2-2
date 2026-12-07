@@ -20,7 +20,7 @@ type OrderItem = { id: string; order_id: string; product_name: string; unit_pric
 type Order = {
   id: string; order_number: number; customer_id: string | null; status: string;
   payment_status: string; currency_code: string; total_amount: number;
-  notes: string | null; assigned_to: string | null; created_by: string; customer_name: string | null; customer_phone: string | null; delivery_address: string | null; fulfillment_type: string; table_label: string | null; kitchen_status: string; created_at: string;
+  notes: string | null; assigned_to: string | null; created_by: string; customer_name: string | null; customer_phone: string | null; delivery_address: string | null; fulfillment_type: string; delivery_status: string; table_label: string | null; kitchen_status: string; created_at: string;
 };
 type ProductVariant = { id: string; product_id: string; sku: string | null; size_label: string | null; color_label: string | null; price: number; stock_quantity: number; is_active: boolean };
 type DraftItem = { product_id: string; variant_id: string; quantity: string };
@@ -33,6 +33,8 @@ const statusLabel = (value: string) => statuses.find((x) => x[0] === value)?.[1]
 const statusTone = (value: string): "primary" | "warning" | "success" | "danger" | "muted" =>
   statuses.find((x) => x[0] === value)?.[2] as "primary" | "warning" | "success" | "danger" | undefined ?? "muted";
 const paymentLabel = (value: string) => payments.find((x) => x[0] === value)?.[1] ?? value;
+const deliveryStatuses = [["pending", "بانتظار المندوب"], ["assigned", "تم تعيين المندوب"], ["picked_up", "استلم المندوب الطلب"], ["delivered", "تم التسليم"], ["failed", "تعذر التسليم"]] as const;
+const deliveryLabel = (value: string) => deliveryStatuses.find((x) => x[0] === value)?.[1] ?? value;
 
 function OrdersPage() {
   const { membership, user } = useAuth();
@@ -78,7 +80,7 @@ function OrdersPage() {
     setIsRestaurant((businessUnits ?? []).some((unit) => unit.category_code === "food_restaurants"));
     setIsFashion((businessUnits ?? []).some((unit) => unit.category_code === "fashion"));
     let query = supabase.from("orders")
-      .select("id,order_number,customer_id,status,payment_status,currency_code,total_amount,notes,assigned_to,created_by,customer_name,customer_phone,delivery_address,fulfillment_type,table_label,kitchen_status,created_at")
+      .select("id,order_number,customer_id,status,payment_status,currency_code,total_amount,notes,assigned_to,created_by,customer_name,customer_phone,delivery_address,fulfillment_type,delivery_status,table_label,kitchen_status,created_at")
       .eq("company_id", membership.companyId).order("created_at", { ascending: false }).limit(250);
     if (role === "agent" && user) query = query.eq(membership.employeeType === "electronic" ? "created_by" : "assigned_to", user.id);
     const { data, error: fetchError } = await query;
@@ -218,6 +220,23 @@ function OrdersPage() {
     else { setNotice("تم تحديث حالة تجهيز الطلب."); await load(); }
   }
 
+  async function updateDeliveryStatus(order: Order, nextStatus: string) {
+    if (!membership) return;
+    setError(""); setNotice("");
+    const { data, error: updateError } = await supabase.rpc("update_company_order_delivery_status", {
+      p_order_id: order.id, p_delivery_status: nextStatus,
+    });
+    if (updateError) setError(getArabicErrorMessage(updateError));
+    else if (!data) setError("تعذر تحديث حالة التوصيل.");
+    else {
+      await recordAudit(membership.companyId, "تحديث حالة توصيل الطلب", "order", order.id, {
+        from_status: order.delivery_status, to_status: nextStatus,
+      });
+      setNotice("تم تحديث حالة التوصيل.");
+      await load();
+    }
+  }
+
   async function updateOrder(order: Order, nextStatus: string, nextPayment: string) {
     if (!membership) return;
     setError(""); setNotice("");
@@ -342,6 +361,12 @@ function OrdersPage() {
             </div>}
             {order.customer_phone && <p className="mt-1 text-xs text-muted-foreground">الهاتف: {order.customer_phone}</p>}
             {order.delivery_address && <p className="mt-1 text-xs text-muted-foreground">العنوان: {order.delivery_address}</p>}
+            {order.fulfillment_type === "delivery" && <div className="mt-2 rounded-lg bg-secondary/60 px-3 py-2 text-xs">
+              <div className="flex items-center justify-between gap-2"><span className="font-semibold">حالة التوصيل</span><Pill tone={order.delivery_status === "delivered" ? "success" : order.delivery_status === "failed" ? "danger" : "warning"}>{deliveryLabel(order.delivery_status)}</Pill></div>
+              {(canManage || order.assigned_to === user?.id) && <select aria-label="حالة التوصيل" value={order.delivery_status} onChange={(event) => void updateDeliveryStatus(order, event.target.value)} className="mt-2 w-full rounded-lg border bg-background px-2 py-2">
+                {deliveryStatuses.map(([value,label]) => <option key={value} value={value}>{label}</option>)}
+              </select>}
+            </div>}
             {order.notes && <p className="mt-2 text-xs text-muted-foreground">{order.notes}</p>}
             <p className="mt-2 text-[11px] text-muted-foreground">{new Date(order.created_at).toLocaleString("ar-IQ")}</p>
             <div className="mt-3 grid gap-2 sm:grid-cols-2">
