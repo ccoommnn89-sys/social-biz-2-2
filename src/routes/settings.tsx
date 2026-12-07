@@ -14,8 +14,37 @@ export const Route = createFileRoute("/settings")({
 });
 
 type Settings = { ai_enabled: boolean; auto_close_hours: number; complaint_alerts: boolean; response_tone: "friendly"|"formal"|"iraqi"|"concise" };
-type Appearance = { fontSize: number; primary: string; background: string; logoUrl: string; sounds: boolean };
-const defaultAppearance: Appearance = { fontSize: 16, primary: "#6d28d9", background: "#fafafa", logoUrl: "", sounds: true };
+type Appearance = { fontSize: number; palette: string; logoUrl: string; sounds: boolean };
+const palettes = [
+  { id: "green", label: "أخضر مدارك", swatch: "#24966b", primary: "oklch(0.58 0.16 155)", background: "oklch(0.985 0.012 155)" },
+  { id: "blue", label: "أزرق", swatch: "#3478c8", primary: "oklch(0.56 0.16 255)", background: "oklch(0.985 0.012 255)" },
+  { id: "purple", label: "بنفسجي", swatch: "#8055b8", primary: "oklch(0.56 0.16 295)", background: "oklch(0.985 0.012 295)" },
+  { id: "cyan", label: "سماوي", swatch: "#168eae", primary: "oklch(0.58 0.13 220)", background: "oklch(0.985 0.012 220)" },
+  { id: "teal", label: "تركوازي", swatch: "#168f91", primary: "oklch(0.57 0.13 190)", background: "oklch(0.985 0.012 190)" },
+  { id: "orange", label: "برتقالي", swatch: "#c87528", primary: "oklch(0.62 0.16 55)", background: "oklch(0.99 0.012 75)" },
+  { id: "red", label: "أحمر", swatch: "#c94d4d", primary: "oklch(0.57 0.18 25)", background: "oklch(0.99 0.012 25)" },
+  { id: "pink", label: "وردي", swatch: "#c65389", primary: "oklch(0.59 0.16 350)", background: "oklch(0.99 0.012 350)" },
+  { id: "gold", label: "ذهبي", swatch: "#a88927", primary: "oklch(0.62 0.13 85)", background: "oklch(0.99 0.012 85)" },
+  { id: "gray", label: "رمادي", swatch: "#64748b", primary: "oklch(0.52 0.035 255)", background: "oklch(0.985 0.006 255)" },
+] as const;
+const defaultAppearance: Appearance = { fontSize: 16, palette: "green", logoUrl: "", sounds: true };
+
+function applyPalette(paletteId: string) {
+  const palette = palettes.find((item) => item.id === paletteId) ?? palettes[0];
+  const root = document.documentElement.style;
+  root.setProperty("--primary", palette.primary);
+  root.setProperty("--background", palette.background);
+  root.setProperty("--ring", palette.primary);
+  root.setProperty("--sidebar-primary", palette.primary);
+  root.setProperty("--sidebar-ring", palette.primary);
+  root.setProperty("--primary-glow", palette.primary);
+  root.setProperty("--secondary", `color-mix(in oklab, ${palette.primary} 10%, white)`);
+  root.setProperty("--secondary-foreground", `color-mix(in oklab, ${palette.primary} 78%, black)`);
+  root.setProperty("--accent", `color-mix(in oklab, ${palette.primary} 15%, white)`);
+  root.setProperty("--accent-foreground", `color-mix(in oklab, ${palette.primary} 82%, black)`);
+  root.setProperty("--sidebar-accent", `color-mix(in oklab, ${palette.primary} 12%, white)`);
+  root.setProperty("--sidebar-accent-foreground", `color-mix(in oklab, ${palette.primary} 82%, black)`);
+}
 
 function SettingsPage() {
   const { membership, user } = useAuth();
@@ -31,20 +60,23 @@ function SettingsPage() {
   useEffect(() => {
     try {
       const saved = localStorage.getItem(appearanceKey);
-      const next = saved ? { ...defaultAppearance, ...JSON.parse(saved) } as Appearance : defaultAppearance;
+      const parsed = saved ? JSON.parse(saved) as Partial<Appearance> : {};
+      const next: Appearance = {
+        ...defaultAppearance,
+        ...parsed,
+        palette: palettes.some((item) => item.id === parsed.palette) ? parsed.palette! : "green",
+      };
       setAppearance(next);
       document.documentElement.style.fontSize = `${next.fontSize}px`;
-      document.documentElement.style.setProperty("--primary", next.primary);
-      document.documentElement.style.setProperty("--background", next.background);
+      applyPalette(next.palette);
     } catch { /* Keep the default appearance if local preferences are unreadable. */ }
   }, [appearanceKey]);
   function saveAppearance() {
     localStorage.setItem(appearanceKey, JSON.stringify(appearance));
     document.documentElement.style.fontSize = `${appearance.fontSize}px`;
-    document.documentElement.style.setProperty("--primary", appearance.primary);
-    document.documentElement.style.setProperty("--background", appearance.background);
+    applyPalette(appearance.palette);
     window.dispatchEvent(new Event("socialbiz-appearance-change"));
-    setAppearanceNotice("تم حفظ مظهر هذا الحساب على هذا الجهاز.");
+    setAppearanceNotice("تم حفظ المظهر المختار لهذا الحساب على هذا الجهاز.");
   }
   function previewSound() {
     try {
@@ -100,13 +132,17 @@ function SettingsPage() {
           <input id="font-size" type="range" min="14" max="22" step="1" value={appearance.fontSize} onChange={e=>setAppearance(v=>({...v,fontSize:Number(e.target.value)}))} className="mt-3 w-full"/>
           <p className="mt-1 text-xs text-muted-foreground">يتغير حجم النصوص في واجهة التطبيق.</p>
         </div>
-        <div className="grid gap-3 sm:grid-cols-2">
-          <label className="grid gap-2 text-sm font-semibold">لون الواجهة الرئيسية
-            <input type="color" value={appearance.primary} onChange={e=>setAppearance(v=>({...v,primary:e.target.value}))} className="h-11 w-full rounded-lg border bg-background p-1"/>
-          </label>
-          <label className="grid gap-2 text-sm font-semibold">لون خلفية التطبيق
-            <input type="color" value={appearance.background} onChange={e=>setAppearance(v=>({...v,background:e.target.value}))} className="h-11 w-full rounded-lg border bg-background p-1"/>
-          </label>
+        <div className="space-y-3">
+          <div><p className="text-sm font-semibold">لون التطبيق</p><p className="mt-1 text-xs text-muted-foreground">اختر واحداً من 10 ألوان متناسقة؛ لون الواجهة والخلفية يتغيران معاً حتى لا تتعارض الألوان.</p></div>
+          <div className="grid grid-cols-2 gap-2 sm:grid-cols-5">
+            {palettes.map((palette) => <button key={palette.id} type="button" aria-pressed={appearance.palette === palette.id}
+              onClick={() => { setAppearance(v => ({ ...v, palette: palette.id })); applyPalette(palette.id); }}
+              className={`flex items-center gap-2 rounded-xl border px-3 py-3 text-xs font-bold transition ${appearance.palette === palette.id ? "border-primary bg-primary/10 ring-2 ring-primary/30" : "bg-background hover:bg-muted"}`}>
+              <span className="size-5 shrink-0 rounded-full border border-black/10" style={{ backgroundColor: palette.swatch }}/>
+              <span>{palette.label}</span>
+              {appearance.palette === palette.id && <span className="ms-auto text-primary">✓</span>}
+            </button>)}
+          </div>
         </div>
         <label className="grid gap-2 text-sm font-semibold">رابط شعار الشركة أو المتجر
           <input type="url" value={appearance.logoUrl} onChange={e=>setAppearance(v=>({...v,logoUrl:e.target.value}))} placeholder="https://example.com/logo.png" className="rounded-xl border bg-background px-3 py-3 text-sm font-normal"/>
