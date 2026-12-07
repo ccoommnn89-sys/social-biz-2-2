@@ -1,9 +1,22 @@
 {
+  "id": "/",
   "name": "مدارك",
   "short_name": "مدارك",
+  "description": "منصة مدارك لإدارة الأعمال وحسابات التواصل الاجتماعي",
   "start_url": "/",
+  "scope": "/",
   "display": "standalone",
+  "display_override": ["standalone", "minimal-ui"],
+  "orientation": "any",
   "background_color": "#ecfdf5",
   "theme_color": "#047857",
-  "icons": [{ "src": "/madarik-logo.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any maskable" }]
+  "prefer_related_applications": false,
+  "icons": [
+    {
+      "src": "/madarik-logo.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
 }
