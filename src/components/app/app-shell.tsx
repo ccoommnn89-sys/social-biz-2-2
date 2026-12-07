@@ -2,7 +2,7 @@ import { Link, useRouterState } from "@tanstack/react-router";
 import { useEffect, useState, type ReactNode } from "react";
 import {
   LayoutDashboard, Inbox, Bot, CalendarClock, ShieldCheck, MessageSquareWarning, Building2, Users, UserPlus, ShoppingCart, ClipboardList, Bell, Headset, MapPinCheck, MessageCircle, Activity,
-  BookOpen, BarChart3, Settings, Plug, CreditCard, Menu, X, Home, Ticket, Fingerprint, Package,
+  BookOpen, BarChart3, Settings, Plug, CreditCard, Menu, X, Home, Ticket, Package,
 } from "lucide-react";
 import { roleLabels, useRole } from "@/lib/role";
 import { useAuth } from "@/lib/auth";
@@ -130,8 +130,8 @@ function BottomNavigation({ path, onMenuClick }: { path: string; onMenuClick: ()
   const items = [
     { to: "/", label: "الرئيسية", icon: Home, active: path === "/" },
     { to: "/tickets", label: "التذاكر", icon: Ticket, active: path === "/tickets" },
-    { to: "/attendance", label: "البصمة", icon: Fingerprint, active: path === "/attendance", featured: true },
-    { to: "/inbox", label: "الرسائل", icon: Inbox, active: path === "/inbox" },
+    { to: "/inbox", label: "الرسائل", icon: Inbox, active: path === "/inbox", featured: true },
+    { to: "/orders", label: "الطلبات", icon: ShoppingCart, active: path === "/orders" },
     { to: "/tasks", label: "مهام", icon: ClipboardList, active: path === "/tasks", purple: true },
     { to: "/team-chat", label: "الدردشة", icon: MessageCircle, active: path === "/team-chat" },
   ] as const;
