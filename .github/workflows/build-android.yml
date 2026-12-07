@@ -1,4 +1,4 @@
-name: Build BIZORA Android APK
+name: Build MADARIK Android APK
 
 on:
   workflow_dispatch:
@@ -17,11 +17,11 @@ jobs:
       - uses: actions/checkout@v4
       - name: Create Android WebView app
         run: |
-          mkdir -p app/src/main/java/com/bizora/app app/src/main/res/values app/src/main/res/drawable
+          mkdir -p app/src/main/java/com/madarik/app app/src/main/res/values app/src/main/res/drawable
           cat > settings.gradle <<'EOF'
           pluginManagement { repositories { google(); mavenCentral(); gradlePluginPortal() } }
           dependencyResolutionManagement { repositoriesMode.set(RepositoriesMode.FAIL_ON_PROJECT_REPOS); repositories { google(); mavenCentral() } }
-          rootProject.name = "BIZORA"
+          rootProject.name = "MADARIK"
           include(":app")
           EOF
           cat > build.gradle <<'EOF'
@@ -36,10 +36,10 @@ jobs:
           cat > app/build.gradle <<'EOF'
           plugins { id 'com.android.application' }
           android {
-              namespace 'com.bizora.app'
+              namespace 'com.madarik.app'
               compileSdk 35
               defaultConfig {
-                  applicationId 'com.bizora.app'
+                  applicationId 'com.madarik.app'
                   minSdk 23
                   targetSdk 35
                   versionCode 1
@@ -52,7 +52,7 @@ jobs:
               <uses-permission android:name="android.permission.INTERNET" />
               <application
                   android:allowBackup="false"
-                  android:label="BIZORA"
+                  android:label="MADARIK"
                   android:theme="@android:style/Theme.Material.Light.NoActionBar"
                   android:usesCleartextTraffic="false">
                   <activity
@@ -67,8 +67,8 @@ jobs:
               </application>
           </manifest>
           EOF
-          cat > app/src/main/java/com/bizora/app/MainActivity.java <<'EOF'
-          package com.bizora.app;
+          cat > app/src/main/java/com/madarik/app/MainActivity.java <<'EOF'
+          package com.madarik.app;
 
           import android.app.Activity;
           import android.os.Bundle;
@@ -146,7 +146,7 @@ jobs:
       - name: Upload APK
         uses: actions/upload-artifact@v4
         with:
-          name: BIZORA-Android-APK
+          name: MADARIK-Android-APK
           path: app/build/outputs/apk/debug/app-debug.apk
           if-no-files-found: error
           retention-days: 30
