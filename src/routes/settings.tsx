@@ -7,6 +7,7 @@ import { useRole } from "@/lib/role";
 import { supabase } from "@/lib/supabase";
 import { recordAudit } from "@/lib/audit";
 import { pageHead } from "@/lib/seo";
+import { notificationSoundOptions, playNotificationSound, type NotificationSoundType } from "@/lib/notification-sound";
 
 export const Route = createFileRoute("/settings")({
   head: () => pageHead("الإعدادات", "إعدادات مساحة الشركة والصلاحيات."),
@@ -14,7 +15,7 @@ export const Route = createFileRoute("/settings")({
 });
 
 type Settings = { ai_enabled: boolean; auto_close_hours: number; complaint_alerts: boolean; response_tone: "friendly"|"formal"|"iraqi"|"concise" };
-type Appearance = { fontSize: number; palette: string; logoUrl: string; sounds: boolean };
+type Appearance = { fontSize: number; palette: string; logoUrl: string; sounds: boolean; soundType: NotificationSoundType };
 const palettes = [
   { id: "green", label: "أخضر مدارك", swatch: "#24966b", primary: "oklch(0.58 0.16 155)", background: "oklch(0.985 0.012 155)" },
   { id: "blue", label: "أزرق", swatch: "#3478c8", primary: "oklch(0.56 0.16 255)", background: "oklch(0.985 0.012 255)" },
@@ -27,7 +28,7 @@ const palettes = [
   { id: "gold", label: "ذهبي", swatch: "#a88927", primary: "oklch(0.62 0.13 85)", background: "oklch(0.99 0.012 85)" },
   { id: "gray", label: "رمادي", swatch: "#64748b", primary: "oklch(0.52 0.035 255)", background: "oklch(0.985 0.006 255)" },
 ] as const;
-const defaultAppearance: Appearance = { fontSize: 16, palette: "green", logoUrl: "", sounds: true };
+const defaultAppearance: Appearance = { fontSize: 16, palette: "green", logoUrl: "", sounds: true, soundType: "chime" };
 
 function applyPalette(paletteId: string) {
   const palette = palettes.find((item) => item.id === paletteId) ?? palettes[0];
@@ -89,6 +90,7 @@ function SettingsPage() {
         ...defaultAppearance,
         ...parsed,
         palette: palettes.some((item) => item.id === parsed.palette) ? parsed.palette! : "green",
+        soundType: notificationSoundOptions.some((item) => item.value === parsed.soundType) ? parsed.soundType as NotificationSoundType : "chime",
       };
       setAppearance(next);
       document.documentElement.style.fontSize = `${next.fontSize}px`;
@@ -103,17 +105,12 @@ function SettingsPage() {
     setAppearanceNotice("تم حفظ المظهر المختار لهذا الحساب على هذا الجهاز.");
   }
   function previewSound() {
-    try {
-      const context = new window.AudioContext();
-      const oscillator = context.createOscillator();
-      const gain = context.createGain();
-      oscillator.type = "sine";
-      oscillator.frequency.value = 660;
-      gain.gain.value = 0.06;
-      oscillator.connect(gain); gain.connect(context.destination);
-      oscillator.start(); oscillator.stop(context.currentTime + 0.18);
-      oscillator.onended = () => void context.close();
-    } catch { setAppearanceNotice("المتصفح لا يدعم معاينة الصوت."); }
+    if (typeof window.AudioContext === "undefined") {
+      setAppearanceNotice("المتصفح لا يدعم معاينة الصوت.");
+      return;
+    }
+    playNotificationSound(appearance.soundType);
+    setAppearanceNotice("تم تشغيل معاينة النغمة المختارة.");
   }
   const canEdit = role === "manager";
   const load = useCallback(async()=>{
@@ -172,9 +169,16 @@ function SettingsPage() {
           <input type="url" value={appearance.logoUrl} onChange={e=>setAppearance(v=>({...v,logoUrl:e.target.value}))} placeholder="https://example.com/logo.png" className="rounded-xl border bg-background px-3 py-3 text-sm font-normal"/>
         </label>
         {appearance.logoUrl && <img src={appearance.logoUrl} alt="معاينة الشعار" className="size-16 rounded-xl border bg-white object-contain p-1"/>}
-        <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl bg-secondary/50 p-3">
-          <div><p className="text-sm font-semibold">التنبيهات الصوتية</p><p className="mt-1 text-xs text-muted-foreground">تفضيل الصوت محفوظ، مع زر لتجربة النغمة.</p></div>
-          <input aria-label="تفعيل التنبيهات الصوتية" type="checkbox" checked={appearance.sounds} onChange={e=>setAppearance(v=>({...v,sounds:e.target.checked}))} className="size-5"/>
+        <div className="space-y-3 rounded-xl bg-secondary/50 p-3">
+          <div className="flex items-center justify-between gap-4">
+            <div><p className="text-sm font-semibold">التنبيهات الصوتية</p><p className="mt-1 text-xs text-muted-foreground">فعّل الصوت واختر النغمة التي تسمعها عند وصول تنبيه جديد.</p></div>
+            <input aria-label="تفعيل التنبيهات الصوتية" type="checkbox" checked={appearance.sounds} onChange={e=>setAppearance(v=>({...v,sounds:e.target.checked}))} className="size-5"/>
+          </div>
+          <label className="grid gap-2 text-sm font-semibold">نغمة الإشعار
+            <select value={appearance.soundType} onChange={e=>setAppearance(v=>({...v,soundType:e.target.value as NotificationSoundType}))} disabled={!appearance.sounds} className="rounded-xl border bg-background px-3 py-2.5 text-sm font-normal disabled:opacity-50">
+              {notificationSoundOptions.map(option=><option key={option.value} value={option.value}>{option.label}</option>)}
+            </select>
+          </label>
         </div>
         <div className="flex flex-wrap gap-2">
           <button type="button" onClick={previewSound} className="rounded-xl border px-4 py-2.5 text-sm font-semibold">تجربة الصوت</button>
