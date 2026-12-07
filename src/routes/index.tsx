@@ -61,7 +61,6 @@ function Dashboard(){
  return <Page>
   <PageHeader title="لوحة التحكم 👋" subtitle={`أنت تتصفح كـ ${roleLabels[role]} · ${membership?.companyName??""}`}/>
   <div className="mb-1 flex flex-wrap items-center gap-2 text-[11px] text-muted-foreground"><span className="inline-flex items-center gap-1.5 rounded-full border border-primary/15 bg-primary/5 px-3 py-1.5 font-semibold text-primary"><span className="size-1.5 rounded-full bg-primary"/> مساحة العمل نشطة</span><span>ملخص مباشر لعمليات الشركة</span></div>
-  <Hero kicker="مساحة خدمة العملاء الموحّدة" title="ردّ على عملائك وبِع أكثر باحتراف" text="إدارة محادثات الشركة والمنتجات والفريق من مكان واحد."/>
   <section>
    <SectionTitle title="مركز المساعدة" hint="خطوات سريعة للبدء"/>
    <div className="grid gap-3 sm:grid-cols-2">
@@ -69,6 +68,7 @@ function Dashboard(){
     <Card className="flex flex-col gap-2 p-4"><p className="text-sm font-bold">نظم منتجاتك وخدماتك</p><p className="text-xs leading-6 text-muted-foreground">أضف المنتجات والأسعار والأسئلة الشائعة حتى تكون معلومات فريقك مرتبة بمكان واحد.</p><Link to="/knowledge" className="mt-2 inline-flex min-h-11 w-full items-center justify-center rounded-xl bg-primary px-4 py-3 text-sm font-bold text-primary-foreground shadow-sm transition-colors hover:bg-primary/90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2">إدارة المعلومات ←</Link></Card>
    </div>
   </section>
+  <Hero kicker="مساحة خدمة العملاء الموحّدة" title="ردّ على عملائك وبِع أكثر باحتراف" text="إدارة محادثات الشركة والمنتجات والفريق من مكان واحد."/>
   {error&&<p className="rounded-xl bg-destructive/10 p-3 text-xs text-destructive">{error}</p>}
   <section><SectionTitle title="نظرة عامة" hint="بيانات محفوظة في قاعدة شركتك"/>
    <div className="grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-4">
