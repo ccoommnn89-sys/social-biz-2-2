@@ -114,5 +114,5 @@ export function DemoNotice({ children }: { children?: ReactNode }) {
 }
 
 export function Page({ children }: { children: ReactNode }) {
-  return <div className="space-y-6 pt-[5mm]">{children}</div>;
+  return <div className="space-y-6">{children}</div>;
 }
