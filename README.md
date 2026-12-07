@@ -1,34 +1,45 @@
-# SOCIAL BIZ IQ 2
+# مدارك | MADARIK
 
-A demo workspace for managing social-media customer service and sales across multiple companies.
+منصة عربية لإدارة خدمة العملاء والمبيعات والعمليات التجارية، مع مساحة عمل مستقلة لكل شركة وصلاحيات للمدير والمشرف والموظف.
 
-## Included demo modules
+## الوحدات الحالية
 
-- Unified inbox for Instagram, Facebook, WhatsApp, and TikTok
-- Conversation assignment and AI-to-human handoff flows
-- Comment moderation and review queue
-- Company workspaces, employee shifts, reports, and audit activity
-- Manager and employee role-based demo views
+- لوحة تحكم ومركز سيطرة وتقارير.
+- إدارة العملاء ومسار المبيعات والطلبات.
+- صندوق محادثات موحّد وعمليات توزيع المحادثات والتحويل بين المساعد والموظف.
+- إدارة المحتوى وجدولته ومراجعة التعليقات وسير موافقات النشر.
+- إدارة الفريق والورديات والحضور والانصراف والإجازات والمهام والدردشة الداخلية.
+- إدارة المخزون وأدوات النشاط التجاري والديون والمالية والاشتراكات.
+- الطلبات مع بيانات التوصيل وتتبع التسليم والتحصيل المالي والاسترجاع وإرجاع الأصناف للمخزون.
+- تسجيل دخول وقاعدة بيانات Supabase مع صلاحيات على مستوى الشركة وسياسات RLS.
 
-## Important
+## حالة تكامل منصات التواصل
 
-This repository currently contains a **demo interface**. Social platform connections, outbound replies, live AI responses, authentication, and persistent production data are **not connected**. Sample records are for demonstration only.
+واجهة تسجيل قنوات Instagram وFacebook وWhatsApp وTikTok موجودة، لكن OAuth الرسمي وWebhooks واستقبال الرسائل وإرسال الردود الخارجية غير مفعّلة بعد. لا تُدخل كلمات مرور حسابات التواصل في التطبيق، ولا تعتبر القناة متصلة فعلياً إلا بعد إكمال اعتماد تطبيقات المطور واختبارها.
 
-## Run locally
+## النشر
 
-Requires Node.js 22.12 or newer.
+- الواجهة: Cloudflare Workers عبر `wrangler.jsonc`.
+- قاعدة البيانات والمصادقة: Supabase.
+- رابط الإنتاج: https://social-biz-2-2.ccoommnn89.workers.dev/
+
+## التطوير المحلي
+
+يتطلب Node.js 22.12 أو أحدث.
 
 ```sh
 npm install
 npm run dev
-```
-
-## Build
-
-```sh
 npm run build
+npm test
 ```
 
-## Deploy
+## Android
 
-This project is configured for Netlify using the official TanStack Start Vite adapter. Netlify build settings are defined in `netlify.toml`.
+سير عمل GitHub Actions ينشئ حزمة Android WebView تجريبية تفتح رابط الإنتاج. نجاح البناء لا يعني أن التطبيق خضع لاختبار أجهزة فعلية أو متجر Google Play.
+
+## ملاحظات الإطلاق
+
+- يجب اختبار إنشاء الحساب وتسجيل الدخول والصلاحيات والعمليات المالية على حسابات اختبار فعلية قبل استقبال بيانات العملاء.
+- يجب إضافة أسرار OAuth الرسمية لكل منصة بعد إنشاء تطبيقات المطور واعتماد عناوين إعادة التوجيه وWebhooks.
+- لا تستخدم بيانات تجريبية على أنها معاملات حقيقية.
