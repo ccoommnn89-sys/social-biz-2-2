@@ -137,10 +137,16 @@ function Sidebar({ onNavigate, logoUrl, mobile = false }: { onNavigate?: () => v
       <div className="rounded-2xl border border-sidebar-border bg-sidebar-accent/50 px-3 py-3">
         <div className="flex items-center justify-between gap-2">
           <p className="text-xs font-bold text-sidebar-foreground">الإصدارات</p>
-          <span dir="ltr" className="rounded-full bg-primary/10 px-2 py-1 text-[10px] font-extrabold text-primary">V1.0</span>
+          <span dir="ltr" className="rounded-full bg-primary/10 px-2 py-1 text-[10px] font-extrabold text-primary">V1.1</span>
         </div>
         <p dir="ltr" className="mt-2 text-[11px] font-bold tracking-wide text-muted-foreground">MADARIK</p>
         <p className="mt-1 text-[11px] text-muted-foreground">الإصدار الحالي</p>
+        <div className="mt-2 border-t border-sidebar-border pt-2">
+          <p dir="ltr" className="text-[10px] font-bold text-sidebar-foreground">V1.1 · Business Reports</p>
+          <p className="mt-1 text-[10px] leading-5 text-muted-foreground">تقارير يومية وشهرية للطلبات والتحصيل والمصروفات والمخزون</p>
+          <p dir="ltr" className="mt-2 text-[10px] font-semibold text-muted-foreground">V1.0 · Core Workspace</p>
+          <p className="text-[10px] text-muted-foreground">الإصدار الأساسي وإدارة مساحة العمل</p>
+        </div>
       </div>
     </div>
   </div>;
