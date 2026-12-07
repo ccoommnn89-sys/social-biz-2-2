@@ -85,51 +85,51 @@
 
 :root {
   --radius: 0.9rem;
-  --background: oklch(0.985 0.012 155);
-  --foreground: oklch(0.22 0.025 160);
-  --card: oklch(1 0 0);
-  --card-foreground: oklch(0.22 0.025 160);
-  --popover: oklch(1 0 0);
-  --popover-foreground: oklch(0.22 0.025 160);
-  --primary: oklch(0.58 0.16 155);
-  --primary-glow: oklch(0.72 0.13 155);
+  --background: oklch(0.16 0.035 265);
+  --foreground: oklch(0.96 0.012 255);
+  --card: oklch(0.985 0.006 255);
+  --card-foreground: oklch(0.22 0.025 265);
+  --popover: oklch(0.985 0.006 255);
+  --popover-foreground: oklch(0.22 0.025 265);
+  --primary: oklch(0.62 0.19 275);
+  --primary-glow: oklch(0.76 0.14 280);
   --primary-foreground: oklch(0.99 0 0);
-  --secondary: oklch(0.95 0.035 155);
-  --secondary-foreground: oklch(0.36 0.10 155);
-  --muted: oklch(0.96 0.012 155);
-  --muted-foreground: oklch(0.48 0.025 160);
-  --accent: oklch(0.91 0.06 155);
-  --accent-foreground: oklch(0.30 0.10 155);
-  --success: oklch(0.6 0.14 158);
-  --success-soft: oklch(0.95 0.04 158);
+  --secondary: oklch(0.92 0.025 265);
+  --secondary-foreground: oklch(0.34 0.07 265);
+  --muted: oklch(0.91 0.018 265);
+  --muted-foreground: oklch(0.58 0.025 265);
+  --accent: oklch(0.88 0.055 275);
+  --accent-foreground: oklch(0.30 0.10 275);
+  --success: oklch(0.68 0.16 150);
+  --success-soft: oklch(0.94 0.045 150);
   --warning: oklch(0.68 0.15 65);
   --warning-soft: oklch(0.96 0.05 80);
   --destructive: oklch(0.58 0.22 25);
   --destructive-soft: oklch(0.95 0.03 25);
   --destructive-foreground: oklch(0.99 0 0);
-  --border: oklch(0.90 0.025 155);
-  --input: oklch(0.89 0.025 155);
-  --ring: oklch(0.58 0.16 155);
+  --border: oklch(0.86 0.018 265);
+  --input: oklch(0.86 0.018 265);
+  --ring: oklch(0.62 0.19 275);
   --ig: oklch(0.6 0.22 0);
   --fb: oklch(0.55 0.2 260);
   --wa: oklch(0.65 0.17 150);
   --tt: oklch(0.25 0.02 280);
-  --chart-1: oklch(0.48 0.105 165);
-  --chart-2: oklch(0.64 0.09 175);
-  --chart-3: oklch(0.68 0.13 75);
-  --chart-4: oklch(0.58 0.08 225);
-  --chart-5: oklch(0.73 0.11 90);
-  --sidebar: oklch(0.985 0.012 155);
-  --sidebar-foreground: oklch(0.24 0.025 160);
-  --sidebar-primary: oklch(0.58 0.16 155);
+  --chart-1: oklch(0.62 0.19 275);
+  --chart-2: oklch(0.68 0.15 245);
+  --chart-3: oklch(0.72 0.15 55);
+  --chart-4: oklch(0.66 0.13 315);
+  --chart-5: oklch(0.72 0.15 190);
+  --sidebar: oklch(0.13 0.035 265);
+  --sidebar-foreground: oklch(0.94 0.012 255);
+  --sidebar-primary: oklch(0.70 0.16 275);
   --sidebar-primary-foreground: oklch(0.99 0 0);
-  --sidebar-accent: oklch(0.93 0.045 155);
-  --sidebar-accent-foreground: oklch(0.27 0.08 155);
-  --sidebar-border: oklch(0.90 0.025 155);
-  --sidebar-ring: oklch(0.68 0.14 155);
-  --gradient-primary: linear-gradient(120deg, var(--primary), color-mix(in oklab, var(--primary) 82%, black));
-  --shadow-card: 0 1px 2px oklch(0.25 0.025 165 / 4%), 0 8px 24px -12px oklch(0.25 0.035 165 / 9%);
-  --shadow-hero: 0 18px 40px -18px color-mix(in oklab, var(--primary) 55%, transparent);
+  --sidebar-accent: oklch(0.23 0.045 270);
+  --sidebar-accent-foreground: oklch(0.97 0.012 255);
+  --sidebar-border: oklch(0.27 0.035 265);
+  --sidebar-ring: oklch(0.70 0.16 275);
+  --gradient-primary: linear-gradient(120deg, oklch(0.64 0.19 275), oklch(0.53 0.20 255));
+  --shadow-card: 0 2px 5px oklch(0.12 0.03 265 / 7%), 0 12px 30px -14px oklch(0.12 0.03 265 / 18%);
+  --shadow-hero: 0 18px 44px -20px color-mix(in oklab, var(--primary) 62%, transparent);
 }
 
 @layer base {
@@ -223,10 +223,10 @@
 }
 
 
-/* MADARIK BUSINESS: clean white surfaces, fresh green accents, soft depth and mobile-first polish */
+/* MADARIK BUSINESS: video-inspired midnight navy shell, white work surfaces and blue-violet accents */
 @layer base {
   html { -webkit-text-size-adjust: 100%; }
-  body { min-width: 320px; background-image: radial-gradient(ellipse at 12% 0%, oklch(0.94 0.055 155 / 45%), transparent 34rem); }
+  body { min-width: 320px; background-image: radial-gradient(ellipse at 12% 0%, oklch(0.34 0.08 275 / 30%), transparent 34rem), radial-gradient(ellipse at 88% 100%, oklch(0.27 0.08 250 / 22%), transparent 38rem); }
   :focus-visible { scroll-margin-block: 5rem; }
 }
 
@@ -240,4 +240,34 @@
 
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { scroll-behavior: auto !important; animation-duration: 0.01ms !important; animation-iteration-count: 1 !important; transition-duration: 0.01ms !important; }
+}
+
+
+/* Video-inspired presentation layer. Feature behavior, routes, permissions and existing icons stay untouched. */
+@layer base {
+  body { background-color: var(--background); }
+  ::selection { background: oklch(0.70 0.16 275 / 35%); }
+}
+
+@layer utilities {
+  /* Main work area uses bright, product-like surfaces against the midnight frame. */
+  main > section,
+  main > div { min-width: 0; }
+  main :where(.bg-card) { color: var(--card-foreground); }
+  main :where(.border-border\/70) { border-color: oklch(0.90 0.018 265 / 85%); }
+  main :where(.shadow-sm) { box-shadow: 0 8px 24px -16px oklch(0.12 0.03 265 / 30%); }
+  main :where(input, textarea, select) {
+    border-radius: 0.9rem;
+    background-color: oklch(0.99 0.003 255);
+    color: oklch(0.22 0.025 265);
+  }
+  main :where(input, textarea, select)::placeholder { color: oklch(0.62 0.02 265); }
+  main :where(table thead) { background: oklch(0.94 0.018 265); }
+  main :where(table tbody tr:hover) { background: oklch(0.96 0.025 275 / 70%); }
+  main :where(a, button) { -webkit-tap-highlight-color: transparent; }
+}
+
+/* Fixed navigation follows the clean white mobile navigation shown in the reference video. */
+@media (max-width: 1023px) {
+  body { background-image: radial-gradient(ellipse at 50% 0%, oklch(0.30 0.075 275 / 24%), transparent 30rem); }
 }
