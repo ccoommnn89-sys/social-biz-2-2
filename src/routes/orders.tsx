@@ -18,6 +18,7 @@ type Customer = { id: string; full_name: string; phone: string | null };
 type Member = { user_id: string; role: string; employee_type: "electronic" | "onsite"; display_name: string | null };
 type OrderItem = { id: string; order_id: string; product_name: string; unit_price: number; quantity: number; line_total: number };
 type OrderPayment = { id: string; order_id: string; amount: number; currency_code: string; payment_method: string; created_at: string };
+type OrderRefund = { id: string; order_id: string; payment_id: string; amount: number; currency_code: string; refund_method: string; reason: string | null; created_at: string };
 type Order = {
   id: string; order_number: number; customer_id: string | null; status: string;
   payment_status: string; currency_code: string; total_amount: number;
@@ -51,6 +52,11 @@ function OrdersPage() {
   const [tableLabel, setTableLabel] = useState("");
   const [items, setItems] = useState<OrderItem[]>([]);
   const [paymentsByOrder, setPaymentsByOrder] = useState<Record<string, OrderPayment[]>>({});
+  const [refundsByOrder, setRefundsByOrder] = useState<Record<string, OrderRefund[]>>({});
+  const [refundAmounts, setRefundAmounts] = useState<Record<string, string>>({});
+  const [refundMethods, setRefundMethods] = useState<Record<string, string>>({});
+  const [refundReasons, setRefundReasons] = useState<Record<string, string>>({});
+  const [busyRefundPayment, setBusyRefundPayment] = useState<string | null>(null);
   const [paymentAmounts, setPaymentAmounts] = useState<Record<string, string>>({});
   const [paymentMethods, setPaymentMethods] = useState<Record<string, string>>({});
   const [paymentRequestKeys, setPaymentRequestKeys] = useState<Record<string, string>>({});
@@ -126,8 +132,18 @@ function OrdersPage() {
         const grouped: Record<string, OrderPayment[]> = {};
         for (const payment of (paymentRows ?? []) as OrderPayment[]) (grouped[payment.order_id] ??= []).push(payment);
         setPaymentsByOrder(grouped);
+        const { data: refundRows, error: refundError } = await supabase.from("company_order_payment_refunds")
+          .select("id,order_id,payment_id,amount,currency_code,refund_method,reason,created_at")
+          .eq("company_id", membership.companyId).in("order_id", rows.map((row) => row.id))
+          .order("created_at", { ascending: false });
+        if (refundError) setError(getArabicErrorMessage(refundError));
+        else {
+          const refundGroups: Record<string, OrderRefund[]> = {};
+          for (const refund of (refundRows ?? []) as OrderRefund[]) (refundGroups[refund.order_id] ??= []).push(refund);
+          setRefundsByOrder(refundGroups);
+        }
       }
-    } else setPaymentsByOrder({});
+    } else { setPaymentsByOrder({}); setRefundsByOrder({}); }
     setLoading(false);
   }, [membership, role, user, canCollectPayments]);
 
@@ -324,6 +340,41 @@ function OrdersPage() {
     setPaymentRequestKeys((current) => { const next = { ...current }; delete next[order.id]; return next; });
     setNotice("تم تسجيل التحصيل وربطه بالإيرادات وتحديث حالة الدفع."); await load(); setBusyPaymentOrder(null);
   }
+
+  async function recordOrderPaymentRefund(order: Order, payment: OrderPayment) {
+    if (!membership || !canCollectPayments || busyRefundPayment) return;
+    const alreadyRefunded = (refundsByOrder[order.id] ?? []).filter((refund) => refund.payment_id === payment.id).reduce((sum, refund) => sum + Number(refund.amount), 0);
+    const refundable = Math.max(0, Number(payment.amount) - alreadyRefunded);
+    const amount = Number(refundAmounts[payment.id] ?? "");
+    if (!Number.isFinite(amount) || amount <= 0 || amount > refundable) { setError("أدخل مبلغ استرجاع صحيحاً لا يتجاوز المتبقي لهذه الدفعة."); return; }
+    const storageKey = "madarik:order-refund:" + membership.companyId + ":" + payment.id;
+    let savedKey = "";
+    try { savedKey = JSON.parse(localStorage.getItem(storageKey) ?? "null")?.idempotencyKey ?? ""; } catch { /* Ignore unavailable retry state. */ }
+    const refundMethod = refundMethods[payment.id] ?? payment.payment_method;
+    const reason = (refundReasons[payment.id] ?? "").trim();
+    const idempotencyKey = savedKey || crypto.randomUUID();
+    try { localStorage.setItem(storageKey, JSON.stringify({ idempotencyKey, amount, refundMethod, reason })); } catch { /* Database idempotency remains active. */ }
+    setBusyRefundPayment(payment.id); setError(""); setNotice("");
+    const { data, error: refundError } = await supabase.rpc("record_company_order_payment_refund", {
+      p_payment_id: payment.id, p_amount: amount, p_refund_method: refundMethod,
+      p_reason: reason || null, p_idempotency_key: idempotencyKey,
+    });
+    let confirmed = !refundError && Boolean(data);
+    if (refundError || !data) {
+      const { data: retryCheck } = await supabase.from("company_order_payment_refunds")
+        .select("id,order_id,payment_id,amount").eq("idempotency_key", idempotencyKey).maybeSingle();
+      confirmed = retryCheck?.order_id === order.id && retryCheck?.payment_id === payment.id && Number(retryCheck.amount) === amount;
+    }
+    if (!confirmed) { setError(refundError ? getArabicErrorMessage(refundError) : "تعذر تأكيد الاسترجاع. أعد المحاولة بنفس البيانات."); await load(); setBusyRefundPayment(null); return; }
+    await recordAudit(membership.companyId, "تسجيل استرجاع دفعة طلب", "order", order.id, {
+      payment_id: payment.id, amount, currency_code: order.currency_code, refund_method: refundMethod, reason: reason || null,
+    });
+    try { localStorage.removeItem(storageKey); } catch { /* Ignore unavailable browser storage. */ }
+    setRefundAmounts((current) => ({ ...current, [payment.id]: "" }));
+    setRefundReasons((current) => ({ ...current, [payment.id]: "" }));
+    setNotice("تم تسجيل الاسترجاع وربطه بالمصروفات وتحديث صافي المبلغ المحصّل.");
+    await load(); setBusyRefundPayment(null);
+  }
   return <Page>
     <PageHeader title="الطلبات والمبيعات" subtitle="إنشاء الطلبات من كتالوج الشركة ومتابعة التجهيز والدفع." />
     {error && <p role="alert" className="rounded-xl bg-destructive/10 px-3 py-2 text-xs text-destructive">{error}</p>}
@@ -424,16 +475,42 @@ function OrdersPage() {
             <div className="mt-1 flex items-center justify-between"><span className="text-xs text-muted-foreground">الدفع</span><Pill tone={order.payment_status === "paid" ? "success" : "warning"}>{paymentLabel(order.payment_status)}</Pill></div>
             {canCollectPayments && (() => {
               const orderPayments = paymentsByOrder[order.id] ?? [];
-              const paidAmount = orderPayments.reduce((sum, payment) => sum + Number(payment.amount), 0);
-              const remainingAmount = Math.max(0, Number(order.total_amount) - paidAmount);
+              const orderRefunds = refundsByOrder[order.id] ?? [];
+              const grossPaid = orderPayments.reduce((sum, payment) => sum + Number(payment.amount), 0);
+              const refundedAmount = orderRefunds.reduce((sum, refund) => sum + Number(refund.amount), 0);
+              const paidAmount = Math.max(0, grossPaid - refundedAmount);
+              const remainingAmount = Math.max(0, Number(order.total_amount) - grossPaid);
               return <div className="mt-2 rounded-lg bg-secondary/50 p-3 text-xs">
-                <div className="flex justify-between gap-2"><span>المبلغ المحصّل</span><strong>{paidAmount.toLocaleString("en-US")} {order.currency_code}</strong></div>
-                <div className="mt-1 flex justify-between gap-2"><span>المتبقي</span><strong>{remainingAmount.toLocaleString("en-US")} {order.currency_code}</strong></div>
-                {orderPayments.length > 0 && <div className="mt-2 space-y-1 border-t pt-2">
-                  {orderPayments.map((payment) => <div key={payment.id} className="flex justify-between gap-2 text-[11px] text-muted-foreground">
-                    <span>{paymentMethodLabel(payment.payment_method)} · {new Date(payment.created_at).toLocaleString("ar-IQ")}</span>
-                    <span>{Number(payment.amount).toLocaleString("en-US")} {payment.currency_code}</span>
-                  </div>)}
+                <div className="flex justify-between gap-2"><span>إجمالي التحصيل</span><strong>{grossPaid.toLocaleString("en-US")} {order.currency_code}</strong></div>
+                <div className="mt-1 flex justify-between gap-2"><span>إجمالي الاسترجاع</span><strong>{refundedAmount.toLocaleString("en-US")} {order.currency_code}</strong></div>
+                <div className="mt-1 flex justify-between gap-2"><span>صافي المحصّل</span><strong>{paidAmount.toLocaleString("en-US")} {order.currency_code}</strong></div>
+                <div className="mt-1 flex justify-between gap-2"><span>المتبقي من قيمة الطلب</span><strong>{remainingAmount.toLocaleString("en-US")} {order.currency_code}</strong></div>
+                {orderPayments.length > 0 && <div className="mt-2 space-y-2 border-t pt-2">
+                  {orderPayments.map((payment) => {
+                    const paymentRefunds = orderRefunds.filter((refund) => refund.payment_id === payment.id);
+                    const paymentRefunded = paymentRefunds.reduce((sum, refund) => sum + Number(refund.amount), 0);
+                    const paymentRefundable = Math.max(0, Number(payment.amount) - paymentRefunded);
+                    return <div key={payment.id} className="rounded-md border border-border/60 p-2">
+                      <div className="flex justify-between gap-2 text-[11px] text-muted-foreground">
+                        <span>{paymentMethodLabel(payment.payment_method)} · {new Date(payment.created_at).toLocaleString("ar-IQ")}</span>
+                        <span>{Number(payment.amount).toLocaleString("en-US")} {payment.currency_code}</span>
+                      </div>
+                      {paymentRefunds.map((refund) => <div key={refund.id} className="mt-1 flex justify-between gap-2 text-[11px] text-destructive">
+                        <span>استرجاع · {paymentMethodLabel(refund.refund_method)}{refund.reason ? " · " + refund.reason : ""}</span>
+                        <span>{Number(refund.amount).toLocaleString("en-US")} {refund.currency_code}</span>
+                      </div>)}
+                      {paymentRefundable > 0 && order.status !== "cancelled" && <form onSubmit={(event) => { event.preventDefault(); void recordOrderPaymentRefund(order, payment); }} className="mt-2 grid grid-cols-2 gap-2">
+                        <input aria-label="مبلغ الاسترجاع" type="number" min="0.01" max={paymentRefundable} step="0.01" required value={refundAmounts[payment.id] ?? ""} onChange={(event) => setRefundAmounts((current) => ({ ...current, [payment.id]: event.target.value }))} placeholder={"استرجاع حتى " + paymentRefundable.toLocaleString("en-US")} className="min-w-0 rounded-lg border bg-background px-2 py-2" />
+                        <select aria-label="طريقة الاسترجاع" value={refundMethods[payment.id] ?? payment.payment_method} onChange={(event) => setRefundMethods((current) => ({ ...current, [payment.id]: event.target.value }))} className="min-w-0 rounded-lg border bg-background px-2 py-2">
+                          <option value="cash">نقداً</option><option value="card">بطاقة</option><option value="bank_transfer">تحويل مصرفي</option><option value="wallet">محفظة إلكترونية</option><option value="other">أخرى</option>
+                        </select>
+                        <input aria-label="سبب الاسترجاع" maxLength={500} value={refundReasons[payment.id] ?? ""} onChange={(event) => setRefundReasons((current) => ({ ...current, [payment.id]: event.target.value }))} placeholder="سبب الاسترجاع (اختياري)" className="col-span-2 min-w-0 rounded-lg border bg-background px-2 py-2" />
+                        <button type="submit" disabled={busyRefundPayment === payment.id} className="col-span-2 rounded-lg border border-destructive/40 px-3 py-2 font-semibold text-destructive disabled:opacity-50">
+                          {busyRefundPayment === payment.id ? "جارٍ تسجيل الاسترجاع..." : "تسجيل استرجاع وربطه بالمصروفات"}
+                        </button>
+                      </form>}
+                    </div>;
+                  })}
                 </div>}
                 {remainingAmount > 0 && order.status !== "cancelled" && order.payment_status !== "refunded" && <form onSubmit={(event) => { event.preventDefault(); void recordOrderPayment(order); }} className="mt-3 grid grid-cols-2 gap-2">
                   <input aria-label="مبلغ التحصيل" type="number" min="0.01" max={remainingAmount} step="0.01" required value={paymentAmounts[order.id] ?? ""} onChange={(event) => setPaymentAmounts((current) => ({ ...current, [order.id]: event.target.value }))} placeholder="مبلغ الدفعة" className="min-w-0 rounded-lg border bg-background px-2 py-2" />
