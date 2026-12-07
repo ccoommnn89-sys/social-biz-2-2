@@ -133,6 +133,16 @@ function Sidebar({ onNavigate, logoUrl, mobile = false }: { onNavigate?: () => v
         </Link>{it.to === "/settings" && <div className="px-3 py-1"><LanguageSwitcher /></div>}</li>;
       })}</ul>
     </div>)}</nav>
+    <div className="mt-auto pt-6">
+      <div className="rounded-2xl border border-sidebar-border bg-sidebar-accent/50 px-3 py-3">
+        <div className="flex items-center justify-between gap-2">
+          <p className="text-xs font-bold text-sidebar-foreground">الإصدارات</p>
+          <span dir="ltr" className="rounded-full bg-primary/10 px-2 py-1 text-[10px] font-extrabold text-primary">V1.0</span>
+        </div>
+        <p dir="ltr" className="mt-2 text-[11px] font-bold tracking-wide text-muted-foreground">MADARIK</p>
+        <p className="mt-1 text-[11px] text-muted-foreground">الإصدار الحالي</p>
+      </div>
+    </div>
   </div>;
 }
 
