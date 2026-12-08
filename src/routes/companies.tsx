@@ -33,8 +33,9 @@ function CompaniesPage(){
    ]);
    setBusinessUnits((units??[]) as BusinessUnit[]);setBranches((branchRows??[]) as Branch[]);
   }else{setBusinessUnits([]);setBranches([]);}
-  if(isPlatformAdmin){const [{data:companies,error:companyErr},{data:eventRows,error:eventErr}]=await Promise.all([supabase.rpc("platform_list_companies"),supabase.rpc("platform_list_security_events")]);if(companyErr)setError(getArabicErrorMessage(companyErr));else setItems((companies??[]).map(c=>({...c,role:"platform_admin"})) as Company[]);if(eventErr)setError((current)=>current||getArabicErrorMessage(eventErr));else setSecurityEvents((eventRows??[]) as SecurityEvent[]);}
-  else{const {data:memberships,error:err}=await supabase.from("company_members").select("company_id,role").eq("user_id",user.id);if(err){setError(getArabicErrorMessage(err));return;}const ids=(memberships??[]).map(m=>m.company_id);if(ids.length){const {data:companies,error:companyErr}=await supabase.from("companies").select("id,name,business_type").in("id",ids);if(companyErr)setError(getArabicErrorMessage(companyErr));else setItems((companies??[]).map(c=>({...c,role:memberships?.find(m=>m.company_id===c.id)?.role??"agent"})));}else setItems([]);}
+  const [{data:companies,error:companyErr},{data:eventRows,error:eventErr}]=await Promise.all([supabase.rpc("platform_list_companies"),supabase.rpc("platform_list_security_events")]);
+  if(companyErr)setError(getArabicErrorMessage(companyErr));else setItems((companies??[]).map(c=>({...c,role:"platform_admin"})) as Company[]);
+  if(eventErr)setError((current)=>current||getArabicErrorMessage(eventErr));else setSecurityEvents((eventRows??[]) as SecurityEvent[]);
   if(membership&&role!=="agent"){
    const {data:team,error:teamErr}=await supabase.from("company_members").select("user_id,role").eq("company_id",membership.companyId);
    if(teamErr)setError(getArabicErrorMessage(teamErr));else{
