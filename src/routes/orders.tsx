@@ -20,10 +20,11 @@ type OrderItem = { id: string; order_id: string; product_id: string | null; vari
 type OrderItemReturn = { id: string; order_id: string; order_item_id: string; quantity: number; reason: string | null; created_at: string };
 type OrderPayment = { id: string; order_id: string; amount: number; currency_code: string; payment_method: string; created_at: string };
 type OrderRefund = { id: string; order_id: string; payment_id: string; amount: number; currency_code: string; refund_method: string; reason: string | null; created_at: string };
+type DeliveryEvent = { id: string; order_id: string; status: string; source: string; note: string | null; location_text: string | null; created_at: string; created_by: string | null };
 type Order = {
   id: string; order_number: number; customer_id: string | null; status: string;
   payment_status: string; currency_code: string; total_amount: number;
-  notes: string | null; assigned_to: string | null; created_by: string; customer_name: string | null; customer_phone: string | null; delivery_address: string | null; fulfillment_type: string; delivery_status: string; inventory_applied_at: string | null; table_label: string | null; kitchen_status: string; created_at: string;
+  notes: string | null; assigned_to: string | null; created_by: string; customer_name: string | null; customer_phone: string | null; delivery_address: string | null; fulfillment_type: string; delivery_status: string; inventory_applied_at: string | null; table_label: string | null; kitchen_status: string; created_at: string; branch_id: string;
   invoice_text: string | null; invoice_prepared_at: string | null;
 };
 type ProductVariant = { id: string; product_id: string; sku: string | null; size_label: string | null; color_label: string | null; price: number; stock_quantity: number; is_active: boolean };
@@ -57,6 +58,11 @@ function OrdersPage() {
   const [items, setItems] = useState<OrderItem[]>([]);
   const [paymentsByOrder, setPaymentsByOrder] = useState<Record<string, OrderPayment[]>>({});
   const [refundsByOrder, setRefundsByOrder] = useState<Record<string, OrderRefund[]>>({});
+  const [deliveryEventsByOrder, setDeliveryEventsByOrder] = useState<Record<string, DeliveryEvent[]>>({});
+  const [deliveryRecipients, setDeliveryRecipients] = useState<Record<string, string>>({});
+  const [deliveryProofNotes, setDeliveryProofNotes] = useState<Record<string, string>>({});
+  const [deliveryProofLocations, setDeliveryProofLocations] = useState<Record<string, string>>({});
+  const [busyDeliveryProof, setBusyDeliveryProof] = useState<string | null>(null);
   const [returnsByOrder, setReturnsByOrder] = useState<Record<string, OrderItemReturn[]>>({});
   const [returnQuantities, setReturnQuantities] = useState<Record<string, string>>({});
   const [returnReasons, setReturnReasons] = useState<Record<string, string>>({});
@@ -97,7 +103,7 @@ function OrdersPage() {
     setIsRestaurant((businessUnits ?? []).some((unit) => unit.category_code === "food_restaurants"));
     setIsFashion((businessUnits ?? []).some((unit) => unit.category_code === "fashion"));
     let query = supabase.from("orders")
-      .select("id,order_number,customer_id,status,payment_status,currency_code,total_amount,notes,assigned_to,created_by,customer_name,customer_phone,delivery_address,fulfillment_type,delivery_status,inventory_applied_at,table_label,kitchen_status,created_at,invoice_text,invoice_prepared_at")
+      .select("id,order_number,customer_id,status,payment_status,currency_code,total_amount,notes,assigned_to,created_by,customer_name,customer_phone,delivery_address,fulfillment_type,delivery_status,inventory_applied_at,table_label,kitchen_status,created_at,invoice_text,invoice_prepared_at,branch_id")
       .eq("company_id", membership.companyId).order("created_at", { ascending: false }).limit(250);
     if (role === "agent" && user) query = query.eq(membership.employeeType === "electronic" ? "created_by" : "assigned_to", user.id);
     const { data, error: fetchError } = await query;
@@ -111,6 +117,18 @@ function OrdersPage() {
       if (itemError) setError(getArabicErrorMessage(itemError));
       else setItems((itemRows ?? []) as OrderItem[]);
     } else setItems([]);
+    if (rows.length) {
+      const { data: eventRows, error: eventError } = await supabase.from("company_order_delivery_events")
+        .select("id,order_id,status,source,note,location_text,created_at,created_by")
+        .eq("company_id", membership.companyId).in("order_id", rows.map((row) => row.id))
+        .order("created_at", { ascending: false }).limit(1000);
+      if (eventError) setError((current) => current || getArabicErrorMessage(eventError));
+      else {
+        const grouped: Record<string, DeliveryEvent[]> = {};
+        for (const event of (eventRows ?? []) as DeliveryEvent[]) (grouped[event.order_id] ??= []).push(event);
+        setDeliveryEventsByOrder(grouped);
+      }
+    } else setDeliveryEventsByOrder({});
     if (canCollectPayments && rows.length) {
       const restoredKeys: Record<string, string> = {};
       const restoredAmounts: Record<string, string> = {};
@@ -325,12 +343,48 @@ function OrdersPage() {
     if (updateError) setError(getArabicErrorMessage(updateError));
     else if (!data) setError("تعذر تحديث حالة التوصيل.");
     else {
+      const { error: eventError } = await supabase.from("company_order_delivery_events").insert({
+        company_id: membership.companyId, order_id: order.id, branch_id: order.branch_id,
+        status: nextStatus, source: role === "agent" && membership.employeeType === "onsite" ? "onsite_employee" : "staff",
+        created_by: user?.id,
+      });
       await recordAudit(membership.companyId, "تحديث حالة توصيل الطلب", "order", order.id, {
         from_status: order.delivery_status, to_status: nextStatus,
+        delivery_event_saved: !eventError,
       });
-      setNotice("تم تحديث حالة التوصيل.");
+      setNotice(eventError ? "تم تحديث حالة التوصيل، لكن تعذر حفظ حدث التتبع. راجع سجل النظام." : "تم تحديث حالة التوصيل وحفظها في سجل التتبع.");
       await load();
     }
+  }
+
+  async function recordDeliveryProof(order: Order) {
+    if (!membership || !user || busyDeliveryProof) return;
+    if (!(canManage || (role === "agent" && order.assigned_to === user.id && membership.employeeType === "onsite"))) return;
+    const recipient = (deliveryRecipients[order.id] ?? "").trim();
+    const note = (deliveryProofNotes[order.id] ?? "").trim();
+    const location = (deliveryProofLocations[order.id] ?? "").trim();
+    if (!recipient) { setError("اكتب اسم الشخص الذي استلم الطلب."); return; }
+    if (recipient.length > 120 || note.length > 700 || location.length > 500) { setError("تجاوز أحد الحقول الحد المسموح."); return; }
+    setBusyDeliveryProof(order.id); setError(""); setNotice("");
+    const proofNote = ["المستلم: " + recipient, note ? "ملاحظة: " + note : ""].filter(Boolean).join("\n");
+    const { error: insertError } = await supabase.from("company_order_delivery_events").insert({
+      company_id: membership.companyId, order_id: order.id, branch_id: order.branch_id,
+      status: "delivered",
+      source: role === "agent" && membership.employeeType === "onsite" ? "onsite_employee" : "staff",
+      note: proofNote, location_text: location || null, created_by: user.id,
+    });
+    if (insertError) {
+      setError("تعذر حفظ إثبات الاستلام: " + getArabicErrorMessage(insertError));
+      setBusyDeliveryProof(null); return;
+    }
+    await recordAudit(membership.companyId, "تسجيل إثبات استلام طلب", "order", order.id, {
+      recipient, location_text: location || null, has_note: Boolean(note),
+    });
+    setDeliveryRecipients((current) => ({ ...current, [order.id]: "" }));
+    setDeliveryProofNotes((current) => ({ ...current, [order.id]: "" }));
+    setDeliveryProofLocations((current) => ({ ...current, [order.id]: "" }));
+    setNotice("تم حفظ إثبات الاستلام في سجل التوصيل.");
+    await load(); setBusyDeliveryProof(null);
   }
 
   async function updateOrder(order: Order, nextStatus: string) {
@@ -663,6 +717,26 @@ function OrdersPage() {
               {(canManage || order.assigned_to === user?.id) && <select aria-label="حالة التوصيل" value={order.delivery_status} onChange={(event) => void updateDeliveryStatus(order, event.target.value)} className="mt-2 w-full rounded-lg border bg-background px-2 py-2">
                 {deliveryStatuses.map(([value,label]) => <option key={value} value={value}>{label}</option>)}
               </select>}
+            </div>}
+            {order.fulfillment_type === "delivery" && order.delivery_status === "delivered" && (canManage || (role === "agent" && order.assigned_to === user?.id && membership?.employeeType === "onsite")) && <div className="mt-2 rounded-lg border border-primary/25 p-3">
+              <p className="text-xs font-bold">إثبات استلام الطلب</p>
+              <p className="mt-1 text-[10px] text-muted-foreground">سجّل اسم المستلم ومكان التسليم. هذا سجل نصي/مكاني، وليس صورة أو تحقق OTP.</p>
+              <form onSubmit={(event) => { event.preventDefault(); void recordDeliveryProof(order); }} className="mt-2 grid gap-2">
+                <input required maxLength={120} value={deliveryRecipients[order.id] ?? ""} onChange={(event) => setDeliveryRecipients((current) => ({ ...current, [order.id]: event.target.value }))} placeholder="اسم الشخص الذي استلم الطلب" className="w-full rounded-lg border bg-background px-3 py-2 text-xs" />
+                <input maxLength={500} value={deliveryProofLocations[order.id] ?? ""} onChange={(event) => setDeliveryProofLocations((current) => ({ ...current, [order.id]: event.target.value }))} placeholder="مكان التسليم (اختياري)" className="w-full rounded-lg border bg-background px-3 py-2 text-xs" />
+                <textarea maxLength={700} value={deliveryProofNotes[order.id] ?? ""} onChange={(event) => setDeliveryProofNotes((current) => ({ ...current, [order.id]: event.target.value }))} placeholder="ملاحظة أو تفاصيل الاستلام (اختياري)" rows={2} className="w-full rounded-lg border bg-background px-3 py-2 text-xs" />
+                <button type="submit" disabled={busyDeliveryProof === order.id} className="rounded-lg bg-primary px-3 py-2 text-xs font-bold text-primary-foreground disabled:opacity-50">{busyDeliveryProof === order.id ? "جارٍ حفظ الإثبات..." : "حفظ إثبات الاستلام"}</button>
+              </form>
+            </div>}
+            {(deliveryEventsByOrder[order.id] ?? []).length > 0 && <div className="mt-2 rounded-lg border border-border/60 p-3">
+              <p className="text-xs font-bold">سجل التوصيل والاستلام</p>
+              <div className="mt-2 space-y-2">
+                {(deliveryEventsByOrder[order.id] ?? []).slice(0, 5).map((event) => <div key={event.id} className="border-t border-border/60 pt-2 text-[11px]">
+                  <div className="flex items-center justify-between gap-2"><span className="font-semibold">{deliveryLabel(event.status)}</span><time className="text-muted-foreground">{new Date(event.created_at).toLocaleString("ar-IQ")}</time></div>
+                  {event.note && <p className="mt-1 whitespace-pre-line text-muted-foreground">{event.note}</p>}
+                  {event.location_text && <p className="mt-1 text-muted-foreground">المكان: {event.location_text}</p>}
+                </div>)}
+              </div>
             </div>}
             {order.inventory_applied_at && <p className="mt-2 text-xs font-medium text-success">تم تحديث المخزون عند إكمال الطلب · {new Date(order.inventory_applied_at).toLocaleString("ar-IQ")}</p>}
             {order.notes && <p className="mt-2 text-xs text-muted-foreground">{order.notes}</p>}
