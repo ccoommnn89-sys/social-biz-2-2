@@ -9,14 +9,12 @@ import { supabase } from "@/lib/supabase";
 
 type Member = {
   user_id: string; role: "manager" | "supervisor" | "agent"; employee_type: "electronic" | "onsite"; created_at: string; branch_id: string; branch_name?: string;
-};
-type Branch = { id: string; name: string; is_default: boolean; is_active: boolean; monthly_fee_iqd: number };
-type MemberProfile = {
   display_name: string; username: string; contact_email: string | null;
   phone?: string | null; job_title?: string | null; start_date?: string | null; monthly_salary?: number | null;
   currency_code?: string; cv_summary?: string | null; experience?: string | null; education?: string | null;
   skills?: string | null; manager_notes?: string | null; photo_path?: string | null; photo_url?: string | null;
 };
+type Branch = { id: string; name: string; is_default: boolean; is_active: boolean; monthly_fee_iqd: number };
 const inputClass = "min-w-0 rounded-xl border bg-background px-3 py-3 text-sm";
 const today = new Date().toISOString().slice(0, 10);
 
@@ -82,7 +80,6 @@ export function AddEmployeePage() {
     /* member rows are scoped to this company; the branch id is the employee's assigned branch. */
     const selectedMemberRows = memberRows ?? [];
     const memberRowsForDirectory = selectedMemberRows;
-      .in("role", ["agent", "supervisor"]).order("created_at", { ascending: true });
     const ids = memberRowsForDirectory.map((x) => x.user_id);
     if (!ids.length) { setMembers([]); setLoadingDirectory(false); return; }
     const [{ data: profiles, error: profileError }, { data: hrRows, error: hrError }] = await Promise.all([
@@ -151,8 +148,10 @@ export function AddEmployeePage() {
       } else if (data?.error) setError(data.error);
       else {
         if (newEmployeeBranchId) {
-          const { error: branchAssignError } = await supabase.from("company_members").update({ branch_id: newEmployeeBranchId }).eq("company_id", membership.companyId).eq("user_id", data.userId || data.user_id || data.member?.user_id);
-          if (branchAssignError) throw new Error("تم إنشاء الحساب، لكن تعذر ربطه بالفرع المحدد. راجع ملف الموظفين لتعيين الفرع.");
+          const { data: createdProfile, error: lookupError } = await supabase.from("profiles").select("id").eq("username", username.trim().toLowerCase()).maybeSingle();
+          if (lookupError || !createdProfile?.id) throw new Error("تم إنشاء الحساب، لكن تعذر تحديد حساب الموظف لربطه بالفرع.");
+          const { error: branchAssignError } = await supabase.from("company_members").update({ branch_id: newEmployeeBranchId }).eq("company_id", membership.companyId).eq("user_id", createdProfile.id);
+          if (branchAssignError) throw new Error("تم إنشاء الحساب، لكن تعذر ربطه بالفرع المحدد. افتح ملف الموظفين لإعادة تعيين الفرع.");
         }
         setNotice(`تم إنشاء حساب الموظف بنجاح. اسم المستخدم: ${username.trim().toLowerCase()} — احتفظ بكلمة المرور الأولية خارج التطبيق.`);
         setName(""); setUsername(""); setEmail(""); setPassword(""); setEmployeeType("onsite");
