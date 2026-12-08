@@ -176,7 +176,7 @@ function Sidebar({ onNavigate, logoUrl, mobile = false }: { onNavigate?: () => v
       <div className="rounded-2xl border border-sidebar-border bg-sidebar-accent/50 px-3 py-3">
         <div className="flex items-center justify-between gap-2">
           <p className="text-xs font-bold text-sidebar-foreground">الإصدارات</p>
-          <span dir="ltr" className="rounded-full bg-primary/10 px-2 py-1 text-[10px] font-extrabold text-primary">V1.6</span>
+          <span dir="ltr" className="rounded-full bg-primary/10 px-2 py-1 text-[10px] font-extrabold text-primary">V1.7</span>
         </div>
       </div>
     </div>
