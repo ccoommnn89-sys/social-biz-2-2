@@ -24,9 +24,11 @@ type Order = {
   id: string; order_number: number; customer_id: string | null; status: string;
   payment_status: string; currency_code: string; total_amount: number;
   notes: string | null; assigned_to: string | null; created_by: string; customer_name: string | null; customer_phone: string | null; delivery_address: string | null; fulfillment_type: string; delivery_status: string; inventory_applied_at: string | null; table_label: string | null; kitchen_status: string; created_at: string;
+  invoice_text: string | null; invoice_prepared_at: string | null;
 };
 type ProductVariant = { id: string; product_id: string; sku: string | null; size_label: string | null; color_label: string | null; price: number; stock_quantity: number; is_active: boolean };
-type DraftItem = { product_id: string; variant_id: string; quantity: string };
+type DraftItem = { mode: "catalog" | "manual"; product_id: string; variant_id: string; quantity: string; manual_name: string; manual_price: string; size_label: string };
+const emptyDraftItem = (): DraftItem => ({ mode: "catalog", product_id: "", variant_id: "", quantity: "1", manual_name: "", manual_price: "0", size_label: "" });
 const statuses = [
   ["new", "جديد", "primary"], ["processing", "قيد التجهيز", "warning"],
   ["ready", "جاهز", "success"], ["completed", "مكتمل", "success"], ["cancelled", "ملغي", "danger"],
@@ -78,19 +80,14 @@ function OrdersPage() {
   const [assignedTo, setAssignedTo] = useState("");
   const [currency, setCurrency] = useState("IQD");
   const [notes, setNotes] = useState("");
-  const [draftItems, setDraftItems] = useState<DraftItem[]>([{ product_id: "", variant_id: "", quantity: "1" }]);
+  const [draftItems, setDraftItems] = useState<DraftItem[]>([emptyDraftItem()]);
+  const [invoicePreview, setInvoicePreview] = useState("");
   const [search, setSearch] = useState("");
   const [statusFilter, setStatusFilter] = useState("all");
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
-  const [handoffCustomer, setHandoffCustomer] = useState("");
-  const [handoffPhone, setHandoffPhone] = useState("");
-  const [handoffAddress, setHandoffAddress] = useState("");
-  const [handoffProduct, setHandoffProduct] = useState("");
-  const [handoffPrice, setHandoffPrice] = useState("0");
-  const [handoffQuantity, setHandoffQuantity] = useState("1");
 
   const load = useCallback(async () => {
     if (!membership) return;
@@ -99,7 +96,7 @@ function OrdersPage() {
     setIsRestaurant((businessUnits ?? []).some((unit) => unit.category_code === "food_restaurants"));
     setIsFashion((businessUnits ?? []).some((unit) => unit.category_code === "fashion"));
     let query = supabase.from("orders")
-      .select("id,order_number,customer_id,status,payment_status,currency_code,total_amount,notes,assigned_to,created_by,customer_name,customer_phone,delivery_address,fulfillment_type,delivery_status,inventory_applied_at,table_label,kitchen_status,created_at")
+      .select("id,order_number,customer_id,status,payment_status,currency_code,total_amount,notes,assigned_to,created_by,customer_name,customer_phone,delivery_address,fulfillment_type,delivery_status,inventory_applied_at,table_label,kitchen_status,created_at,invoice_text,invoice_prepared_at")
       .eq("company_id", membership.companyId).order("created_at", { ascending: false }).limit(250);
     if (role === "agent" && user) query = query.eq(membership.employeeType === "electronic" ? "created_by" : "assigned_to", user.id);
     const { data, error: fetchError } = await query;
@@ -168,7 +165,7 @@ function OrdersPage() {
   useEffect(() => {
     if (!membership || !canCreateOrder) return;
     Promise.all([
-      canManage ? supabase.from("products").select("id,name,price,currency_code,is_active").eq("company_id", membership.companyId).eq("is_active", true).order("name") : Promise.resolve({data:[],error:null}),
+      canCreateOrder ? supabase.from("products").select("id,name,price,currency_code,is_active").eq("company_id", membership.companyId).eq("is_active", true).order("name") : Promise.resolve({data:[],error:null}),
       canManage ? supabase.from("customers").select("id,full_name,phone").eq("company_id", membership.companyId).order("full_name").limit(500) : Promise.resolve({data:[],error:null}),
       supabase.from("company_members").select("user_id,role,employee_type").eq("company_id", membership.companyId),
       supabase.from("product_variants").select("id,product_id,sku,size_label,color_label,price,stock_quantity,is_active").eq("company_id", membership.companyId),
@@ -201,28 +198,44 @@ function OrdersPage() {
 
   const currencyProducts = products.filter((product) => product.currency_code === currency);
   const draftTotal = draftItems.reduce((sum, item) => {
+    const quantity = Number(item.quantity);
+    if (!Number.isFinite(quantity) || quantity <= 0) return sum;
+    if (item.mode === "manual") {
+      const price = Number(item.manual_price);
+      return sum + (Number.isFinite(price) && price >= 0 ? price * quantity : 0);
+    }
     const product = products.find((row) => row.id === item.product_id);
     const variant = productVariants.find((row) => row.id === item.variant_id && row.product_id === item.product_id);
-    const quantity = Number(item.quantity);
-    return sum + (product && Number.isFinite(quantity) && quantity > 0 ? Number(variant?.price ?? product.price) * quantity : 0);
+    return sum + (product ? Number(variant?.price ?? product.price) * quantity : 0);
   }, 0);
   const sum = (code: string) => orders.filter((order) => order.currency_code === code && order.status !== "cancelled")
     .reduce((total, order) => total + Number(order.total_amount), 0);
 
   async function createOrder(event: React.FormEvent) {
     event.preventDefault();
-    if (!membership || !user || !canManage) return;
-    const cleanItems = draftItems.filter((item) => item.product_id && Number(item.quantity) > 0)
-      .map((item) => ({ product_id: item.product_id, quantity: Number(item.quantity), ...(item.variant_id ? { variant_id: item.variant_id } : {}) }));
-    if (isFashion && draftItems.some((item) => item.product_id && productVariants.some((variant) => variant.product_id === item.product_id) && !item.variant_id)) {
-      setError("اختر المقاس أو اللون لكل منتج له متغيرات قبل إنشاء الطلب."); return;
+    if (!membership || !user || !canCreateOrder) return;
+    if (isOnlineAgent && (!customerName.trim() || !customerPhone.trim() || !assignedTo)) {
+      setError("موظف الأونلاين يحتاج اسم الزبون ورقم هاتفه واختيار موظف حضوري."); return;
+    }
+    const cleanItems = draftItems.filter((item) => Number(item.quantity) > 0 && (
+      item.mode === "manual" ? item.manual_name.trim() : item.product_id
+    )).map((item) => item.mode === "manual"
+      ? { product_name: item.manual_name.trim(), unit_price: Number(item.manual_price), quantity: Number(item.quantity), ...(item.size_label.trim() ? { size_label: item.size_label.trim() } : {}) }
+      : { product_id: item.product_id, quantity: Number(item.quantity), ...(item.variant_id ? { variant_id: item.variant_id } : {}) });
+    if (draftItems.some((item) => item.mode === "manual" && item.manual_name.trim() &&
+      (!Number.isFinite(Number(item.manual_price)) || Number(item.manual_price) < 0 || !Number.isFinite(Number(item.quantity)) || Number(item.quantity) <= 0))) {
+      setError("تأكد من سعر وكمية كل منتج يدوي."); return;
+    }
+    if (isFashion && draftItems.some((item) => item.mode === "catalog" && item.product_id &&
+      productVariants.some((variant) => variant.product_id === item.product_id) && !item.variant_id)) {
+      setError("اختر المقاس أو اللون لكل منتج له متغيرات."); return;
     }
     if (!cleanItems.length) { setError("أضف منتجاً واحداً على الأقل وحدد الكمية."); return; }
-    if (cleanItems.some((item) => !Number.isFinite(item.quantity) || item.quantity <= 0)) { setError("تأكد من كميات المنتجات."); return; }
-    setBusy(true); setError(""); setNotice("");
+    if (cleanItems.length > 50) { setError("الحد الأعلى 50 صنفاً في الطلب الواحد."); return; }
+    setBusy(true); setError(""); setNotice(""); setInvoicePreview("");
     const { data, error: createError } = await supabase.rpc("create_company_order_with_delivery", {
       p_company_id: membership.companyId,
-      p_customer_id: customerId || null,
+      p_customer_id: canManage ? customerId || null : null,
       p_currency_code: currency,
       p_notes: notes.trim() || null,
       p_items: cleanItems,
@@ -231,8 +244,9 @@ function OrdersPage() {
       p_customer_phone: customerPhone.trim() || null,
       p_delivery_address: deliveryAddress.trim() || null,
     });
-    if (createError) setError(getArabicErrorMessage(createError));
-    else {
+    if (createError) {
+      setError(getArabicErrorMessage(createError));
+    } else {
       let serviceDetailsSaved = true;
       if (isRestaurant) {
         const { error: detailsError } = await supabase.rpc("update_restaurant_order_details", {
@@ -242,36 +256,47 @@ function OrdersPage() {
         if (detailsError) { serviceDetailsSaved = false; setError("تم إنشاء الطلب، لكن تعذر حفظ نوع الخدمة: " + detailsError.message); }
       }
       await recordAudit(membership.companyId, "إنشاء طلب جديد", "order", data, {
-        customer_id: customerId || null, item_count: cleanItems.length, currency,
+        customer_id: canManage ? customerId || null : null, item_count: cleanItems.length, currency,
         fulfillment_type: isRestaurant ? fulfillmentType : null,
       });
-      setCustomerId(""); setCustomerName(""); setCustomerPhone(""); setDeliveryAddress(""); setAssignedTo(""); setNotes(""); setDraftItems([{ product_id: "", variant_id: "", quantity: "1" }]);
+      const [orderResult, lineResult] = await Promise.all([
+        supabase.from("orders").select("order_number,customer_name,customer_phone,delivery_address,total_amount,currency_code")
+          .eq("company_id", membership.companyId).eq("id", data).single(),
+        supabase.from("order_items").select("product_name,quantity,unit_price,line_total")
+          .eq("company_id", membership.companyId).eq("order_id", data).order("created_at"),
+      ]);
+      if (orderResult.error || lineResult.error || !orderResult.data) {
+        setError("تم إنشاء الطلب، لكن تعذر تجهيز نسخة الفاتورة. الطلب محفوظ ويمكن فتحه من سجل الطلبات.");
+      } else {
+        const savedOrder = orderResult.data;
+        const savedLines = lineResult.data ?? [];
+        const quantityTotal = savedLines.reduce((total, line) => total + Number(line.quantity), 0);
+        const money = (value: number) => Number(value).toLocaleString("en-US");
+        const invoiceText = [
+          "فاتورة طلب", "مدارك MADARIK", "",
+          "اسم الزبون: " + (savedOrder.customer_name || "غير مسجل"),
+          "رقم الهاتف: " + (savedOrder.customer_phone || "غير مسجل"),
+          "العنوان: " + (savedOrder.delivery_address || "غير مسجل"),
+          "رقم الطلب: " + savedOrder.order_number, "", "تفاصيل المنتجات:",
+          ...savedLines.flatMap((line, index) => [
+            (index + 1) + ". " + line.product_name,
+            "العدد: " + money(Number(line.quantity)),
+            "سعر القطعة: " + money(Number(line.unit_price)) + " " + savedOrder.currency_code,
+            "المجموع: " + money(Number(line.line_total)) + " " + savedOrder.currency_code, "",
+          ]),
+          "مجموع القطع: " + money(quantityTotal),
+          "مجموع الحساب: " + money(Number(savedOrder.total_amount)) + " " + savedOrder.currency_code,
+        ].join("\n");
+        const { error: invoiceSaveError } = await supabase.rpc("save_company_order_invoice", {
+          p_order_id: data, p_invoice_text: invoiceText,
+        });
+        if (invoiceSaveError) setError("تم إنشاء الطلب، لكن تعذر حفظ نص الفاتورة: " + getArabicErrorMessage(invoiceSaveError));
+        else setInvoicePreview(invoiceText);
+      }
+      setCustomerId(""); setCustomerName(""); setCustomerPhone(""); setDeliveryAddress(""); setAssignedTo(""); setNotes(""); setDraftItems([emptyDraftItem()]);
       setFulfillmentType("delivery"); setTableLabel("");
-      if (serviceDetailsSaved) setNotice("تم إنشاء الطلب وحفظ تفاصيله وحساب مجموعه تلقائياً.");
+      if (serviceDetailsSaved) setNotice("تم إنشاء الطلب وحفظ الفاتورة داخله. تقدر تشارك نصها مع الزبون.");
       await load();
-    }
-    setBusy(false);
-  }
-
-  async function createHandoffOrder(event: React.FormEvent) {
-    event.preventDefault();
-    if (!membership || !user || !isOnlineAgent) return;
-    if (!assignedTo || !handoffCustomer.trim() || !handoffProduct.trim()) { setError("أكمل اسم الزبون والمنتج واختر الموظف الحضوري."); return; }
-    const quantity = Number(handoffQuantity), price = Number(handoffPrice);
-    if (!Number.isFinite(quantity) || quantity <= 0 || !Number.isFinite(price) || price < 0) { setError("تأكد من السعر والكمية."); return; }
-    setBusy(true); setError(""); setNotice("");
-    const { data, error: createError } = await supabase.rpc("create_handoff_order", {
-      p_company_id: membership.companyId, p_assigned_to: assignedTo,
-      p_customer_name: handoffCustomer.trim(), p_customer_phone: handoffPhone.trim() || null,
-      p_delivery_address: handoffAddress.trim() || null, p_notes: notes.trim() || null,
-      p_currency_code: currency,
-      p_items: [{ product_name: handoffProduct.trim(), unit_price: price, quantity }],
-    });
-    if (createError) setError(getArabicErrorMessage(createError));
-    else {
-      await recordAudit(membership.companyId, "تحويل طلب من موظف أونلاين إلى موظف حضوري", "order", data, { assigned_to: assignedTo, product: handoffProduct.trim() });
-      setHandoffCustomer(""); setHandoffPhone(""); setHandoffAddress(""); setHandoffProduct(""); setHandoffPrice("0"); setHandoffQuantity("1"); setNotes(""); setAssignedTo("");
-      setNotice("تم تحويل الطلب وإرسال تنبيه للموظف الحضوري."); await load();
     }
     setBusy(false);
   }
@@ -443,37 +468,22 @@ function OrdersPage() {
       <Card><p className="text-xs text-muted-foreground">إجمالي IQD</p><p className="mt-1 text-lg font-extrabold">{sum("IQD").toLocaleString("en-US")}</p></Card>
       <Card><p className="text-xs text-muted-foreground">إجمالي USD</p><p className="mt-1 text-lg font-extrabold">{sum("USD").toLocaleString("en-US")}</p></Card>
     </div>
-    {isOnlineAgent && <Card>
-      <SectionTitle title="تحويل طلب جديد للموظف الحضوري" hint="أدخل تفاصيل طلب الزبون ثم أرسله مباشرة للموظف المسؤول عن التجهيز." />
-      <form onSubmit={(event) => void createHandoffOrder(event)} className="grid gap-3 sm:grid-cols-2">
-        <input required maxLength={120} value={handoffCustomer} onChange={(event) => setHandoffCustomer(event.target.value)} placeholder="اسم الزبون" className="rounded-xl border bg-background px-3 py-3 text-sm" />
-        <input maxLength={40} value={handoffPhone} onChange={(event) => setHandoffPhone(event.target.value)} placeholder="رقم هاتف الزبون" className="rounded-xl border bg-background px-3 py-3 text-sm" />
-        <input required maxLength={160} value={handoffProduct} onChange={(event) => setHandoffProduct(event.target.value)} placeholder="المنتج المطلوب — مثال: حذاء رياضي" className="rounded-xl border bg-background px-3 py-3 text-sm" />
-        <div className="grid grid-cols-2 gap-2"><input type="number" min="0" step="0.01" value={handoffPrice} onChange={(event) => setHandoffPrice(event.target.value)} placeholder="السعر" className="min-w-0 rounded-xl border bg-background px-3 py-3 text-sm" /><input type="number" min="0.01" step="0.01" required value={handoffQuantity} onChange={(event) => setHandoffQuantity(event.target.value)} placeholder="الكمية" className="min-w-0 rounded-xl border bg-background px-3 py-3 text-sm" /></div>
-        <input maxLength={500} value={handoffAddress} onChange={(event) => setHandoffAddress(event.target.value)} placeholder="عنوان التوصيل (اختياري)" className="rounded-xl border bg-background px-3 py-3 text-sm sm:col-span-2" />
-        <select required value={assignedTo} onChange={(event) => setAssignedTo(event.target.value)} className="rounded-xl border bg-background px-3 py-3 text-sm sm:col-span-2"><option value="">اختر الموظف الحضوري المستلم</option>{members.filter((member) => member.role === "agent" && member.employee_type === "onsite").map((member) => <option key={member.user_id} value={member.user_id}>{member.display_name || member.user_id.slice(0, 8)}</option>)}</select>
-        <select value={currency} onChange={(event) => setCurrency(event.target.value)} className="rounded-xl border bg-background px-3 py-3 text-sm"><option value="IQD">دينار عراقي IQD</option><option value="USD">دولار USD</option></select>
-        <input maxLength={1000} value={notes} onChange={(event) => setNotes(event.target.value)} placeholder="القياس، اللون، ملاحظات إضافية" className="rounded-xl border bg-background px-3 py-3 text-sm" />
-        <button disabled={busy || !members.some((member) => member.role === "agent" && member.employee_type === "onsite")} className="rounded-xl bg-primary px-5 py-3 text-sm font-bold text-primary-foreground disabled:opacity-50 sm:col-span-2">{busy ? "جارٍ تحويل الطلب..." : "إرسال الطلب للموظف الحضوري"}</button>
-        {!members.some((member) => member.role === "agent" && member.employee_type === "onsite") && <p className="text-xs text-destructive sm:col-span-2">لا يوجد موظف حضوري مضاف للشركة. أضف موظفاً حضورياً أولاً.</p>}
-      </form>
-    </Card>}
-    {canManage && <Card>
-      <SectionTitle title="إنشاء طلب جديد" hint="يُحفظ كطلب فعلي داخل قاعدة بيانات الشركة" />
+    {canCreateOrder && <Card>
+      <SectionTitle title="إنشاء طلب جديد" hint={isOnlineAgent ? "سجّل طلب الزبون واختر الموظف الحضوري، ثم جهّز فاتورته كرسالة نصية." : "يُحفظ كطلب فعلي داخل قاعدة بيانات الشركة."} />
       <form onSubmit={(event) => void createOrder(event)} className="space-y-3">
         <div className="grid gap-2 sm:grid-cols-2">
-          <select value={customerId} onChange={(event) => setCustomerId(event.target.value)} className="rounded-xl border bg-background px-3 py-3 text-sm">
+          {canManage && <select value={customerId} onChange={(event) => setCustomerId(event.target.value)} className="rounded-xl border bg-background px-3 py-3 text-sm">
             <option value="">طلب بدون ربط زبون</option>
             {customers.map((customer) => <option key={customer.id} value={customer.id}>{customer.full_name}{customer.phone ? " — " + customer.phone : ""}</option>)}
-          </select>
-          <input maxLength={120} value={customerName} onChange={(event) => setCustomerName(event.target.value)} placeholder="اسم الزبون (اختياري إذا اخترت زبوناً)" className="rounded-xl border bg-background px-3 py-3 text-sm" />
-          <input maxLength={40} inputMode="tel" value={customerPhone} onChange={(event) => setCustomerPhone(event.target.value)} placeholder="رقم هاتف الزبون" className="rounded-xl border bg-background px-3 py-3 text-sm" />
+          </select>}
+          <input required={isOnlineAgent} maxLength={120} value={customerName} onChange={(event) => setCustomerName(event.target.value)} placeholder="اسم الزبون (اختياري للمدير)" className="rounded-xl border bg-background px-3 py-3 text-sm" />
+          <input required={isOnlineAgent} maxLength={40} inputMode="tel" value={customerPhone} onChange={(event) => setCustomerPhone(event.target.value)} placeholder="رقم هاتف الزبون" className="rounded-xl border bg-background px-3 py-3 text-sm" />
           <input maxLength={500} value={deliveryAddress} onChange={(event) => setDeliveryAddress(event.target.value)} placeholder="عنوان التوصيل" className="rounded-xl border bg-background px-3 py-3 text-sm sm:col-span-2" />
-          <select value={assignedTo} onChange={(event) => setAssignedTo(event.target.value)} className="rounded-xl border bg-background px-3 py-3 text-sm">
+          <select required={isOnlineAgent} value={assignedTo} onChange={(event) => setAssignedTo(event.target.value)} className="rounded-xl border bg-background px-3 py-3 text-sm">
             <option value="">بدون إسناد لموظف</option>
-            {members.map((member) => <option key={member.user_id} value={member.user_id}>{member.display_name || member.user_id.slice(0, 8)} — {member.role === "manager" ? "مدير" : member.role === "supervisor" ? "مشرف" : "موظف"}</option>)}
+            {members.filter((member) => !isOnlineAgent || (member.role === "agent" && member.employee_type === "onsite")).map((member) => <option key={member.user_id} value={member.user_id}>{member.display_name || member.user_id.slice(0, 8)} — {member.role === "manager" ? "مدير" : member.role === "supervisor" ? "مشرف" : "موظف حضوري"}</option>)}
           </select>
-          <select value={currency} onChange={(event) => { setCurrency(event.target.value); setDraftItems([{ product_id: "", variant_id: "", quantity: "1" }]); }} className="rounded-xl border bg-background px-3 py-3 text-sm">
+          <select value={currency} onChange={(event) => { setCurrency(event.target.value); setDraftItems([emptyDraftItem()]); }} className="rounded-xl border bg-background px-3 py-3 text-sm">
             <option value="IQD">دينار عراقي IQD</option><option value="USD">دولار USD</option>
           </select>
           <input value={notes} onChange={(event) => setNotes(event.target.value)} placeholder="ملاحظات الطلب (اختياري)" className="rounded-xl border bg-background px-3 py-3 text-sm" />
@@ -485,27 +495,46 @@ function OrdersPage() {
         <div className="space-y-2">
           {draftItems.map((item, index) => {
             const options = productVariants.filter((variant) => variant.product_id === item.product_id && variant.is_active);
-            return <div key={index} className="grid grid-cols-[minmax(0,1fr)_92px_36px] gap-2">
-              <select required value={item.product_id} onChange={(event) => setDraftItems((rows) => rows.map((row, i) => i === index ? { ...row, product_id: event.target.value, variant_id: "" } : row))} className="min-w-0 rounded-xl border bg-background px-2 py-3 text-sm">
-                <option value="">اختر منتجاً ({currency})</option>
-                {currencyProducts.map((product) => <option key={product.id} value={product.id}>{product.name} — {Number(product.price).toLocaleString("en-US")}</option>)}
-              </select>
-              <input aria-label="الكمية" type="number" min="0.01" step="0.01" required value={item.quantity} onChange={(event) => setDraftItems((rows) => rows.map((row, i) => i === index ? { ...row, quantity: event.target.value } : row))} className="w-full rounded-xl border bg-background px-2 py-3 text-sm" />
-              <button type="button" aria-label="حذف المنتج" disabled={draftItems.length === 1} onClick={() => setDraftItems((rows) => rows.filter((_, i) => i !== index))} className="rounded-xl border text-lg disabled:opacity-30">×</button>
-              {isFashion && productVariants.some((variant) => variant.product_id === item.product_id) && <select required disabled={!options.length} value={item.variant_id} onChange={(event) => setDraftItems((rows) => rows.map((row, i) => i === index ? { ...row, variant_id: event.target.value } : row))} className="min-w-0 rounded-xl border bg-background px-2 py-3 text-sm col-span-3">
-                <option value="">{options.length ? "اختر المقاس / اللون" : "لا يوجد مقاس أو لون متاح حالياً"}</option>
-                {options.map((variant) => <option key={variant.id} value={variant.id}>{[variant.size_label,variant.color_label,variant.sku].filter(Boolean).join(" · ")} — {Number(variant.price).toLocaleString("en-US")} — مخزون {Number(variant.stock_quantity).toLocaleString("en-US")}</option>)}
-              </select>}
+            return <div key={index} className="rounded-xl border p-3 space-y-2">
+              <div className="flex flex-wrap items-center gap-2">
+                <button type="button" onClick={() => setDraftItems((rows) => rows.map((row, i) => i === index ? { ...row, mode: "catalog" } : row))} className={"rounded-lg px-3 py-2 text-xs font-semibold " + (item.mode === "catalog" ? "bg-primary text-primary-foreground" : "border")}>من المنتجات</button>
+                <button type="button" onClick={() => setDraftItems((rows) => rows.map((row, i) => i === index ? { ...row, mode: "manual", product_id: "", variant_id: "" } : row))} className={"rounded-lg px-3 py-2 text-xs font-semibold " + (item.mode === "manual" ? "bg-primary text-primary-foreground" : "border")}>إضافة يدوية</button>
+                <button type="button" aria-label="حذف المنتج" disabled={draftItems.length === 1} onClick={() => setDraftItems((rows) => rows.filter((_, i) => i !== index))} className="ms-auto rounded-lg border px-3 py-2 text-sm disabled:opacity-30">حذف</button>
+              </div>
+              {item.mode === "manual" ? <div className="grid gap-2 sm:grid-cols-2">
+                <input required maxLength={160} value={item.manual_name} onChange={(event) => setDraftItems((rows) => rows.map((row, i) => i === index ? { ...row, manual_name: event.target.value } : row))} placeholder="اسم المنتج يدوياً" className="rounded-xl border bg-background px-3 py-3 text-sm" />
+                <input required type="number" min="0" step="0.01" value={item.manual_price} onChange={(event) => setDraftItems((rows) => rows.map((row, i) => i === index ? { ...row, manual_price: event.target.value } : row))} placeholder="سعر القطعة" className="rounded-xl border bg-background px-3 py-3 text-sm" />
+                <input maxLength={80} value={item.size_label} onChange={(event) => setDraftItems((rows) => rows.map((row, i) => i === index ? { ...row, size_label: event.target.value } : row))} placeholder="القياس / اللون (اختياري)" className="rounded-xl border bg-background px-3 py-3 text-sm sm:col-span-2" />
+              </div> : <>
+                <select required value={item.product_id} onChange={(event) => setDraftItems((rows) => rows.map((row, i) => i === index ? { ...row, product_id: event.target.value, variant_id: "" } : row))} className="w-full rounded-xl border bg-background px-3 py-3 text-sm">
+                  <option value="">اختر منتجاً ({currency})</option>
+                  {currencyProducts.map((product) => <option key={product.id} value={product.id}>{product.name} — {Number(product.price).toLocaleString("en-US")}</option>)}
+                </select>
+                {isFashion && productVariants.some((variant) => variant.product_id === item.product_id) && <select required disabled={!options.length} value={item.variant_id} onChange={(event) => setDraftItems((rows) => rows.map((row, i) => i === index ? { ...row, variant_id: event.target.value } : row))} className="w-full rounded-xl border bg-background px-3 py-3 text-sm">
+                  <option value="">{options.length ? "اختر المقاس / اللون" : "لا يوجد مقاس أو لون متاح حالياً"}</option>
+                  {options.map((variant) => <option key={variant.id} value={variant.id}>{[variant.size_label,variant.color_label,variant.sku].filter(Boolean).join(" · ")} — {Number(variant.price).toLocaleString("en-US")} — مخزون {Number(variant.stock_quantity).toLocaleString("en-US")}</option>)}
+                </select>}
+              </>}
+              <input aria-label="الكمية" type="number" min="0.01" step="0.01" required value={item.quantity} onChange={(event) => setDraftItems((rows) => rows.map((row, i) => i === index ? { ...row, quantity: event.target.value } : row))} placeholder="الكمية" className="w-full rounded-xl border bg-background px-3 py-3 text-sm" />
             </div>;
           })}
-          <button type="button" onClick={() => setDraftItems((rows) => [...rows, { product_id: "", quantity: "1" }])} className="rounded-xl border px-3 py-2 text-xs font-semibold">+ إضافة منتج آخر</button>
+          <button type="button" onClick={() => setDraftItems((rows) => [...rows, emptyDraftItem()]) className="rounded-xl border px-3 py-2 text-xs font-semibold">+ إضافة منتج آخر</button>
         </div>
         <div className="flex items-center justify-between rounded-xl bg-secondary/70 px-4 py-3">
           <span className="text-sm font-semibold">المجموع التقديري</span><span className="text-lg font-extrabold">{draftTotal.toLocaleString("en-US")} {currency}</span>
         </div>
-        {!currencyProducts.length && <p className="text-xs text-muted-foreground">لا توجد منتجات فعالة بهذه العملة. أضف منتجاً من صفحة المنتجات والأسعار أولاً.</p>}
+        {!currencyProducts.length && <p className="text-xs text-muted-foreground">لا توجد منتجات فعالة بهذه العملة؛ تقدر تضيف الصنف يدوياً أو تضيفه من صفحة المنتجات والأسعار.</p>}
         <button disabled={busy || !currencyProducts.length} className="w-full rounded-xl bg-primary px-5 py-3 text-sm font-bold text-primary-foreground disabled:opacity-50">{busy ? "جارٍ إنشاء الطلب..." : "إنشاء وحفظ الطلب"}</button>
       </form>
+    </Card>}
+    {invoicePreview && <Card>
+      <SectionTitle title="فاتورة الطلب جاهزة" hint="تم حفظ نسخة الفاتورة داخل الطلب. النص التالي رسالة عادية بدون رابط." />
+      <textarea readOnly rows={14} value={invoicePreview} className="mt-3 w-full rounded-xl border bg-background px-3 py-3 text-sm leading-7" />
+      <div className="mt-3 grid gap-2 sm:grid-cols-3">
+        <button type="button" onClick={() => void navigator.clipboard.writeText(invoicePreview).then(() => setNotice("تم نسخ نص الفاتورة. افتح واتساب والصقه بالمحادثة."))} className="rounded-xl border px-4 py-3 text-sm font-bold">نسخ الفاتورة</button>
+        <button type="button" onClick={() => { if (navigator.share) void navigator.share({ text: invoicePreview }).catch((error) => { if (error?.name !== "AbortError") setError("تعذرت مشاركة الفاتورة."); }); else void navigator.clipboard.writeText(invoicePreview).then(() => setNotice("تم نسخ الفاتورة؛ الصقها في واتساب.")); }} className="rounded-xl bg-primary px-4 py-3 text-sm font-bold text-primary-foreground">مشاركة الرسالة</button>
+        <button type="button" onClick={() => setInvoicePreview("")} className="rounded-xl border px-4 py-3 text-sm font-bold">إغلاق</button>
+      </div>
     </Card>}
     <section>
       <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
@@ -550,6 +579,7 @@ function OrdersPage() {
               })}
             </div>}
             <div className="mt-3 flex items-center justify-between"><span className="text-xs text-muted-foreground">المجموع</span><strong>{Number(order.total_amount).toLocaleString("en-US")} {order.currency_code}</strong></div>
+            {order.invoice_text && <button type="button" onClick={() => setInvoicePreview(order.invoice_text || "")} className="mt-2 w-full rounded-lg border border-primary/40 px-3 py-2 text-xs font-bold text-primary">عرض الفاتورة المحفوظة</button>}
             <div className="mt-1 flex items-center justify-between"><span className="text-xs text-muted-foreground">الدفع</span><Pill tone={order.payment_status === "paid" ? "success" : "warning"}>{paymentLabel(order.payment_status)}</Pill></div>
             {canCollectPayments && (() => {
               const orderPayments = paymentsByOrder[order.id] ?? [];
