@@ -15,7 +15,6 @@ type NavItem = { to: NavPath; label: string; icon: typeof Inbox; managerOnly?: b
 type NavEntry = NavItem | { label: string; icon: typeof Inbox; children: NavItem[] };
 const groups: { label: string; items: NavEntry[] }[] = [
   { label: "الرئيسية", items: [
-    { to: "/employee-account", label: "كشف راتبي", icon: WalletCards, employeeAccountOnly: true },
     { to: "/", label: "لوحة التحكم", icon: LayoutDashboard, moduleKey: "dashboard" },
     { to: "/command-center", label: "مركز السيطرة", icon: Activity, managerOnly: true, moduleKey: "dashboard" },
   ]},
@@ -45,6 +44,7 @@ const groups: { label: string; items: NavEntry[] }[] = [
   ]},
   { label: "إدارة ومتابعة الأداء", items: [
     { to: "/tasks", label: "إدارة المهام", icon: ClipboardList, moduleKey: "tasks" },
+    { to: "/employee-account", label: "كشف راتبي", icon: WalletCards, employeeAccountOnly: true },
     { to: "/audit", label: "سجل المراقبة", icon: ShieldCheck, managerOnly: true },
     { to: "/reports", label: "التقارير", icon: BarChart3, moduleKey: "reports" },
   ]},
@@ -126,7 +126,7 @@ function Sidebar({ onNavigate, logoUrl, mobile = false }: { onNavigate?: () => v
     professional_services: { "/business-tools":"إدارة الشركة والمشاريع", "/knowledge":"الخدمات والأسعار", "/orders":"العقود والفواتير" },
     other: { "/business-tools":"أدوات إدارة النشاط", "/knowledge":"المنتجات والخدمات", "/orders":"الطلبات والمبيعات" },
   };
-  const employeePaths: NavPath[] = ["/team-management", "/", "/customers", "/sales", "/orders", "/daily-orders", "/order-tracking", "/invoices", "/inbox", "/handoff", "/shifts", "/leave", "/attendance", "/team-chat", "/tasks", "/notifications", "/tickets", "/subscription"];
+  const employeePaths: NavPath[] = ["/team-management", "/employee-account", "/", "/customers", "/sales", "/orders", "/daily-orders", "/order-tracking", "/invoices", "/inbox", "/handoff", "/shifts", "/leave", "/attendance", "/team-chat", "/tasks", "/notifications", "/tickets", "/subscription"];
   const canSeeItem = (item: NavItem) =>
     (!role ? Boolean(item.platformAdminOnly) : true) &&
     (!item.platformAdminOnly || isPlatformAdmin) &&
