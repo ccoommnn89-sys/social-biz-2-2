@@ -129,7 +129,8 @@ function Sidebar({ onNavigate, logoUrl, mobile = false }: { onNavigate?: () => v
   const canSeeItem = (item: NavItem) =>
     (!item.platformAdminOnly || isPlatformAdmin) &&
     (!item.moduleKey || enabledModules === null || enabledModules.includes(item.moduleKey)) &&
-    (!item.managerOnly || role === "manager") &&\n    (!item.managerOrSupervisorOnly || role === "manager" || role === "supervisor") &&
+    (!item.managerOnly || role === "manager") &&
+    (!item.managerOrSupervisorOnly || role === "manager" || role === "supervisor") &&
     (role !== "agent" || employeePaths.includes(item.to));
   const visibleGroups = groups.map((group) => ({
     ...group,
