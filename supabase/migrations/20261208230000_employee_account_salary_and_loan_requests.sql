@@ -81,19 +81,48 @@ create trigger employee_financial_branch_guard before insert or update on public
 drop trigger if exists employee_loan_branch_guard on public.employee_loan_requests;
 create trigger employee_loan_branch_guard before insert or update on public.employee_loan_requests for each row execute function private.enforce_employee_financial_branch();
 
-create or replace function public.get_my_employee_account(p_company_id uuid)
-returns table(display_name text,username text,branch_name text,monthly_salary numeric,currency_code text,role text)
-language sql stable security definer set search_path to ''
+-- Expose only the salary fields employees need; private HR details remain manager-only.
+drop function if exists public.get_my_employee_account(uuid);
+create table if not exists public.employee_account_salary(
+ company_id uuid not null,
+ employee_user_id uuid not null,
+ branch_id uuid not null,
+ monthly_salary numeric(14,2),
+ currency_code text not null default 'IQD' check(currency_code in ('IQD','USD')),
+ updated_at timestamptz not null default now(),
+ primary key(company_id,employee_user_id),
+ foreign key(company_id,employee_user_id) references public.company_members(company_id,user_id) on delete cascade,
+ foreign key(company_id,branch_id) references public.company_branches(company_id,id) on delete restrict
+);
+create index if not exists employee_account_salary_branch_idx on public.employee_account_salary(company_id,branch_id);
+alter table public.employee_account_salary enable row level security;
+drop policy if exists employee_account_salary_read on public.employee_account_salary;
+create policy employee_account_salary_read on public.employee_account_salary for select to authenticated
+using(employee_user_id=(select auth.uid()) or (private.has_company_role(company_id,array['manager']::text[]) and private.can_access_company_branch(company_id,branch_id)));
+drop policy if exists employee_account_salary_manager_insert on public.employee_account_salary;
+create policy employee_account_salary_manager_insert on public.employee_account_salary for insert to authenticated
+with check(private.has_company_role(company_id,array['manager']::text[]) and private.can_access_company_branch(company_id,branch_id));
+drop policy if exists employee_account_salary_manager_update on public.employee_account_salary;
+create policy employee_account_salary_manager_update on public.employee_account_salary for update to authenticated
+using(private.has_company_role(company_id,array['manager']::text[]) and private.can_access_company_branch(company_id,branch_id))
+with check(private.has_company_role(company_id,array['manager']::text[]) and private.can_access_company_branch(company_id,branch_id));
+create or replace function private.sync_employee_account_salary()
+returns trigger language plpgsql security definer set search_path to ''
 as $function$
- select p.display_name,p.username,b.name,coalesce(h.monthly_salary,0),coalesce(h.currency_code,'IQD'),m.role
- from public.company_members m
- join public.profiles p on p.id=m.user_id
- join public.company_branches b on b.id=m.branch_id and b.company_id=m.company_id
- left join public.employee_hr_profiles h on h.company_id=m.company_id and h.user_id=m.user_id
- where m.user_id=(select auth.uid()) and m.company_id=p_company_id and m.role in ('agent','supervisor')
- limit 1
+begin
+ insert into public.employee_account_salary(company_id,employee_user_id,branch_id,monthly_salary,currency_code,updated_at)
+ values(new.company_id,new.user_id,new.branch_id,new.monthly_salary,new.currency_code,now())
+ on conflict(company_id,employee_user_id) do update set
+  branch_id=excluded.branch_id,monthly_salary=excluded.monthly_salary,currency_code=excluded.currency_code,updated_at=now();
+ return new;
+end;
 $function$;
-revoke all on function public.get_my_employee_account(uuid) from public,anon;
-grant execute on function public.get_my_employee_account(uuid) to authenticated;
+drop trigger if exists employee_hr_sync_account_salary on public.employee_hr_profiles;
+create trigger employee_hr_sync_account_salary after insert or update of company_id,user_id,branch_id,monthly_salary,currency_code
+on public.employee_hr_profiles for each row execute function private.sync_employee_account_salary();
+insert into public.employee_account_salary(company_id,employee_user_id,branch_id,monthly_salary,currency_code)
+select company_id,user_id,branch_id,monthly_salary,currency_code from public.employee_hr_profiles
+on conflict(company_id,employee_user_id) do update set branch_id=excluded.branch_id,monthly_salary=excluded.monthly_salary,currency_code=excluded.currency_code,updated_at=now();
+grant select,insert,update on public.employee_account_salary to authenticated;
 grant select,insert,update,delete on public.employee_financial_records to authenticated;
 grant select,insert,update on public.employee_loan_requests to authenticated;
