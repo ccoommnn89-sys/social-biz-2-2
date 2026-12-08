@@ -293,7 +293,13 @@ export function AddEmployeePage() {
       updated_by: (await supabase.auth.getUser()).data.user?.id,
     }, { onConflict: "company_id,user_id" });
     if (e) setError(getArabicErrorMessage(e));
-    else { setEditing(null); await loadDirectory(); }
+    else {
+      if (photoPath) {
+        const { error: avatarError } = await supabase.from("profiles").update({ avatar_path: photoPath }).eq("id", editing.user_id);
+        if (avatarError) setError(getArabicErrorMessage(avatarError));
+      }
+      setEditing(null); await loadDirectory();
+    }
     setSavingHr(false);
   }
 
