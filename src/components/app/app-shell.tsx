@@ -11,7 +11,7 @@ import { LanguageSwitcher, useLanguage } from "@/lib/i18n";
 
 type NavPath = "/team-management" | "/" | "/customers" | "/sales" | "/orders" | "/daily-orders" | "/invoices" | "/tasks" | "/notifications" | "/tickets" | "/content" | "/inbox" | "/handoff" | "/shifts" | "/attendance" | "/audit" | "/moderation" | "/companies" | "/employees" | "/team-chat" | "/command-center" | "/business-tools" | "/knowledge" | "/reports" | "/integrations" | "/settings" | "/leave" | "/subscription" | "/platform-admin" | "/debts" | "/purchases" | "/order-tracking" | "/file-integrations";
 
-type NavItem = { to: NavPath; label: string; icon: typeof Inbox; managerOnly?: boolean; platformAdminOnly?: boolean; moduleKey?: string };
+type NavItem = { to: NavPath; label: string; icon: typeof Inbox; managerOnly?: boolean; managerOrSupervisorOnly?: boolean; platformAdminOnly?: boolean; moduleKey?: string };
 type NavEntry = NavItem | { label: string; icon: typeof Inbox; children: NavItem[] };
 const groups: { label: string; items: NavEntry[] }[] = [
   { label: "الرئيسية", items: [
@@ -57,7 +57,7 @@ const groups: { label: string; items: NavEntry[] }[] = [
   ]},
   { label: "الإعدادات والاشتراكات", items: [
     { to: "/integrations", label: "الربط مع المنصات", icon: Plug, managerOnly: true, moduleKey: "social" },
-    { to: "/file-integrations", label: "ربط الملفات", icon: FolderSync, managerOnly: true },
+    { to: "/file-integrations", label: "ربط الملفات", icon: FolderSync, managerOrSupervisorOnly: true },
     { to: "/settings", label: "الإعدادات", icon: Settings },
     { to: "/subscription", label: "اشتراك الشركة", icon: CreditCard },
     { to: "/platform-admin", label: "إدارة اشتراكات المنصة", icon: ShieldCheck, platformAdminOnly: true },
@@ -129,7 +129,7 @@ function Sidebar({ onNavigate, logoUrl, mobile = false }: { onNavigate?: () => v
   const canSeeItem = (item: NavItem) =>
     (!item.platformAdminOnly || isPlatformAdmin) &&
     (!item.moduleKey || enabledModules === null || enabledModules.includes(item.moduleKey)) &&
-    (!item.managerOnly || role === "manager") &&
+    (!item.managerOnly || role === "manager") &&\n    (!item.managerOrSupervisorOnly || role === "manager" || role === "supervisor") &&
     (role !== "agent" || employeePaths.includes(item.to));
   const visibleGroups = groups.map((group) => ({
     ...group,
