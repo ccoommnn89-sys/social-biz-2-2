@@ -24,6 +24,8 @@ function SubscriptionPage() {
   const [plans, setPlans] = useState<Plan[]>([]);
   const [selectedPlanCode, setSelectedPlanCode] = useState("launch");
   const [requests, setRequests] = useState<PaymentRequest[]>([]);
+  const [branchFeeTotal, setBranchFeeTotal] = useState(0);
+  const [additionalBranchCount, setAdditionalBranchCount] = useState(0);
   const [reference, setReference] = useState("");
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
@@ -37,6 +39,7 @@ function SubscriptionPage() {
       supabase.from("company_subscriptions").select("plan_code,status,amount_iqd,starts_at,ends_at,trial_ends_at").eq("company_id", membership.companyId).maybeSingle(),
       supabase.from("subscription_payment_requests").select("id,plan_code,amount_iqd,payment_reference,status,created_at,admin_note").eq("company_id", membership.companyId).order("created_at", { ascending: false }).limit(5),
       supabase.from("subscription_plans").select("code,name,amount_iqd,max_channels,max_members,max_monthly_posts,description,features").order("sort_order"),
+      supabase.from("company_branches").select("id,is_default,is_active,monthly_fee_iqd").eq("company_id", membership.companyId).eq("is_active", true),
     ]);
     if (subResult.error) setError("تعذر قراءة حالة الاشتراك: " + subResult.error.message);
     else setSubscription(subResult.data as Subscription | null);
@@ -44,6 +47,14 @@ function SubscriptionPage() {
     else setRequests((requestResult.data ?? []) as PaymentRequest[]);
     if (plansResult.error) setError((current) => current || "تعذر تحميل الباقات: " + plansResult.error.message);
     else setPlans((plansResult.data ?? []) as Plan[]);
+    const { data: branchRows, error: branchError } = await supabase.from("company_branches")
+      .select("id,is_default,is_active,monthly_fee_iqd").eq("company_id", membership.companyId).eq("is_active", true);
+    if (branchError) setError((current) => current || "تعذر حساب رسوم الفروع: " + branchError.message);
+    else {
+      const extraBranches = (branchRows ?? []).filter((branch) => !branch.is_default);
+      setAdditionalBranchCount(extraBranches.length);
+      setBranchFeeTotal(extraBranches.reduce((sum, branch) => sum + Number(branch.monthly_fee_iqd || 0), 0));
+    }
     setLoading(false);
   }, [membership?.companyId]);
 
@@ -63,7 +74,7 @@ function SubscriptionPage() {
       company_id: membership.companyId,
       requested_by: user.id,
       plan_code: selectedPlan.code,
-      amount_iqd: selectedPlan.amount_iqd,
+      amount_iqd: selectedPlan.amount_iqd + branchFeeTotal,
       payment_reference: reference.trim() || null,
     });
     if (insertError) setError("تعذر إرسال الطلب: " + getArabicErrorMessage(insertError));
@@ -99,8 +110,9 @@ function SubscriptionPage() {
             </div>
             <div className="rounded-2xl bg-secondary/60 p-4">
               <p className="text-xs text-muted-foreground">السعر الشهري للشركة</p>
-              <p className="mt-1 text-3xl font-black tabular-nums">{(currentPlan?.amount_iqd ?? subscription?.amount_iqd ?? 10000).toLocaleString("en-US")} <span className="text-base font-semibold">د.ع</span></p>
-              <p className="mt-1 text-xs text-muted-foreground">اشتراك واحد للشركة، وليس لكل موظف.</p>
+              <p className="mt-1 text-3xl font-black tabular-nums">{(subscription?.amount_iqd ?? currentPlan?.amount_iqd ?? 10000).toLocaleString("en-US")} <span className="text-base font-semibold">د.ع</span></p>
+              <p className="mt-1 text-xs text-muted-foreground">يشمل الباقة الأساسية ورسوم الفروع الإضافية النشطة.</p>
+              <p className="mt-2 text-xs text-muted-foreground">{additionalBranchCount} فروع إضافية × رسوم شهرية {branchFeeTotal.toLocaleString("en-US")} د.ع بالمجموع.</p>
             </div>
             <div className="grid gap-3 sm:grid-cols-2">
               <div className="rounded-xl border p-3"><p className="text-xs text-muted-foreground">تاريخ البداية</p><p className="mt-1 text-sm font-semibold">{dateLabel(subscription?.starts_at)}</p></div>
@@ -132,7 +144,7 @@ function SubscriptionPage() {
               <input value={reference} onChange={(event) => setReference(event.target.value)} maxLength={120} placeholder="اكتب رقم الوصل إذا دفعت مسبقاً" className="mt-2 w-full rounded-xl border bg-background px-3 py-3 text-sm font-normal"/>
             </label>
             <button type="button" disabled={busy || role !== "manager" || hasPending || !selectedPlan} onClick={() => void requestRenewal()} className="w-full rounded-xl bg-primary px-4 py-3 text-sm font-bold text-primary-foreground disabled:opacity-50">
-              {busy ? "جارٍ إرسال الطلب..." : hasPending ? "طلبك قيد المراجعة" : selectedPlan ? `طلب اشتراك ${selectedPlan.name} — ${selectedPlan.amount_iqd.toLocaleString("en-US")} د.ع` : "اختر باقة أولاً"}
+              {busy ? "جارٍ إرسال الطلب..." : hasPending ? "طلبك قيد المراجعة" : selectedPlan ? `طلب اشتراك ${selectedPlan.name} — ${(selectedPlan.amount_iqd + branchFeeTotal).toLocaleString("en-US")} د.ع` : "اختر باقة أولاً"}
             </button>
             {role !== "manager" && <p className="text-xs text-muted-foreground">إرسال طلب التجديد متاح لمدير الشركة فقط.</p>}
             <p className="text-[11px] leading-5 text-muted-foreground">إرسال الطلب لا يسحب أموالاً ولا يفعّل الاشتراك تلقائياً. لا توجد بوابة دفع مرتبطة حالياً.</p>
