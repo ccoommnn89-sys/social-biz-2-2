@@ -248,6 +248,7 @@ function OrdersPage() {
       setError(getArabicErrorMessage(createError));
     } else {
       let serviceDetailsSaved = true;
+      let invoiceSaved = false;
       if (isRestaurant && !isOnlineAgent) {
         const { error: detailsError } = await supabase.rpc("update_restaurant_order_details", {
           p_order_id: data, p_fulfillment_type: fulfillmentType,
@@ -291,11 +292,11 @@ function OrdersPage() {
           p_order_id: data, p_invoice_text: invoiceText,
         });
         if (invoiceSaveError) setError("تم إنشاء الطلب، لكن تعذر حفظ نص الفاتورة: " + getArabicErrorMessage(invoiceSaveError));
-        else setInvoicePreview(invoiceText);
+        else { invoiceSaved = true; setInvoicePreview(invoiceText); }
       }
       setCustomerId(""); setCustomerName(""); setCustomerPhone(""); setDeliveryAddress(""); setAssignedTo(""); setNotes(""); setDraftItems([emptyDraftItem()]);
       setFulfillmentType("delivery"); setTableLabel("");
-      if (serviceDetailsSaved) setNotice("تم إنشاء الطلب وحفظ الفاتورة داخله. تقدر تشارك نصها مع الزبون.");
+      if (serviceDetailsSaved && invoiceSaved) setNotice("تم إنشاء الطلب وحفظ الفاتورة داخله. تقدر تشارك نصها مع الزبون.");
       await load();
     }
     setBusy(false);
