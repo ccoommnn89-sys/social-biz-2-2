@@ -73,7 +73,7 @@ function BranchesPage() {
     {error && <p role="alert" className="rounded-xl bg-destructive/10 p-3 text-sm text-destructive">{error}</p>}
     {notice && <p role="status" className="rounded-xl bg-success-soft p-3 text-sm text-success">{notice}</p>}
     <Card>
-      <div className="flex items-center justify-between gap-3"><div><p className="font-semibold">إضافة فرع جديد</p><p className="mt-1 text-xs text-muted-foreground">يرث الفرع نشاط الشركة الأم ولا يستطيع تغييره.</p></div><span className="rounded-full bg-primary/10 px-3 py-1 text-xs font-bold text-primary">5,000 د.ع / شهر</span></div>
+      <div className="flex items-center justify-between gap-3"><div><p className="font-semibold">إضافة فرع جديد</p><p className="mt-1 text-xs text-muted-foreground">يرث نشاط الشركة الأم. الموظفون والمبيعات والمخزون والحسابات التشغيلية منفصلة لكل فرع، والمدير الرئيسي يشوف الجميع.</p></div><span className="rounded-full bg-primary/10 px-3 py-1 text-xs font-bold text-primary">5,000 د.ع / شهر</span></div>
       <form onSubmit={(event) => void createBranch(event)} className="mt-4 grid gap-3 sm:grid-cols-2">
         <label className="grid gap-1.5 text-xs font-medium">اسم الفرع<input required minLength={2} maxLength={120} value={name} onChange={(event) => setName(event.target.value)} className={inputClass} placeholder="مثلاً: فرع المنصور"/></label>
         <label className="grid gap-1.5 text-xs font-medium">رمز الفرع (اختياري)<input maxLength={32} value={code} onChange={(event) => setCode(event.target.value)} className={inputClass} placeholder="مثلاً: MNS-02"/></label>
