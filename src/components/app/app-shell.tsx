@@ -2,7 +2,7 @@ import { Link, useRouterState } from "@tanstack/react-router";
 import { useEffect, useState, type ReactNode } from "react";
 import {
   LayoutDashboard, Inbox, Bot, CalendarClock, ShieldCheck, MessageSquareWarning, Building2, Users, UserPlus, ShoppingCart, ClipboardList, Bell, Headset, MapPinCheck, MessageCircle, Activity,
-  BookOpen, BarChart3, Settings, Plug, CreditCard, Menu, X, Home, Ticket, Package, PackageCheck,
+  BookOpen, BarChart3, Settings, Plug, CreditCard, Menu, X, Home, Ticket, Package, PackageCheck, ChevronDown,
 } from "lucide-react";
 import { roleLabels, useRole } from "@/lib/role";
 import { useAuth } from "@/lib/auth";
@@ -11,41 +11,53 @@ import { LanguageSwitcher, useLanguage } from "@/lib/i18n";
 
 type NavPath = "/" | "/customers" | "/sales" | "/orders" | "/daily-orders" | "/tasks" | "/notifications" | "/tickets" | "/content" | "/inbox" | "/handoff" | "/shifts" | "/attendance" | "/audit" | "/moderation" | "/companies" | "/employees" | "/team-chat" | "/command-center" | "/business-tools" | "/knowledge" | "/reports" | "/integrations" | "/settings" | "/leave" | "/subscription" | "/platform-admin" | "/debts" | "/purchases" | "/order-tracking";
 
-const groups: { label: string; items: { to: NavPath; label: string; icon: typeof Inbox; managerOnly?: boolean; platformAdminOnly?: boolean; moduleKey?: string }[] }[] = [
-  { label: "خدمة العملاء", items: [
+type NavItem = { to: NavPath; label: string; icon: typeof Inbox; managerOnly?: boolean; platformAdminOnly?: boolean; moduleKey?: string };
+type NavEntry = NavItem | { label: string; icon: typeof Inbox; children: NavItem[] };
+const groups: { label: string; items: NavEntry[] }[] = [
+  { label: "الرئيسية", items: [
     { to: "/", label: "لوحة التحكم", icon: LayoutDashboard, moduleKey: "dashboard" },
     { to: "/command-center", label: "مركز السيطرة", icon: Activity, managerOnly: true, moduleKey: "dashboard" },
-    { to: "/business-tools", label: "أدوات إدارة الأعمال", icon: BarChart3 },
+  ]},
+  { label: "العملاء والمبيعات", items: [
     { to: "/customers", label: "إدارة الزبائن", icon: Users, moduleKey: "customers" },
     { to: "/sales", label: "مسار المبيعات", icon: BarChart3, moduleKey: "sales" },
-    { to: "/orders", label: "الطلبات والمبيعات", icon: ShoppingCart, moduleKey: "orders" },
-    { to: "/daily-orders", label: "طلبات اليوم", icon: ClipboardList, moduleKey: "orders" },
-    { to: "/order-tracking", label: "متابعة طلب زبون", icon: PackageCheck, moduleKey: "orders" },
-    { to: "/purchases", label: "المشتريات", icon: Package, managerOnly: true },
-    { to: "/inbox", label: "الرسائل", icon: Inbox, moduleKey: "inbox" },
-    { to: "/handoff", label: "تحويل المساعد الذكي", icon: Bot, moduleKey: "inbox" },
-    { to: "/moderation", label: "مراجعة التعليقات", icon: MessageSquareWarning, moduleKey: "content" },
-    { to: "/content", label: "المحتوى والجدولة", icon: CalendarClock, moduleKey: "content" },
+    { label: "إدارة الطلبات", icon: ShoppingCart, children: [
+      { to: "/orders", label: "جميع الطلبات والمبيعات", icon: ShoppingCart, moduleKey: "orders" },
+      { to: "/daily-orders", label: "طلبات اليوم", icon: ClipboardList, moduleKey: "orders" },
+      { to: "/order-tracking", label: "متابعة طلب زبون", icon: PackageCheck, moduleKey: "orders" },
+    ]},
+    { label: "مركز خدمة العملاء", icon: Headset, children: [
+      { to: "/inbox", label: "الرسائل", icon: Inbox, moduleKey: "inbox" },
+      { to: "/handoff", label: "تحويل المساعد الذكي", icon: Bot, moduleKey: "inbox" },
+      { to: "/moderation", label: "مراجعة التعليقات", icon: MessageSquareWarning, moduleKey: "content" },
+      { to: "/tickets", label: "الشكاوى والتذاكر", icon: Ticket },
+      { to: "/content", label: "المحتوى والجدولة", icon: CalendarClock, moduleKey: "content" },
+    ]},
   ]},
-  { label: "الفريق والإشراف", items: [
-    { to: "/shifts", label: "الورديات والتوزيع", icon: CalendarClock, moduleKey: "employees" },
-    { to: "/leave", label: "طلبات الإجازة", icon: CalendarClock, moduleKey: "employees" },
-    { to: "/employees", label: "ملف الموظفين", icon: UserPlus, managerOnly: true, moduleKey: "employees" },
-    { to: "/attendance", label: "الحضور والانصراف", icon: MapPinCheck, moduleKey: "attendance" },
-    { to: "/team-chat", label: "دردشة الفريق", icon: MessageCircle, moduleKey: "team_chat" },
+  { label: "إدارة الفريق", items: [
+    { label: "إدارة الفريق والدوام", icon: Users, children: [
+      { to: "/employees", label: "ملف الموظفين", icon: UserPlus, managerOnly: true, moduleKey: "employees" },
+      { to: "/shifts", label: "الورديات والتوزيع", icon: CalendarClock, moduleKey: "employees" },
+      { to: "/leave", label: "طلبات الإجازة", icon: CalendarClock, moduleKey: "employees" },
+      { to: "/attendance", label: "الحضور والانصراف", icon: MapPinCheck, moduleKey: "attendance" },
+    ]},
+    { label: "مركز التواصل", icon: MessageCircle, children: [
+      { to: "/team-chat", label: "دردشة الفريق", icon: MessageCircle, moduleKey: "team_chat" },
+      { to: "/notifications", label: "التنبيهات", icon: Bell },
+    ]},
     { to: "/tasks", label: "إدارة المهام", icon: ClipboardList, moduleKey: "tasks" },
-    { to: "/notifications", label: "التنبيهات", icon: Bell },
-    { to: "/tickets", label: "الشكاوى والتذاكر", icon: Headset },
     { to: "/audit", label: "سجل المراقبة", icon: ShieldCheck, managerOnly: true },
     { to: "/reports", label: "التقارير", icon: BarChart3, moduleKey: "reports" },
   ]},
-  { label: "الشركات والإعدادات", items: [
-    { to: "/companies", label: "مساحات الشركات", icon: Building2 },
+  { label: "إدارة الأعمال", items: [
+    { to: "/business-tools", label: "أدوات إدارة الأعمال", icon: BarChart3 },
     { to: "/knowledge", label: "المنتجات والأسعار والأسئلة", icon: BookOpen, moduleKey: "products" },
+    { to: "/purchases", label: "المشتريات", icon: Package, managerOnly: true },
+    { to: "/companies", label: "مساحات الشركات", icon: Building2 },
+  ]},
+  { label: "الإعدادات والاشتراكات", items: [
     { to: "/integrations", label: "الربط مع المنصات", icon: Plug, managerOnly: true, moduleKey: "social" },
     { to: "/settings", label: "الإعدادات", icon: Settings },
-  ]},
-  { label: "الاشتراكات والمنصة", items: [
     { to: "/subscription", label: "اشتراك الشركة", icon: CreditCard },
     { to: "/platform-admin", label: "إدارة اشتراكات المنصة", icon: ShieldCheck, platformAdminOnly: true },
   ]},
@@ -113,12 +125,24 @@ function Sidebar({ onNavigate, logoUrl, mobile = false }: { onNavigate?: () => v
     other: { "/business-tools":"أدوات إدارة النشاط", "/knowledge":"المنتجات والخدمات", "/orders":"الطلبات والمبيعات" },
   };
   const employeePaths: NavPath[] = ["/", "/customers", "/sales", "/orders", "/daily-orders", "/order-tracking", "/inbox", "/handoff", "/shifts", "/leave", "/attendance", "/team-chat", "/tasks", "/notifications", "/tickets", "/subscription"];
+  const canSeeItem = (item: NavItem) =>
+    (!item.platformAdminOnly || isPlatformAdmin) &&
+    (!item.moduleKey || enabledModules === null || enabledModules.includes(item.moduleKey)) &&
+    (!item.managerOnly || role === "manager") &&
+    (role !== "agent" || employeePaths.includes(item.to));
   const visibleGroups = groups.map((group) => ({
     ...group,
-    items: group.items.filter((item) =>
-      (!item.platformAdminOnly || isPlatformAdmin) && (!item.moduleKey || enabledModules === null || enabledModules.includes(item.moduleKey)) && (!item.managerOnly || role === "manager") && (role !== "agent" || employeePaths.includes(item.to))
-    ),
+    items: group.items.flatMap((entry) => {
+      if ("children" in entry) {
+        const children = entry.children.filter(canSeeItem);
+        return children.length ? [{ ...entry, children }] : [];
+      }
+      return canSeeItem(entry) ? [entry] : [];
+    }),
   })).filter((group) => group.items.length > 0);
+  const [expandedGroups, setExpandedGroups] = useState<Record<string, boolean>>({});
+  const activeGroup = (entry: NavEntry) =>
+    "children" in entry ? entry.children.some((child) => child.to === window.location.pathname) : false;
   return <div className={`flex h-full min-h-0 flex-col overflow-y-auto overscroll-contain px-3 ${mobile ? "pt-[calc(env(safe-area-inset-top)+3.5rem)] pb-[calc(env(safe-area-inset-bottom)+1.5rem)]" : "py-6"}`} style={{ WebkitOverflowScrolling: "touch" }}>
     <div className="flex items-center justify-between gap-2 px-2">
       <div className="flex min-w-0 items-center gap-3">
@@ -127,9 +151,20 @@ function Sidebar({ onNavigate, logoUrl, mobile = false }: { onNavigate?: () => v
       </div>
       <BaghdadDateTime />
     </div>
-    <nav className={`${mobile ? "mt-5" : "mt-8"} space-y-6`}>{visibleGroups.map((g) => <div key={g.label}>
+    <nav className={`${mobile ? "mt-5" : "mt-8"} space-y-5`}>{visibleGroups.map((g) => <div key={g.label}>
       <p className="px-3 pb-2 text-xs font-bold tracking-wide text-sidebar-foreground/65">{t(g.label)}</p>
       <ul className="space-y-1">{g.items.map((it) => {
+        if ("children" in it) {
+          const expanded = expandedGroups[it.label] ?? activeGroup(it);
+          return <li key={it.label}>
+            <button type="button" aria-expanded={expanded} onClick={() => setExpandedGroups((current) => ({ ...current, [it.label]: !expanded }))} className="group flex w-full items-center gap-3 rounded-xl border border-transparent px-3 py-3 text-start text-base font-semibold text-sidebar-foreground/90 transition-all hover:border-white/5 hover:bg-sidebar-accent hover:text-sidebar-foreground">
+              <it.icon className="size-4 shrink-0 opacity-80"/><span className="min-w-0 flex-1 truncate">{t(it.label)}</span><ChevronDown className={`size-4 shrink-0 transition-transform ${expanded ? "rotate-180" : ""}`}/>
+            </button>
+            {expanded && <ul className="ms-4 mt-1 space-y-1 border-s border-sidebar-border ps-2">{it.children.map((child) => <li key={child.to}><Link to={child.to} onClick={onNavigate} activeOptions={{ exact: child.to === "/" }} className="group flex items-center gap-2 rounded-lg px-3 py-2.5 text-sm font-medium text-sidebar-foreground/80 transition-colors hover:bg-sidebar-accent hover:text-sidebar-foreground" activeProps={{ className: "bg-sidebar-accent font-bold text-sidebar-accent-foreground" }}>
+              <child.icon className="size-4 shrink-0 opacity-75"/><span className="min-w-0 flex-1 truncate">{t(activityLabels[primaryCategory]?.[child.to] ?? child.label)}</span>
+            </Link></li>)}</ul>}
+          </li>;
+        }
         const locked = it.managerOnly && role === "agent";
         return <li key={it.to}><Link to={it.to} onClick={onNavigate} activeOptions={{ exact: it.to === "/" }} className="group flex items-center gap-3 rounded-xl border border-transparent px-3 py-3 text-base font-semibold text-sidebar-foreground/90 transition-all duration-200 hover:border-white/5 hover:bg-sidebar-accent hover:text-sidebar-foreground" activeProps={{ className: "border-sidebar-primary/20 bg-sidebar-accent font-bold text-sidebar-accent-foreground shadow-sm shadow-black/10" }}>
           <it.icon className="size-4 shrink-0 opacity-80 transition-transform group-hover:scale-110"/><span className="min-w-0 flex-1 truncate">{t(activityLabels[primaryCategory]?.[it.to] ?? it.label)}</span>{locked&&<span className="text-[10px] text-muted-foreground">للمدير</span>}
