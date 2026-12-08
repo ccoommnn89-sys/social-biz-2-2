@@ -62,7 +62,7 @@ function getPosition(): Promise<{ latitude: number; longitude: number; accuracy:
   });
 }
 
-function AttendancePage() {
+export function AttendancePage() {
   const { membership, user } = useAuth();
   const isElectronic = membership?.employeeType === "electronic";
   const { role } = useRole();
