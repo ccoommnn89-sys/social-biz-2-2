@@ -34,11 +34,13 @@ const groups: { label: string; items: NavEntry[] }[] = [
       { to: "/tickets", label: "الشكاوى والتذاكر", icon: Ticket },
     ]},
   ]},
-  { label: "إدارة الفريق", items: [
-    { to: "/employees", label: "ملف الموظفين", icon: UserPlus, managerOnly: true, moduleKey: "employees" },
-    { to: "/shifts", label: "الورديات والتوزيع", icon: CalendarClock, moduleKey: "employees" },
-    { to: "/leave", label: "طلبات الإجازة", icon: CalendarClock, moduleKey: "employees" },
-    { to: "/attendance", label: "الحضور والانصراف", icon: MapPinCheck, moduleKey: "attendance" },
+  { label: "", items: [
+    { label: "إدارة الفريق", icon: Users, children: [
+      { to: "/employees", label: "ملف الموظفين", icon: UserPlus, managerOnly: true, moduleKey: "employees" },
+      { to: "/shifts", label: "الورديات والتوزيع", icon: CalendarClock, moduleKey: "employees" },
+      { to: "/leave", label: "طلبات الإجازة", icon: CalendarClock, moduleKey: "employees" },
+      { to: "/attendance", label: "الحضور والانصراف", icon: MapPinCheck, moduleKey: "attendance" },
+    ]},
   ]},
   { label: "مركز التواصل", items: [
     { to: "/team-chat", label: "دردشة الفريق", icon: MessageCircle, moduleKey: "team_chat" },
