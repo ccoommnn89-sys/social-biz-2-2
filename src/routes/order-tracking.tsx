@@ -40,6 +40,7 @@ function OrderTrackingPage() {
   const { membership, user } = useAuth();
   const { role } = useRole();
   const [phone, setPhone] = useState("");
+  const [orderNumber, setOrderNumber] = useState("");
   const [orders, setOrders] = useState<Order[]>([]);
   const [selectedId, setSelectedId] = useState("");
   const [items, setItems] = useState<Item[]>([]);
@@ -54,8 +55,13 @@ function OrderTrackingPage() {
   const selectedOrder = orders.find((order) => order.id === selectedId) ?? null;
 
   const searchOrders = useCallback(async () => {
-    if (!membership || !phone.trim()) {
-      setError("أدخل رقم هاتف الزبون أولاً.");
+    if (!membership || !phone.trim() || !orderNumber.trim()) {
+      setError("أدخل رقم هاتف الزبون ورقم الطلب معاً.");
+      return;
+    }
+    const parsedOrderNumber = Number(orderNumber.trim());
+    if (!Number.isSafeInteger(parsedOrderNumber) || parsedOrderNumber <= 0) {
+      setError("رقم الطلب غير صحيح.");
       return;
     }
     const digits = phone.trim().replace(/[^0-9]/g, "");
@@ -72,6 +78,7 @@ function OrderTrackingPage() {
     const { data, error: searchError } = await supabase.from("orders")
       .select("id,order_number,customer_id,customer_name,customer_phone,delivery_address,status,delivery_status,fulfillment_type,payment_status,total_amount,currency_code,created_at,notes")
       .eq("company_id", membership.companyId)
+      .eq("order_number", parsedOrderNumber)
       .or(phoneFilter)
       .order("created_at", { ascending: false }).limit(50);
     if (searchError) {
@@ -159,12 +166,13 @@ function OrderTrackingPage() {
     {error && <Card><p className="text-sm font-semibold text-destructive">{error}</p></Card>}
     {notice && <Card><p className="text-sm font-semibold text-success">{notice}</p></Card>}
     <Card>
-      <SectionTitle title="البحث عن طلب الزبون" hint="رقم الهاتف" />
+      <SectionTitle title="البحث عن طلب الزبون" hint="رقم الهاتف + رقم الطلب" />
       <form onSubmit={(event) => { event.preventDefault(); void searchOrders(); }} className="mt-3 flex flex-col gap-2 sm:flex-row">
         <input value={phone} onChange={(event) => setPhone(event.target.value)} inputMode="tel" placeholder="أدخل رقم هاتف الزبون" className="min-w-0 flex-1 rounded-xl border bg-background px-4 py-3 text-sm" />
-        <button disabled={loading || !phone.trim()} className="rounded-xl bg-primary px-5 py-3 text-sm font-bold text-primary-foreground disabled:opacity-50">{loading ? "جارٍ البحث..." : "بحث عن الطلب"}</button>
+        <input value={orderNumber} onChange={(event) => setOrderNumber(event.target.value.replace(/[^0-9]/g, ""))} inputMode="numeric" placeholder="رقم الطلب" className="min-w-0 flex-1 rounded-xl border bg-background px-4 py-3 text-sm" />
+        <button disabled={loading || !phone.trim() || !orderNumber.trim()} className="rounded-xl bg-primary px-5 py-3 text-sm font-bold text-primary-foreground disabled:opacity-50">{loading ? "جارٍ البحث..." : "بحث عن الطلب"}</button>
       </form>
-      <p className="mt-2 text-xs text-muted-foreground">البحث يعرض الطلبات المسجلة على هذا الرقم، سواء كانت توصيل أو استلام أو غيرها.</p>
+      <p className="mt-2 text-xs text-muted-foreground">لازم يطابق رقم الهاتف ورقم الطلب معاً حتى ما تختلط طلبات الزبون إذا عنده أكثر من طلب.</p>
     </Card>
 
     {orders.length > 0 && <Card>
