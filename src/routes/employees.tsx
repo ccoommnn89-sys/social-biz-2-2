@@ -328,11 +328,11 @@ export function AddEmployeePage() {
     downloadCsv(`مدارك-موظفي-${safeName}.csv`, rows);
   }
 
-  if (role !== "manager") return <Page><PageHeader title="ملف الموظفين" subtitle="إدارة ملفات الفريق متاحة للمدير فقط."/><Card><p className="text-sm text-muted-foreground">ليس لديك صلاحية عرض الرواتب أو الملفات الإدارية.</p></Card></Page>;
-  if (!membership) return <Page><PageHeader title="ملف الموظفين" subtitle="لا توجد مساحة عمل محددة."/><Card>اختر مساحة العمل أولاً.</Card></Page>;
+  if (role !== "manager") return <Page><PageHeader title="إدارة رواتب الموظفين" subtitle="إدارة ملفات الفريق متاحة للمدير فقط."/><Card><p className="text-sm text-muted-foreground">ليس لديك صلاحية عرض الرواتب أو الملفات الإدارية.</p></Card></Page>;
+  if (!membership) return <Page><PageHeader title="إدارة رواتب الموظفين" subtitle="لا توجد مساحة عمل محددة."/><Card>اختر مساحة العمل أولاً.</Card></Page>;
 
   return <Page>
-    <PageHeader title="ملف الموظفين" subtitle={`إدارة فريق ${membership.companyName} — بيانات إدارية خاصة بالمدير`} />
+    <PageHeader title="إدارة رواتب الموظفين" subtitle={`إدارة رواتب ومستحقات فريق ${membership.companyName} — بيانات إدارية خاصة بالمدير`} />
     {error && <p role="alert" className="rounded-xl bg-destructive/10 p-3 text-sm text-destructive">{error}</p>}
     {notice && <p role="status" className="rounded-xl bg-success-soft p-3 text-sm text-success">{notice}</p>}
     <div className="grid gap-3 sm:grid-cols-2">
