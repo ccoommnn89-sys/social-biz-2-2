@@ -2,7 +2,7 @@ import { Link, useRouterState } from "@tanstack/react-router";
 import { useEffect, useState, type ReactNode } from "react";
 import {
   LayoutDashboard, Inbox, Bot, CalendarClock, ShieldCheck, MessageSquareWarning, Building2, Users, UserPlus, ShoppingCart, ClipboardList, Bell, FileText, Headset, MapPinCheck, MessageCircle, Activity,
-  BookOpen, BarChart3, Settings, Plug, CreditCard, Menu, X, Home, Ticket, Package, PackageCheck, ChevronDown, CalendarDays, ListTodo,
+  BookOpen, BarChart3, Settings, Plug, CreditCard, Menu, X, Home, Ticket, Package, PackageCheck, ChevronDown,
 } from "lucide-react";
 import { roleLabels, useRole } from "@/lib/role";
 import { useAuth } from "@/lib/auth";
@@ -195,37 +195,36 @@ function RoleSwitcher() {
   </div>;
 }
 
-function BottomNavigation({ path }: { path: string }) {
+function BottomNavigation({ path, onMenuClick }: { path: string; onMenuClick: () => void }) {
   const items = [
     { to: "/", label: "الرئيسية", icon: Home, active: path === "/" },
     { to: "/tickets", label: "التذاكر", icon: Ticket, active: path === "/tickets" },
     { to: "/inbox", label: "الرسائل", icon: Inbox, active: path === "/inbox", featured: true },
-    { to: "/daily-orders", label: "طلبات اليوم", icon: CalendarDays, active: path === "/daily-orders" },
-    { to: "/tasks", label: "المهام", icon: ListTodo, active: path === "/tasks" },
+    { to: "/daily-orders", label: "طلبات اليوم", icon: ClipboardList, active: path === "/daily-orders" },
+    { to: "/tasks", label: "مهام", icon: ClipboardList, active: path === "/tasks", purple: true },
+    { to: "/team-chat", label: "الدردشة", icon: MessageCircle, active: path === "/team-chat" },
   ] as const;
 
   return (
-    <nav aria-label="التنقل الرئيسي" className="fixed inset-x-0 bottom-0 z-30 border-t border-border bg-background/95 px-3 pt-2 shadow-[0_-8px_24px_-18px_rgba(0,0,0,0.25)] backdrop-blur-lg pb-[max(env(safe-area-inset-bottom),0.5rem)] lg:hidden">
-      <div className="mx-auto grid max-w-md grid-cols-5 items-end gap-1">
+    <nav aria-label="التنقل الرئيسي" className="fixed inset-x-0 bottom-0 z-30 border-t border-border bg-background/95 px-2 pt-2 shadow-[0_-8px_24px_-18px_rgba(0,0,0,0.25)] backdrop-blur-lg pb-[max(env(safe-area-inset-bottom),0.5rem)] lg:hidden">
+      <div className="mx-auto grid max-w-xl grid-cols-7 items-end gap-0.5">
+        <button type="button" onClick={onMenuClick} aria-label="فتح القائمة" className="flex min-h-[3.5rem] flex-col items-center justify-center gap-1 rounded-xl text-xs font-bold text-muted-foreground transition-colors hover:text-primary">
+          <Menu className="size-5" strokeWidth={2.2} />
+          <span>القائمة</span>
+        </button>
         {items.map((item) => {
           const Icon = item.icon;
           return (
-            <Link key={item.to} to={item.to} aria-label={item.label} title={item.label} aria-current={item.active ? "page" : undefined}
+            <Link key={item.to} to={item.to} aria-current={item.active ? "page" : undefined}
               className={item.featured
                 ? "relative -mt-7 flex min-h-[4.5rem] flex-col items-center justify-end gap-1 text-xs font-extrabold text-primary"
-                : "flex min-h-[3.5rem] flex-col items-center justify-center rounded-xl text-muted-foreground transition-colors hover:text-primary"}>
-              {item.featured ? (
-                <>
-                  <span className={`grid size-[3.65rem] place-items-center rounded-full border-[5px] border-background shadow-lg ${item.active ? "bg-primary text-primary-foreground" : "bg-primary/10 text-primary"}`}>
-                    <Icon className="size-8" strokeWidth={item.active ? 2.6 : 2} />
-                  </span>
-                  <span>{item.label}</span>
-                </>
-              ) : (
-                <span className={`grid size-10 place-items-center rounded-xl transition-colors ${item.active ? "bg-primary/10 text-primary" : "text-muted-foreground"}`}>
-                  <Icon className="size-6" strokeWidth={item.active ? 2.6 : 2} />
-                </span>
-              )}
+                : `flex min-h-[3.5rem] flex-col items-center justify-center gap-1 rounded-xl text-xs font-bold transition-colors ${item.active || ("purple" in item && item.purple) ? "text-primary" : "text-muted-foreground"}`}>
+              <span className={item.featured
+                ? `grid size-[3.65rem] place-items-center rounded-full border-[5px] border-background shadow-lg ${item.active ? "bg-primary text-primary-foreground" : "bg-primary/10 text-primary"}`
+                : ""}>
+                <Icon className={item.featured ? "size-8" : "size-5"} strokeWidth={item.active ? 2.6 : 2} />
+              </span>
+              <span>{item.label}</span>
             </Link>
           );
         })}
@@ -261,5 +260,5 @@ export function AppShell({ children }: { children: ReactNode }) {
   return <div dir={direction} className="min-h-screen bg-background font-sans text-foreground">
     <aside className="fixed inset-y-0 start-0 z-30 hidden w-64 border-e border-sidebar-border bg-sidebar lg:block"><Sidebar logoUrl={logoUrl}/></aside>
     {open&&<div className="fixed inset-0 z-40 lg:hidden"><button aria-label="إغلاق القائمة" className="absolute inset-0 bg-foreground/30" onClick={()=>setOpen(false)}/><aside className="absolute inset-y-0 start-0 flex w-72 max-w-[88vw] flex-col overflow-hidden bg-sidebar shadow-card"><button aria-label="إغلاق" onClick={()=>setOpen(false)} className="absolute end-3 top-[max(env(safe-area-inset-top),0.75rem)] z-10 rounded-xl bg-background/90 p-2.5 shadow-sm hover:bg-muted"><X className="size-4"/></button><Sidebar mobile onNavigate={()=>setOpen(false)} logoUrl={logoUrl}/></aside></div>}
-    <div className="min-w-0 overflow-x-clip lg:ps-64"><header className="sticky top-0 z-20 border-b bg-background/85 backdrop-blur-md lg:border-0 lg:bg-transparent lg:backdrop-blur-none lg:static"><div className="mx-auto flex min-h-[4.5rem] max-w-6xl translate-y-[5mm] items-center lg:translate-y-0 justify-between gap-3 px-4 py-4 sm:px-6 lg:px-8 lg:pt-6"><div className="flex min-w-0 items-center gap-2"><button aria-label="فتح القائمة" onClick={()=>setOpen(true)} className="rounded-xl p-2 hover:bg-muted lg:hidden"><Menu className="size-5"/></button><div className="flex min-w-0 items-center gap-2 lg:hidden"><img src="/madarik-logo.svg" alt="مدارك" className="size-7 shrink-0 object-contain"/><div className="min-w-0 leading-tight"><p className="truncate text-xs font-extrabold">مدارك</p><p dir="ltr" className="text-[9px] font-bold tracking-wider text-muted-foreground">MADARIK</p></div></div></div><div className="flex shrink-0 items-center gap-2"><RoleSwitcher/></div></div></header><main className="mx-auto max-w-6xl px-4 pb-[calc(11rem+env(safe-area-inset-bottom))] pt-4 sm:px-6 lg:px-8 lg:pb-16">{children}</main></div><BottomNavigation path={path}/></div>;
+    <div className="min-w-0 overflow-x-clip lg:ps-64"><header className="sticky top-0 z-20 border-b bg-background/85 backdrop-blur-md lg:border-0 lg:bg-transparent lg:backdrop-blur-none lg:static"><div className="mx-auto flex min-h-[4.5rem] max-w-6xl translate-y-[5mm] items-center lg:translate-y-0 justify-between gap-3 px-4 py-4 sm:px-6 lg:px-8 lg:pt-6"><div className="flex min-w-0 items-center gap-2"><button aria-label="فتح القائمة" onClick={()=>setOpen(true)} className="rounded-xl p-2 hover:bg-muted lg:hidden"><Menu className="size-5"/></button><div className="flex min-w-0 items-center gap-2 lg:hidden"><img src="/madarik-logo.svg" alt="مدارك" className="size-7 shrink-0 object-contain"/><div className="min-w-0 leading-tight"><p className="truncate text-xs font-extrabold">مدارك</p><p dir="ltr" className="text-[9px] font-bold tracking-wider text-muted-foreground">MADARIK</p></div></div></div><div className="flex shrink-0 items-center gap-2"><RoleSwitcher/></div></div></header><main className="mx-auto max-w-6xl px-4 pb-[calc(11rem+env(safe-area-inset-bottom))] pt-4 sm:px-6 lg:px-8 lg:pb-16">{children}</main></div><BottomNavigation path={path} onMenuClick={()=>setOpen(true)}/></div>;
 }
