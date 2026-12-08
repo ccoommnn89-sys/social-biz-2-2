@@ -16,7 +16,7 @@ export const Route = createFileRoute("/employee-account")({
 type Account = { display_name: string; username: string; branch_name: string; monthly_salary: number; currency_code: string; avatar_path: string | null; avatar_url: string | null };
 type FinancialRecord = { id: string; record_type: "salary" | "penalty" | "reward"; title: string; amount: number; currency_code: string; period_month: string | null; paid_at: string | null; notes: string | null; created_at: string; deleted_at: string | null };
 type Loan = { id: string; amount: number; currency_code: string; reason: string; requested_installments: number; status: string; manager_note: string | null; created_at: string };
-type Attendance = { id: string; work_date: string; check_in_at: string; check_out_at: string | null; worked_minutes: number | null; earned_amount: number | null; currency_code: string };
+type Attendance = { id: string; work_date: string; check_in_at: string; check_out_at: string | null; worked_minutes: number | null; earned_amount: number | null; currency_code: string; late_minutes: number; late_deduction_amount: number };
 const input = "min-w-0 rounded-xl border bg-background px-3 py-3 text-sm";
 const money = (n: number, c: string) => `${Number(n || 0).toLocaleString("en-US")} ${c === "USD" ? "USD" : "د.ع"}`;
 const statusLabel: Record<string, string> = { pending: "قيد المراجعة", approved: "موافق عليها", rejected: "مرفوضة", paid_back: "تم التسديد" };
@@ -57,7 +57,7 @@ function EmployeeAccountPage() {
       supabase.from("employee_account_salary").select("monthly_salary,currency_code").eq("company_id", membership.companyId).eq("employee_user_id", user.id).maybeSingle(),
       supabase.from("employee_financial_records").select("id,record_type,title,amount,currency_code,period_month,paid_at,notes,created_at,deleted_at").eq("company_id", membership.companyId).eq("employee_user_id", user.id).order("created_at", { ascending: false }),
       supabase.from("employee_loan_requests").select("id,amount,currency_code,reason,requested_installments,status,manager_note,created_at").eq("company_id", membership.companyId).eq("employee_user_id", user.id).order("created_at", { ascending: false }),
-      supabase.from("attendance_records").select("id,work_date,check_in_at,check_out_at,worked_minutes,earned_amount,currency_code").eq("company_id", membership.companyId).eq("user_id", user.id).order("work_date", { ascending: false }).limit(30),
+      supabase.from("attendance_records").select("id,work_date,check_in_at,check_out_at,worked_minutes,earned_amount,currency_code,late_minutes,late_deduction_amount").eq("company_id", membership.companyId).eq("user_id", user.id).order("work_date", { ascending: false }).limit(30),
     ]);
     const loadError = profileError || memberError || salaryError || financialError || loanError || attendanceError;
     if (loadError) { setError(getArabicErrorMessage(loadError)); setLoading(false); return; }
@@ -133,6 +133,10 @@ function EmployeeAccountPage() {
   const salaryRecords = activeRecords.filter((r) => r.record_type === "salary");
   const penalties = activeRecords.filter((r) => r.record_type === "penalty");
   const rewards = activeRecords.filter((r) => r.record_type === "reward");
+  const currentBaghdadMonth = new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Baghdad", year: "numeric", month: "2-digit" }).format(new Date());
+  const currentMonthAttendance = attendance.filter((r) => r.work_date.startsWith(currentBaghdadMonth));
+  const currentMonthAttendanceEarned = currentMonthAttendance.reduce((sum, r) => sum + (r.earned_amount == null ? 0 : Number(r.earned_amount)), 0);
+  const currentMonthLateDeduction = currentMonthAttendance.reduce((sum, r) => sum + Number(r.late_deduction_amount || 0), 0);
 
   return <Page>
     <PageHeader title="حساب الموظف" subtitle="حسابك الوظيفي والمالي وسجل دوامك." />
@@ -176,6 +180,11 @@ function EmployeeAccountPage() {
       <Card>
         <section id="payroll" className="scroll-mt-24">
           <div className="flex items-center justify-between gap-2"><div><h2 className="font-bold">كشف راتبي</h2><p className="mt-1 text-xs text-muted-foreground">الراتب الشهري وسجلات الرواتب التي سجلتها الإدارة.</p></div><span className="rounded-full bg-secondary px-3 py-1 text-xs">{salaryRecords.length} سجل</span></div>
+          <div className="mt-4 rounded-xl border border-primary/20 bg-primary/5 p-4">
+            <div className="flex items-center justify-between gap-2"><p className="text-sm font-bold">مستحقات البصمة لهذا الشهر</p><b className="text-lg tabular-nums">{money(currentMonthAttendanceEarned, currentMonthAttendance[0]?.currency_code || account?.currency_code || "IQD")}</b></div>
+            <p className="mt-1 text-[11px] text-muted-foreground">{currentMonthAttendance.filter((r) => r.check_out_at && r.earned_amount != null).length} يوم مكتمل بالبصمة · خصم التأخير: {money(currentMonthLateDeduction, currentMonthAttendance[0]?.currency_code || account?.currency_code || "IQD")}</p>
+            <p className="mt-2 text-[10px] leading-5 text-muted-foreground">هذا المبلغ محسوب من سجلات الدخول والخروج المكتملة، وليس بديلاً عن سجل الراتب الشهري الذي تعتمده الإدارة.</p>
+          </div>
           {salaryRecords.length === 0 ? <p className="mt-4 rounded-xl bg-muted/40 p-4 text-center text-xs text-muted-foreground">لا توجد رواتب مسجلة حتى الآن.</p> : <div className="mt-3 divide-y">{salaryRecords.map((r) => <div key={r.id} className="flex items-center justify-between gap-3 py-3"><div><p className="text-sm font-semibold">{r.title}</p><p className="mt-1 text-[11px] text-muted-foreground">{r.period_month ? new Date(r.period_month).toLocaleDateString("ar-IQ", { month: "long", year: "numeric" }) : r.paid_at || new Date(r.created_at).toLocaleDateString("ar-IQ")}</p>{r.notes && <p className="mt-1 text-xs text-muted-foreground">{r.notes}</p>}</div><p className="shrink-0 font-bold tabular-nums">{money(Number(r.amount), r.currency_code)}</p></div>)}</div>}
         </section>
       </Card>
@@ -202,7 +211,7 @@ function EmployeeAccountPage() {
       <Card>
         <section id="attendance" className="scroll-mt-24">
           <div className="flex flex-wrap items-center justify-between gap-2"><div><h2 className="font-bold">الدوام والحضور</h2><p className="mt-1 text-xs text-muted-foreground">آخر سجلات دخولك وانصرافك.</p></div><Link to="/attendance" className="rounded-xl bg-primary px-3 py-2 text-xs font-bold text-primary-foreground">تسجيل الدوام</Link></div>
-          {attendance.length === 0 ? <p className="mt-4 text-center text-xs text-muted-foreground">لا توجد سجلات دوام بعد.</p> : <div className="mt-3 divide-y">{attendance.map((r) => <div key={r.id} className="flex flex-wrap items-center justify-between gap-3 py-3"><div><p className="text-sm font-semibold">{new Date(r.work_date + "T12:00:00").toLocaleDateString("ar-IQ", { weekday: "long", day: "numeric", month: "long", year: "numeric" })}</p><p className="mt-1 text-[11px] text-muted-foreground">دخول: {new Date(r.check_in_at).toLocaleTimeString("ar-IQ", { timeZone: "Asia/Baghdad", hour: "2-digit", minute: "2-digit" })} · خروج: {r.check_out_at ? new Date(r.check_out_at).toLocaleTimeString("ar-IQ", { timeZone: "Asia/Baghdad", hour: "2-digit", minute: "2-digit" }) : "لم يسجل بعد"}</p></div><div className="text-end"><b className="text-sm">{r.worked_minutes == null ? "جارٍ الدوام" : `${Math.floor(r.worked_minutes / 60)} س ${r.worked_minutes % 60} د`}</b>{r.earned_amount != null && <p className="mt-1 text-[11px] text-muted-foreground">{money(Number(r.earned_amount), r.currency_code)}</p>}</div></div>)}</div>}
+          {attendance.length === 0 ? <p className="mt-4 text-center text-xs text-muted-foreground">لا توجد سجلات دوام بعد.</p> : <div className="mt-3 divide-y">{attendance.map((r) => <div key={r.id} className="flex flex-wrap items-center justify-between gap-3 py-3"><div><p className="text-sm font-semibold">{new Date(r.work_date + "T12:00:00").toLocaleDateString("ar-IQ", { weekday: "long", day: "numeric", month: "long", year: "numeric" })}</p><p className="mt-1 text-[11px] text-muted-foreground">دخول: {new Date(r.check_in_at).toLocaleTimeString("ar-IQ", { timeZone: "Asia/Baghdad", hour: "2-digit", minute: "2-digit" })} · خروج: {r.check_out_at ? new Date(r.check_out_at).toLocaleTimeString("ar-IQ", { timeZone: "Asia/Baghdad", hour: "2-digit", minute: "2-digit" }) : "لم يسجل بعد"}</p>{r.late_minutes > 0 && <p className="mt-1 text-[11px] text-warning">تأخير: {r.late_minutes} دقيقة</p>}</div><div className="text-end"><b className="text-sm">{r.worked_minutes == null ? "جارٍ الدوام" : `${Math.floor(r.worked_minutes / 60)} س ${r.worked_minutes % 60} د`}</b>{r.earned_amount != null && <p className="mt-1 text-[11px] text-muted-foreground">{money(Number(r.earned_amount), r.currency_code)}</p>}{r.late_deduction_amount > 0 && <p className="mt-1 text-[11px] text-destructive">خصم: {money(Number(r.late_deduction_amount), r.currency_code)}</p>}</div></div>)}</div>}
         </section>
       </Card>
 
