@@ -256,13 +256,20 @@ export function AddEmployeePage() {
     if (branchFilter === "all") return;
     const branch = branches.find((item) => item.id === branchFilter);
     const branchMembers = members.filter((member) => member.branch_id === branchFilter);
+    const headers = ["اسم الموظف", "اسم المستخدم", "رقم الهاتف", "المسمى الوظيفي", "الصفة", "نوع الدوام", "تاريخ الانضمام", "الفرع"];
+    if (vaultUnlocked) headers.push("الراتب الشهري", "العملة");
     const rows: unknown[][] = [
-      ["اسم الموظف", "اسم المستخدم", "رقم الهاتف", "المسمى الوظيفي", "نوع الدوام", "تاريخ الانضمام", "الفرع"],
-      ...branchMembers.map((member) => [
-        member.display_name, member.username, member.phone || "", member.job_title || "",
-        member.employee_type === "electronic" ? "أونلاين" : "حضوري",
-        member.start_date || member.created_at, branch?.name || member.branch_name || "",
-      ]),
+      headers,
+      ...branchMembers.map((member) => {
+        const row: unknown[] = [
+          member.display_name, member.username, member.phone || "", member.job_title || "",
+          member.role === "supervisor" ? "مشرف" : "موظف",
+          member.employee_type === "electronic" ? "أونلاين" : "حضوري",
+          member.start_date || member.created_at, branch?.name || member.branch_name || "",
+        ];
+        if (vaultUnlocked) row.push(member.monthly_salary ?? "", member.currency_code || "IQD");
+        return row;
+      }),
     ];
     const safeName = (branch?.name || "branch").replace(/[\\/:*?"<>|]/g, "-");
     downloadCsv(`مدارك-موظفي-${safeName}.csv`, rows);
