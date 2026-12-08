@@ -22,7 +22,7 @@ type Tracking = {
   id: string; company_id: string; order_id: string; provider_type: string; provider_name: string | null;
   tracking_number: string | null; courier_name: string | null; courier_phone: string | null;
   estimated_delivery_at: string | null; last_location_text: string | null; latitude: number | null;
-  longitude: number | null; last_location_at: string | null; created_by: string;
+  longitude: number | null; last_location_at: string | null; created_by: string; updated_at: string;
 };
 type TrackingEvent = {
   id: string; order_id: string; status: string; source: string; note: string | null;
