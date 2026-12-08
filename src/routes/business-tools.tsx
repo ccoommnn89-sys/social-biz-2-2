@@ -19,6 +19,7 @@ type Observation = { id: string; competitor_id: string; title: string; details: 
 type Commission = { id: string; user_id: string; basis_amount: number; rate_percent: number; commission_amount: number; currency_code: string; status: string; created_at: string };
 type Decision = { id: string; title: string; rationale: string | null; priority: string; status: string; created_at: string };
 type Metric = { id: string; platform: string; page_name: string; measured_on: string; followers: number; reach: number; engagement: number; messages: number; ad_spend: number; currency_code: string };
+type AdCampaign = { id: string; branch_id: string; campaign_name: string; platform: string; objective: string; status: string; budget_amount: number; spend_amount: number; currency_code: string; start_date: string | null; end_date: string | null; messages: number; leads: number; attributed_orders: number; attributed_revenue: number; attribution_method: string; notes: string; created_at: string };
 type Expense = { id: string; title: string; amount: number; currency_code: string; frequency: string; next_due_date: string };
 type Appointment = { id: string; title: string; customer_name: string; customer_phone: string | null; details: string; starts_at: string; ends_at: string; status: string; assigned_to: string | null };
 type ServiceJob = { id: string; job_number: number; customer_name: string; customer_phone: string | null; title: string; details: string; status: string; priority: string; estimated_cost: number; final_cost: number | null; currency_code: string; due_at: string | null; assigned_to: string | null };
@@ -40,6 +41,8 @@ function BusinessToolsPage() {
   const [commissions,setCommissions] = useState<Commission[]>([]);
   const [decisions,setDecisions] = useState<Decision[]>([]);
   const [metrics,setMetrics] = useState<Metric[]>([]);
+  const [campaigns,setCampaigns] = useState<AdCampaign[]>([]);
+  const [campaignBranchId,setCampaignBranchId] = useState<string | null>(null);
   const [expenses,setExpenses] = useState<Expense[]>([]);
   const [appointments,setAppointments] = useState<Appointment[]>([]);
   const [serviceJobs,setServiceJobs] = useState<ServiceJob[]>([]);
@@ -128,6 +131,19 @@ function BusinessToolsPage() {
   const [engagement,setEngagement] = useState("0");
   const [messages,setMessages] = useState("0");
   const [adSpend,setAdSpend] = useState("0");
+  const [campaignName,setCampaignName] = useState("");
+  const [campaignPlatform,setCampaignPlatform] = useState("facebook");
+  const [campaignObjective,setCampaignObjective] = useState("messages");
+  const [campaignStatus,setCampaignStatus] = useState("active");
+  const [campaignBudget,setCampaignBudget] = useState("0");
+  const [campaignSpend,setCampaignSpend] = useState("0");
+  const [campaignMessages,setCampaignMessages] = useState("0");
+  const [campaignLeads,setCampaignLeads] = useState("0");
+  const [campaignOrders,setCampaignOrders] = useState("0");
+  const [campaignRevenue,setCampaignRevenue] = useState("0");
+  const [campaignStart,setCampaignStart] = useState("");
+  const [campaignEnd,setCampaignEnd] = useState("");
+  const [campaignNotes,setCampaignNotes] = useState("");
   const [expenseTitle,setExpenseTitle] = useState("");
   const [expenseAmount,setExpenseAmount] = useState("");
   const [expenseFrequency,setExpenseFrequency] = useState("monthly");
@@ -139,14 +155,15 @@ function BusinessToolsPage() {
   const load = useCallback(async () => {
     if (!membership) return;
     const companyId = membership.companyId;
-    const [p,m,c,ob,co,d,pm,re,ap,jobs,units,propertyRows,courseRows,enrollmentRows,hotelRows,gymRows] = await Promise.all([
+    const [p,m,c,ob,co,d,pm,campaignRows,re,ap,jobs,units,propertyRows,courseRows,enrollmentRows,hotelRows,gymRows] = await Promise.all([
       supabase.from("products").select("id,name,stock_quantity,low_stock_threshold,price,currency_code").eq("company_id",companyId).order("name"),
-      supabase.from("company_members").select("user_id").eq("company_id",companyId),
+      supabase.from("company_members").select("user_id,branch_id").eq("company_id",companyId),
       supabase.from("competitor_profiles").select("id,name,category").eq("company_id",companyId).order("created_at",{ascending:false}),
       supabase.from("competitor_observations").select("id,competitor_id,title,details,observation_type,observed_at").eq("company_id",companyId).order("observed_at",{ascending:false}).limit(30),
       supabase.from("employee_commissions").select("id,user_id,basis_amount,rate_percent,commission_amount,currency_code,status,created_at").eq("company_id",companyId).order("created_at",{ascending:false}).limit(30),
       supabase.from("manager_decision_items").select("id,title,rationale,priority,status,created_at").eq("company_id",companyId).order("created_at",{ascending:false}).limit(30),
       supabase.from("page_performance_snapshots").select("id,platform,page_name,measured_on,followers,reach,engagement,messages,ad_spend,currency_code").eq("company_id",companyId).order("measured_on",{ascending:false}).limit(20),
+      canOperate ? supabase.from("company_ad_campaigns").select("id,branch_id,campaign_name,platform,objective,status,budget_amount,spend_amount,currency_code,start_date,end_date,messages,leads,attributed_orders,attributed_revenue,attribution_method,notes,created_at").eq("company_id",companyId).order("created_at",{ascending:false}).limit(50) : Promise.resolve({data:[],error:null}),
       manager ? supabase.from("recurring_company_expenses").select("id,title,amount,currency_code,frequency,next_due_date").eq("company_id",companyId).eq("is_active",true).order("next_due_date") : Promise.resolve({data:[],error:null}),
       supabase.from("company_appointments").select("id,title,customer_name,customer_phone,details,starts_at,ends_at,status,assigned_to").eq("company_id",companyId).order("starts_at",{ascending:true}).limit(100),
       supabase.from("company_service_jobs").select("id,job_number,customer_name,customer_phone,title,details,status,priority,estimated_cost,final_cost,currency_code,due_at,assigned_to").eq("company_id",companyId).order("created_at",{ascending:false}).limit(100),
@@ -157,7 +174,7 @@ function BusinessToolsPage() {
       supabase.from("company_hotel_bookings").select("id,booking_number,guest_name,guest_phone,room_label,check_in,check_out,guest_count,nightly_rate,currency_code,status,notes").eq("company_id",companyId).order("check_in",{ascending:true}).limit(150),
       supabase.from("company_gym_memberships").select("id,membership_number,member_name,phone,plan_name,starts_on,ends_on,fee,paid_amount,currency_code,status,notes").eq("company_id",companyId).order("ends_on",{ascending:true}).limit(200),
     ]);
-    const firstError = p.error || m.error || c.error || ob.error || co.error || d.error || pm.error || re.error || ap.error || jobs.error || units.error || propertyRows.error || courseRows.error || enrollmentRows.error || hotelRows.error || gymRows.error;
+    const firstError = p.error || m.error || c.error || ob.error || co.error || d.error || pm.error || campaignRows.error || re.error || ap.error || jobs.error || units.error || propertyRows.error || courseRows.error || enrollmentRows.error || hotelRows.error || gymRows.error;
     if (firstError) { setError(getArabicErrorMessage(firstError)); return; }
     setProducts((p.data ?? []) as Product[]);
     setCompetitors((c.data ?? []) as Competitor[]);
@@ -165,6 +182,14 @@ function BusinessToolsPage() {
     setCommissions((co.data ?? []) as Commission[]);
     setDecisions((d.data ?? []) as Decision[]);
     setMetrics((pm.data ?? []) as Metric[]);
+    setCampaigns((campaignRows.data ?? []) as AdCampaign[]);
+    const ownMembership = (m.data ?? []).find((row:any)=>row.user_id===user?.id);
+    let resolvedCampaignBranch = ownMembership?.branch_id ?? null;
+    if(manager && !resolvedCampaignBranch){
+      const {data:defaultBranch}=await supabase.from("company_branches").select("id").eq("company_id",companyId).eq("is_default",true).maybeSingle();
+      resolvedCampaignBranch=defaultBranch?.id ?? null;
+    }
+    setCampaignBranchId(resolvedCampaignBranch);
     setExpenses((re.data ?? []) as Expense[]);
     setAppointments((ap.data ?? []) as Appointment[]);
     setServiceJobs((jobs.data ?? []) as ServiceJob[]);
@@ -187,7 +212,7 @@ function BusinessToolsPage() {
       if(profileError) setError(getArabicErrorMessage(profileError));
       else setMembers(ids.map(id=>({user_id:id,display_name:profiles?.find(x=>x.id===id)?.display_name ?? id.slice(0,8)})));
     } else setMembers([]);
-  },[membership,manager]);
+  },[membership,manager,canOperate,user?.id]);
 
   useEffect(()=>{void load();},[load]);
   const saveRecord = async (kind:string,payload:Record<string,unknown>) => {
@@ -197,6 +222,36 @@ function BusinessToolsPage() {
     if(e) setError(getArabicErrorMessage(e)); else {setNotice("تم حفظ السجل.");await load();}
     setBusy(false);
   };
+  async function createAdCampaign(e:React.FormEvent){
+    e.preventDefault();
+    if(!membership||!user||!canOperate)return;
+    const budget=Number(campaignBudget),spend=Number(campaignSpend),msg=Number(campaignMessages),lead=Number(campaignLeads),orders=Number(campaignOrders),revenue=Number(campaignRevenue);
+    if(!campaignBranchId){setError("لم يتم تحديد فرع الحملة. تأكد من وجود فرع افتراضي للشركة.");return;}
+    if(campaignName.trim().length<2||![budget,spend,msg,lead,orders,revenue].every(Number.isFinite)||[budget,spend,msg,lead,orders,revenue].some(value=>value<0)||!Number.isInteger(msg)||!Number.isInteger(lead)||!Number.isInteger(orders)||(campaignStart&&campaignEnd&&campaignEnd<campaignStart)){
+      setError("تحقق من اسم الحملة والأرقام والتواريخ. لا تقبل القيم السالبة.");
+      return;
+    }
+    setBusy(true);setError("");setNotice("");
+    const {error:e2}=await supabase.from("company_ad_campaigns").insert({
+      company_id:membership.companyId,branch_id:campaignBranchId,created_by:user.id,
+      campaign_name:campaignName.trim(),platform:campaignPlatform,objective:campaignObjective,status:campaignStatus,
+      budget_amount:budget,spend_amount:spend,currency_code:"IQD",start_date:campaignStart||null,end_date:campaignEnd||null,
+      messages:msg,leads:lead,attributed_orders:orders,attributed_revenue:revenue,attribution_method:"manual",notes:campaignNotes.trim(),
+    });
+    if(e2)setError(getArabicErrorMessage(e2));
+    else{
+      setCampaignName("");setCampaignBudget("0");setCampaignSpend("0");setCampaignMessages("0");setCampaignLeads("0");setCampaignOrders("0");setCampaignRevenue("0");setCampaignStart("");setCampaignEnd("");setCampaignNotes("");
+      setNotice("تم تسجيل الحملة في سجل الشركة. النتائج والإسناد المدخلان يدوياً غير موثقين من منصة الإعلان.");await load();
+    }
+    setBusy(false);
+  }
+  async function updateAdCampaignStatus(item:AdCampaign,status:string){
+    if(!membership||!canOperate)return;
+    setBusy(true);setError("");setNotice("");
+    const {error:e2}=await supabase.from("company_ad_campaigns").update({status,updated_at:new Date().toISOString()}).eq("company_id",membership.companyId).eq("id",item.id).eq("branch_id",item.branch_id);
+    if(e2)setError(getArabicErrorMessage(e2));else{setNotice("تم تحديث حالة الحملة.");await load();}
+    setBusy(false);
+  }
   async function createAppointment(e:React.FormEvent){
     e.preventDefault();if(!membership||!user||!canOperate)return;
     const start=new Date(appointmentStart),end=new Date(appointmentEnd);
@@ -372,6 +427,47 @@ function BusinessToolsPage() {
       <div className="mt-3 flex flex-wrap gap-2">{competitors.map(c=><Pill key={c.id}>{c.name}{c.category?" · "+c.category:""}</Pill>)}{!competitors.length&&<p className="text-xs text-muted-foreground">لم تتم إضافة منافسين بعد.</p>}</div>
       <div className="mt-3 space-y-2">{observations.map(o=><div key={o.id} className="rounded-lg border p-3 text-xs"><strong>{competitors.find(c=>c.id===o.competitor_id)?.name ?? "منافس"} · {o.title}</strong><p className="mt-1 text-muted-foreground">{o.details || "بدون تفاصيل"} · {new Date(o.observed_at).toLocaleDateString("ar-IQ")}</p></div>)}{!observations.length&&<p className="text-xs text-muted-foreground">لا توجد ملاحظات مرصودة بعد.</p>}</div>
     </Card>
+    {canOperate&&<Card>
+      <SectionTitle title="مدير الحملات الإعلانية" hint="سجل الحملات والإنفاق والنتائج المنسوبة يدوياً، لكل فرع على حدة"/>
+      <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
+        <div className="rounded-xl border p-3"><p className="text-xs text-muted-foreground">الحملات المسجلة</p><p className="mt-1 text-lg font-black">{campaigns.length}</p></div>
+        <div className="rounded-xl border p-3"><p className="text-xs text-muted-foreground">إجمالي الإنفاق المسجل</p><p className="mt-1 text-lg font-black">{money(campaigns.reduce((sum,x)=>sum+Number(x.spend_amount||0),0),"IQD")}</p></div>
+        <div className="rounded-xl border p-3 col-span-2 sm:col-span-1"><p className="text-xs text-muted-foreground">قيمة المبيعات المنسوبة</p><p className="mt-1 text-lg font-black">{money(campaigns.reduce((sum,x)=>sum+Number(x.attributed_revenue||0),0),"IQD")}</p></div>
+      </div>
+      <form onSubmit={createAdCampaign} className="mt-4 grid gap-2 sm:grid-cols-2">
+        <input required minLength={2} maxLength={140} value={campaignName} onChange={e=>setCampaignName(e.target.value)} placeholder="اسم الحملة" className={field}/>
+        <select value={campaignPlatform} onChange={e=>setCampaignPlatform(e.target.value)} className={field}><option value="facebook">Facebook</option><option value="instagram">Instagram</option><option value="tiktok">TikTok</option><option value="snapchat">Snapchat</option><option value="google">Google</option><option value="other">أخرى</option></select>
+        <select value={campaignObjective} onChange={e=>setCampaignObjective(e.target.value)} className={field}><option value="messages">زيادة الرسائل</option><option value="sales">المبيعات</option><option value="leads">العملاء المحتملون</option><option value="traffic">زيارات الموقع</option><option value="awareness">الانتشار والوعي</option><option value="app_installs">تنزيلات التطبيق</option><option value="other">هدف آخر</option></select>
+        <select value={campaignStatus} onChange={e=>setCampaignStatus(e.target.value)} className={field}><option value="draft">مسودة</option><option value="active">نشطة</option><option value="paused">متوقفة مؤقتاً</option><option value="completed">مكتملة</option></select>
+        <input type="number" min="0" step="0.01" value={campaignBudget} onChange={e=>setCampaignBudget(e.target.value)} placeholder="الميزانية بالدينار" className={field}/>
+        <input type="number" min="0" step="0.01" value={campaignSpend} onChange={e=>setCampaignSpend(e.target.value)} placeholder="الإنفاق الفعلي بالدينار" className={field}/>
+        <input type="date" value={campaignStart} onChange={e=>setCampaignStart(e.target.value)} className={field}/>
+        <input type="date" min={campaignStart||undefined} value={campaignEnd} onChange={e=>setCampaignEnd(e.target.value)} className={field}/>
+        <input type="number" min="0" step="1" value={campaignMessages} onChange={e=>setCampaignMessages(e.target.value)} placeholder="عدد الرسائل" className={field}/>
+        <input type="number" min="0" step="1" value={campaignLeads} onChange={e=>setCampaignLeads(e.target.value)} placeholder="العملاء المحتملون" className={field}/>
+        <input type="number" min="0" step="1" value={campaignOrders} onChange={e=>setCampaignOrders(e.target.value)} placeholder="الطلبات المنسوبة" className={field}/>
+        <input type="number" min="0" step="0.01" value={campaignRevenue} onChange={e=>setCampaignRevenue(e.target.value)} placeholder="قيمة المبيعات المنسوبة بالدينار" className={field}/>
+        <textarea value={campaignNotes} onChange={e=>setCampaignNotes(e.target.value)} placeholder="ملاحظات الحملة" className={field + " sm:col-span-2"} rows={2}/>
+        <button disabled={busy||!campaignBranchId} className={btn + " sm:col-span-2"}>حفظ الحملة</button>
+      </form>
+      <div className="mt-4 space-y-2">
+        {campaigns.map(item=><div key={item.id} className="rounded-xl border p-3">
+          <div className="flex flex-wrap items-start justify-between gap-2"><div><strong className="text-sm">{item.campaign_name}</strong><p className="mt-1 text-xs text-muted-foreground">{item.platform.toUpperCase()} · {({messages:"رسائل",sales:"مبيعات",leads:"عملاء محتملون",traffic:"زيارات",awareness:"انتشار",app_installs:"تنزيلات",other:"أخرى"} as Record<string,string>)[item.objective]??item.objective}</p></div><span className="rounded-full bg-muted px-2 py-1 text-xs">{({draft:"مسودة",active:"نشطة",paused:"متوقفة مؤقتاً",completed:"مكتملة"} as Record<string,string>)[item.status]??item.status}</span></div>
+          <div className="mt-3 grid grid-cols-2 gap-2 text-xs sm:grid-cols-4">
+            <div><p className="text-muted-foreground">الميزانية</p><strong>{money(item.budget_amount,item.currency_code)}</strong></div>
+            <div><p className="text-muted-foreground">الإنفاق</p><strong>{money(item.spend_amount,item.currency_code)}</strong></div>
+            <div><p className="text-muted-foreground">الرسائل / العملاء</p><strong>{item.messages} / {item.leads}</strong></div>
+            <div><p className="text-muted-foreground">الطلبات المنسوبة</p><strong>{item.attributed_orders}</strong></div>
+          </div>
+          <p className="mt-2 text-xs">قيمة المبيعات المنسوبة: <strong>{money(item.attributed_revenue,item.currency_code)}</strong></p>
+          {(item.start_date||item.end_date)&&<p className="mt-1 text-xs text-muted-foreground">{item.start_date??"—"} إلى {item.end_date??"—"}</p>}
+          {item.notes&&<p className="mt-2 text-xs text-muted-foreground">{item.notes}</p>}
+          {item.status!=="completed"&&<button type="button" disabled={busy} onClick={()=>void updateAdCampaignStatus(item,item.status==="active"?"paused":"active")} className="mt-3 rounded-lg border px-3 py-2 text-xs font-bold">{item.status==="active"?"إيقاف مؤقت":"تفعيل الحملة"}</button>}
+        </div>)}
+        {!campaigns.length&&<p className="text-xs text-muted-foreground">لا توجد حملات مسجلة لهذا الفرع بعد.</p>}
+      </div>
+      <p className="mt-3 text-xs text-muted-foreground">تنبيه: هذه بيانات يدوية وليست مزامنة مع Meta أو TikTok أو Google. قيمة المبيعات المنسوبة ليست ربحاً صافياً ولا دليلاً مؤكداً على أن الإعلان سبب البيع. لا يتم إرسال أو نشر أي إعلان من هنا.</p>
+    </Card>}
     <Card>
       <SectionTitle title="تقارير أداء الصفحات" hint="لقطات أداء يضيفها المدير أو المشرف يدوياً"/>
       {canOperate&&<form onSubmit={e=>{e.preventDefault();void saveRecord("page_metric",{platform,page_name:pageName,followers,reach,engagement,messages,ad_spend:adSpend,currency_code:"IQD"});}} className="grid gap-2 sm:grid-cols-2"><select value={platform} onChange={e=>setPlatform(e.target.value)} className={field}><option value="facebook">Facebook</option><option value="instagram">Instagram</option><option value="tiktok">TikTok</option><option value="other">أخرى</option></select><input required value={pageName} onChange={e=>setPageName(e.target.value)} placeholder="اسم الصفحة" className={field}/>{[[followers,setFollowers,"المتابعون"],[reach,setReach,"الوصول"],[engagement,setEngagement,"التفاعل"],[messages,setMessages,"الرسائل"],[adSpend,setAdSpend,"الإنفاق الإعلاني IQD"]].map(([v,set,label]:any)=><input key={label} type="number" min="0" value={v} onChange={e=>set(e.target.value)} placeholder={label} className={field}/>)}<button disabled={busy} className={btn}>حفظ تقرير الأداء</button></form>}
