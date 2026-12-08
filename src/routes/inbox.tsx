@@ -442,15 +442,7 @@ function InboxPage() {
       </div>
       {error && <p role="alert" className="rounded-xl bg-destructive/10 px-3 py-2 text-xs text-destructive">{error}</p>}
       {notice && <p role="status" className="rounded-xl bg-success-soft px-3 py-2 text-xs leading-6 text-success">{notice}</p>}
-      {selected && typeof document !== "undefined" ? createPortal(<div className="fixed inset-0 z-[100] grid h-[100dvh] min-h-0 w-screen grid-cols-1 gap-0 overflow-hidden bg-background" style={{ height: "100dvh", paddingTop: "env(safe-area-inset-top)" }}>
-        <Card className="hidden">
-          {loading ? <p className="p-6 text-center text-sm text-muted-foreground">جارٍ تحميل المحادثات...</p> : visible.length ? <ul className="divide-y">{visible.map((c) => <li key={c.id}>
-            <button onClick={() => setSelectedId(c.id)} className={`w-full px-4 py-3 text-start hover:bg-muted/60 ${c.id === selectedId ? "bg-secondary/70" : ""}`}>
-              <div className="flex items-center justify-between gap-2"><p className="truncate text-sm font-semibold">{c.customer_name}</p><PlatformBadge p={c.platform}/></div>
-              <div className="mt-2 flex flex-wrap items-center gap-2"><Pill tone={statusTone[c.status]}>{statusLabels[c.status]}</Pill><span className="text-[11px] text-muted-foreground">{new Date(c.last_message_at).toLocaleString("ar-IQ")}</span>{role==="manager"&&<span className="text-[10px] text-primary">{branches.find(b=>b.id===c.branch_id)?.name||"فرع"}</span>}</div>
-            </button>
-          </li>)}</ul> : <div className="p-7 text-center"><p className="font-semibold">ماكو محادثات محفوظة بعد</p><p className="mt-2 text-xs leading-6 text-muted-foreground">ستظهر هنا المحادثات بعد ربط قناة رسمية أو إدخالها عبر النظام.</p></div>}
-        </Card>
+      {selected && typeof document !== "undefined" ? createPortal(<div className="fixed inset-0 z-[100] grid h-[100dvh] min-h-0 w-screen grid-cols-1 gap-0 overflow-hidden bg-background">
         <Card className="flex h-full min-h-0 w-full max-w-none flex-col rounded-none border-0 p-0 shadow-none sm:p-0">
           {selected ? <>
             <div className="relative z-10 flex shrink-0 items-center gap-3 border-b border-[#d9e2e0] bg-[#f0f2f5] px-3 pt-[max(env(safe-area-inset-top),0.75rem)] pb-3 text-[#111b21] shadow-sm sm:px-4 dark:border-[#26363d] dark:bg-[#202c33] dark:text-[#e9edef]">
