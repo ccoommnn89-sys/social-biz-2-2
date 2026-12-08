@@ -16,7 +16,7 @@ export const Route = createFileRoute("/attendance")({
 
 type Site = { id: string; name: string; latitude: number; longitude: number; radius_meters: number; is_active: boolean };
 type Member = { user_id: string; role: string; employee_type: "electronic" | "onsite"; display_name: string; username: string | null };
-type Compensation = { user_id: string; daily_wage: number; scheduled_minutes: number; currency_code: "IQD" | "USD" };
+type Compensation = { user_id: string; daily_wage: number; scheduled_minutes: number; currency_code: "IQD" | "USD"; late_grace_minutes: number; late_deduction_amount: number };
 type ShiftSchedule = { id?: string; user_id: string; day_of_week: number; is_working_day: boolean; start_time: string | null; end_time: string | null };
 type ShiftDraft = { is_working_day: boolean; start_time: string; end_time: string };
 const weekDays = [{ value: 0, label: "الأحد" }, { value: 1, label: "الاثنين" }, { value: 2, label: "الثلاثاء" }, { value: 3, label: "الأربعاء" }, { value: 4, label: "الخميس" }, { value: 5, label: "الجمعة" }, { value: 6, label: "السبت" }];
@@ -25,7 +25,7 @@ type SurpriseCheck = { id: string; recipient_id: string; requested_at: string; r
 type Attendance = {
   id: string; user_id: string; site_id: string | null; work_date: string; check_in_at: string;
   check_in_distance_m: number | null; check_out_at: string | null; check_out_distance_m: number | null;
-  worked_minutes: number | null; earned_amount: number | null; currency_code: "IQD" | "USD";
+  worked_minutes: number | null; earned_amount: number | null; currency_code: "IQD" | "USD"; late_minutes: number; late_deduction_amount: number;
 };
 const roleName = (role: string) => role === "manager" ? "مدير" : role === "supervisor" ? "مشرف" : "موظف";
 const money = (value: number | null | undefined, currency: string) =>
@@ -84,6 +84,8 @@ export function AttendancePage() {
   const [dailyWage, setDailyWage] = useState("20000");
   const [scheduledHours, setScheduledHours] = useState("8");
   const [currency, setCurrency] = useState<"IQD" | "USD">("IQD");
+  const [lateGraceMinutes, setLateGraceMinutes] = useState("0");
+  const [lateDeductionAmount, setLateDeductionAmount] = useState("0");
   const [busy, setBusy] = useState(false);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
@@ -99,13 +101,13 @@ export function AttendancePage() {
       .select("id,name,latitude,longitude,radius_meters,is_active")
       .eq("company_id", membership.companyId).order("created_at", { ascending: false });
     const recordsQuery = supabase.from("attendance_records")
-      .select("id,user_id,site_id,work_date,check_in_at,check_in_distance_m,check_out_at,check_out_distance_m,worked_minutes,earned_amount,currency_code")
+      .select("id,user_id,site_id,work_date,check_in_at,check_in_distance_m,check_out_at,check_out_distance_m,worked_minutes,earned_amount,currency_code,late_minutes,late_deduction_amount")
       .eq("company_id", membership.companyId).order("work_date", { ascending: false }).limit(100);
     const memberQuery = canViewTeam
       ? supabase.from("company_members").select("user_id,role,employee_type").eq("company_id", membership.companyId)
       : Promise.resolve({ data: [{ user_id: user.id, role }], error: null } as any);
     const compensationQuery = supabase.from("employee_compensation")
-      .select("user_id,daily_wage,scheduled_minutes,currency_code").eq("company_id", membership.companyId);
+      .select("user_id,daily_wage,scheduled_minutes,currency_code,late_grace_minutes,late_deduction_amount").eq("company_id", membership.companyId);
     const shiftQuery = supabase.from("employee_shift_schedules")
       .select("id,user_id,day_of_week,is_working_day,start_time,end_time").eq("company_id", membership.companyId);
     const [siteResult, recordResult, memberResult, compensationResult, shiftResult] = await Promise.all([
@@ -196,7 +198,9 @@ export function AttendancePage() {
     setDailyWage(String(selectedCompensation.daily_wage));
     setScheduledHours(String(selectedCompensation.scheduled_minutes / 60));
     setCurrency(selectedCompensation.currency_code);
-  }, [selectedCompensation?.user_id, selectedCompensation?.daily_wage, selectedCompensation?.scheduled_minutes, selectedCompensation?.currency_code]);
+    setLateGraceMinutes(String(selectedCompensation.late_grace_minutes ?? 0));
+    setLateDeductionAmount(String(selectedCompensation.late_deduction_amount ?? 0));
+  }, [selectedCompensation?.user_id, selectedCompensation?.daily_wage, selectedCompensation?.scheduled_minutes, selectedCompensation?.currency_code, selectedCompensation?.late_grace_minutes, selectedCompensation?.late_deduction_amount]);
 
   async function captureSitePosition() {
     setError(""); setNotice("");
@@ -247,14 +251,16 @@ export function AttendancePage() {
     event.preventDefault();
     if (!membership || !isManager || !selectedMember) return;
     const wage = Number(dailyWage), hours = Number(scheduledHours);
-    if (!Number.isFinite(wage) || wage < 0 || !Number.isFinite(hours) || hours <= 0 || hours > 24) {
-      setError("أدخل أجراً صحيحاً وساعات دوام من أكثر من صفر إلى 24 ساعة.");
+    const grace = Number(lateGraceMinutes), lateDeduction = Number(lateDeductionAmount);
+    if (!Number.isFinite(wage) || wage < 0 || !Number.isFinite(hours) || hours <= 0 || hours > 24 || !Number.isInteger(grace) || grace < 0 || grace > 240 || !Number.isFinite(lateDeduction) || lateDeduction < 0) {
+      setError("تأكد من الأجر والساعات وفترة السماح (0–240 دقيقة) ومبلغ خصم التأخير.");
       return;
     }
     setBusy(true); setError(""); setNotice("");
     const { error: saveError } = await supabase.from("employee_compensation").upsert({
       company_id: membership.companyId, user_id: selectedMember,
       daily_wage: wage, scheduled_minutes: Math.round(hours * 60), currency_code: currency,
+      late_grace_minutes: grace, late_deduction_amount: lateDeduction,
     }, { onConflict: "company_id,user_id" });
     if (saveError) setError(getArabicErrorMessage(saveError));
     else {
@@ -494,11 +500,17 @@ export function AttendancePage() {
           className="rounded-xl border bg-background px-3 py-3 text-sm">
           <option value="IQD">دينار عراقي</option><option value="USD">دولار</option>
         </select>
-        <button disabled={busy || !selectedMember} className="rounded-xl bg-primary px-4 py-3 text-sm font-bold text-primary-foreground disabled:opacity-50">
+        <label className="text-xs text-muted-foreground">فترة السماح للتأخير بالدقائق
+          <input type="number" min="0" max="240" step="1" value={lateGraceMinutes} onChange={(event) => setLateGraceMinutes(event.target.value)} className="mt-1 w-full rounded-xl border bg-background px-3 py-3 text-sm text-foreground" />
+        </label>
+        <label className="text-xs text-muted-foreground">خصم التأخير عن كل يوم بالدينار/الدولار
+          <input type="number" min="0" step="1" value={lateDeductionAmount} onChange={(event) => setLateDeductionAmount(event.target.value)} className="mt-1 w-full rounded-xl border bg-background px-3 py-3 text-sm text-foreground" />
+        </label>
+        <button disabled={busy || !selectedMember} className="rounded-xl bg-primary px-4 py-3 text-sm font-bold text-primary-foreground disabled:opacity-50 sm:col-span-2">
           {busy ? "جارٍ الحفظ..." : "حفظ الأجر والدوام"}
         </button>
       </form>
-      <p className="mt-3 text-[11px] leading-5 text-muted-foreground">يُحسب الاستحقاق بالدقيقة: الأجر اليومي × دقائق العمل ÷ دقائق الدوام المحددة، وبحد أقصى الأجر اليومي.</p>
+      <p className="mt-3 text-[11px] leading-5 text-muted-foreground">يُحسب الاستحقاق بالدقيقة، ثم يُخصم مبلغ التأخير الذي حدده المدير إذا تجاوز الموظف فترة السماح. لا يُحتسب يوم بلا بصمة، ولا يُخصم عن الإجازة المعتمدة.</p>
     </Card>}
 
     <section>
@@ -508,7 +520,7 @@ export function AttendancePage() {
           <thead><tr className="border-b text-xs text-muted-foreground">
             {canViewTeam && <th className="px-4 py-3 text-start">العضو</th>}
             <th className="px-4 py-3 text-start">التاريخ</th><th className="px-4 py-3 text-start">الدخول</th>
-            <th className="px-4 py-3 text-start">الخروج</th><th className="px-4 py-3 text-start">العمل</th><th className="px-4 py-3 text-start">المستحق</th>
+            <th className="px-4 py-3 text-start">الخروج</th><th className="px-4 py-3 text-start">العمل</th><th className="px-4 py-3 text-start">التأخير</th><th className="px-4 py-3 text-start">الخصم</th><th className="px-4 py-3 text-start">المستحق</th>
           </tr></thead>
           <tbody className="divide-y">{visibleRecords.map((record) => {
             const member = members.find((item) => item.user_id === record.user_id);
@@ -518,6 +530,8 @@ export function AttendancePage() {
               <td className="px-4 py-3">{timeLabel(record.check_in_at)}</td>
               <td className="px-4 py-3">{record.check_out_at ? timeLabel(record.check_out_at) : "—"}</td>
               <td className="px-4 py-3">{record.worked_minutes == null ? "جارٍ الدوام" : `${Math.floor(record.worked_minutes / 60)} س ${record.worked_minutes % 60} د`}</td>
+              <td className="px-4 py-3">{record.late_minutes > 0 ? record.late_minutes + " د" : "—"}</td>
+              <td className="px-4 py-3 text-destructive">{record.late_deduction_amount > 0 ? money(record.late_deduction_amount, record.currency_code) : "—"}</td>
               <td className="px-4 py-3 font-semibold">{record.earned_amount == null ? "—" : money(record.earned_amount, record.currency_code)}</td>
             </tr>;
           })}</tbody>
