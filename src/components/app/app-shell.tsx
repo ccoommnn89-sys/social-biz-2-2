@@ -2,7 +2,7 @@ import { Link, useRouterState } from "@tanstack/react-router";
 import { useEffect, useState, type ReactNode } from "react";
 import {
   LayoutDashboard, Inbox, Bot, CalendarClock, ShieldCheck, MessageSquareWarning, Building2, Users, UserPlus, ShoppingCart, ClipboardList, Bell, Headset, MapPinCheck, MessageCircle, Activity,
-  BookOpen, BarChart3, Settings, Plug, CreditCard, Menu, X, Home, Ticket, Package,
+  BookOpen, BarChart3, Settings, Plug, CreditCard, Menu, X, Home, Ticket, Package, PackageCheck,
 } from "lucide-react";
 import { roleLabels, useRole } from "@/lib/role";
 import { useAuth } from "@/lib/auth";
