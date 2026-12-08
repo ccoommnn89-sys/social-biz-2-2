@@ -8,7 +8,10 @@ import { pageHead } from "@/lib/seo";
 import { supabase } from "@/lib/supabase";
 
 type Member = {
-  user_id: string; role: "manager" | "supervisor" | "agent"; employee_type: "electronic" | "onsite"; created_at: string;
+  user_id: string; role: "manager" | "supervisor" | "agent"; employee_type: "electronic" | "onsite"; created_at: string; branch_id: string; branch_name?: string;
+};
+type Branch = { id: string; name: string; is_default: boolean; is_active: boolean; monthly_fee_iqd: number };
+type MemberProfile = {
   display_name: string; username: string; contact_email: string | null;
   phone?: string | null; job_title?: string | null; start_date?: string | null; monthly_salary?: number | null;
   currency_code?: string; cv_summary?: string | null; experience?: string | null; education?: string | null;
@@ -35,6 +38,9 @@ export function AddEmployeePage() {
   const [notice, setNotice] = useState("");
 
   const [members, setMembers] = useState<Member[]>([]);
+  const [branches, setBranches] = useState<Branch[]>([]);
+  const [branchFilter, setBranchFilter] = useState("all");
+  const [newEmployeeBranchId, setNewEmployeeBranchId] = useState("");
   const [counts, setCounts] = useState({ employees: 0, supervisors: 0 });
   const [loadingDirectory, setLoadingDirectory] = useState(false);
   const [vaultConfigured, setVaultConfigured] = useState(false);
@@ -63,11 +69,21 @@ export function AddEmployeePage() {
   async function loadDirectory() {
     if (!membership || role !== "manager") return;
     setLoadingDirectory(true);
-    const { data: memberRows, error: memberError } = await supabase.from("company_members")
-      .select("user_id,role,employee_type,created_at").eq("company_id", membership.companyId)
-      .in("role", ["agent", "supervisor"]).order("created_at", { ascending: true });
+    const [{ data: branchRows, error: branchError }, { data: memberRows, error: memberError }] = await Promise.all([
+      supabase.from("company_branches").select("id,name,is_default,is_active,monthly_fee_iqd").eq("company_id", membership.companyId).eq("is_active", true).order("is_default", { ascending: false }).order("name"),
+      supabase.from("company_members").select("user_id,role,employee_type,created_at,branch_id").eq("company_id", membership.companyId)
+        .in("role", ["agent", "supervisor"]).order("created_at", { ascending: true }),
+    ]);
+    if (branchError) { setError(getArabicErrorMessage(branchError)); setLoadingDirectory(false); return; }
+    const availableBranches = (branchRows ?? []) as Branch[];
+    setBranches(availableBranches);
+    if (!newEmployeeBranchId && availableBranches.length) setNewEmployeeBranchId(availableBranches.find((b) => b.is_default)?.id ?? availableBranches[0].id);
     if (memberError) { setError(getArabicErrorMessage(memberError)); setLoadingDirectory(false); return; }
-    const ids = (memberRows ?? []).map((x) => x.user_id);
+    /* member rows are scoped to this company; the branch id is the employee's assigned branch. */
+    const selectedMemberRows = memberRows ?? [];
+    const memberRowsForDirectory = selectedMemberRows;
+      .in("role", ["agent", "supervisor"]).order("created_at", { ascending: true });
+    const ids = memberRowsForDirectory.map((x) => x.user_id);
     if (!ids.length) { setMembers([]); setLoadingDirectory(false); return; }
     const [{ data: profiles, error: profileError }, { data: hrRows, error: hrError }] = await Promise.all([
       supabase.from("profiles").select("id,display_name,username,contact_email").in("id", ids),
@@ -76,10 +92,11 @@ export function AddEmployeePage() {
     if (profileError || hrError) setError(profileError?.message || hrError?.message || "تعذر تحميل ملفات الفريق.");
     const profileMap = new Map((profiles ?? []).map((p) => [p.id, p]));
     const hrMap = new Map((hrRows ?? []).map((p) => [p.user_id, p]));
-    const mapped = (memberRows ?? []).map((m) => {
+    const branchNames = new Map(availableBranches.map((branch) => [branch.id, branch.name]));
+    const mapped = memberRowsForDirectory.map((m) => {
       const p = profileMap.get(m.user_id) as any;
       const h = hrMap.get(m.user_id) as any;
-      return { ...m, display_name: p?.display_name || "بدون اسم", username: p?.username || "غير مسجل", contact_email: p?.contact_email || null, ...h };
+      return { ...m, branch_name: branchNames.get(m.branch_id) || "فرع غير محدد", display_name: p?.display_name || "بدون اسم", username: p?.username || "غير مسجل", contact_email: p?.contact_email || null, ...h };
     });
     const withPhotos = await Promise.all(mapped.map(async (member) => {
       if (!member.photo_path) return member;
@@ -133,6 +150,10 @@ export function AddEmployeePage() {
         setError(message);
       } else if (data?.error) setError(data.error);
       else {
+        if (newEmployeeBranchId) {
+          const { error: branchAssignError } = await supabase.from("company_members").update({ branch_id: newEmployeeBranchId }).eq("company_id", membership.companyId).eq("user_id", data.userId || data.user_id || data.member?.user_id);
+          if (branchAssignError) throw new Error("تم إنشاء الحساب، لكن تعذر ربطه بالفرع المحدد. راجع ملف الموظفين لتعيين الفرع.");
+        }
         setNotice(`تم إنشاء حساب الموظف بنجاح. اسم المستخدم: ${username.trim().toLowerCase()} — احتفظ بكلمة المرور الأولية خارج التطبيق.`);
         setName(""); setUsername(""); setEmail(""); setPassword(""); setEmployeeType("onsite");
         await loadCounts();
@@ -140,6 +161,15 @@ export function AddEmployeePage() {
       }
     } catch (err) { setError(getArabicErrorMessage(err, "تعذر إكمال إنشاء الحساب.")); }
     finally { setBusy(false); }
+  }
+
+  async function assignMemberBranch(member: Member, branchId: string) {
+    if (!membership || role !== "manager" || !branchId || branchId === member.branch_id) return;
+    setError(""); setNotice("");
+    const { error: updateError } = await supabase.from("company_members").update({ branch_id: branchId }).eq("company_id", membership.companyId).eq("user_id", member.user_id);
+    if (updateError) { setError(getArabicErrorMessage(updateError, "تعذر تغيير فرع الموظف.")); return; }
+    setNotice(`تم نقل ${member.display_name} إلى ${branches.find((b) => b.id === branchId)?.name ?? "الفرع المحدد"}.`);
+    await loadDirectory();
   }
 
   async function resetMemberPassword() {
@@ -200,7 +230,7 @@ export function AddEmployeePage() {
     setSavingHr(false);
   }
 
-  const filtered = useMemo(() => members.filter((m) => `${m.display_name} ${m.username} ${m.phone || ""}`.toLowerCase().includes(search.toLowerCase())), [members, search]);
+  const filtered = useMemo(() => members.filter((m) => (branchFilter === "all" || m.branch_id === branchFilter) && `${m.display_name} ${m.username} ${m.phone || ""}`.toLowerCase().includes(search.toLowerCase())), [members, search, branchFilter]);
 
   if (role !== "manager") return <Page><PageHeader title="ملف الموظفين" subtitle="إدارة ملفات الفريق متاحة للمدير فقط."/><Card><p className="text-sm text-muted-foreground">ليس لديك صلاحية عرض الرواتب أو الملفات الإدارية.</p></Card></Page>;
   if (!membership) return <Page><PageHeader title="ملف الموظفين" subtitle="لا توجد مساحة عمل محددة."/><Card>اختر مساحة العمل أولاً.</Card></Page>;
@@ -227,7 +257,7 @@ export function AddEmployeePage() {
     </Card>
 
     {vaultUnlocked && <Card>
-      <div className="flex flex-wrap items-center justify-between gap-3"><div><p className="font-semibold">السجل الكامل للفريق</p><p className="mt-1 text-xs text-muted-foreground">الرواتب والبيانات الشخصية لا تظهر إلا بعد فتح الخزنة.</p></div><input value={search} onChange={(e) => setSearch(e.target.value)} placeholder="ابحث بالاسم أو اسم المستخدم أو الهاتف" className={inputClass + " sm:max-w-xs"}/></div>
+      <div className="flex flex-wrap items-center justify-between gap-3"><div><p className="font-semibold">السجل الكامل للفريق</p><p className="mt-1 text-xs text-muted-foreground">الرواتب والبيانات الشخصية لا تظهر إلا بعد فتح الخزنة.</p></div><select aria-label="تصفية الموظفين حسب الفرع" value={branchFilter} onChange={(e) => setBranchFilter(e.target.value)} className={inputClass}><option value="all">كل الفروع</option>{branches.map((branch) => <option key={branch.id} value={branch.id}>{branch.name}</option>)}</select><input value={search} onChange={(e) => setSearch(e.target.value)} placeholder="ابحث بالاسم أو اسم المستخدم أو الهاتف" className={inputClass + " sm:max-w-xs"}/></div>
       {loadingDirectory ? <p className="py-6 text-center text-sm text-muted-foreground">جارٍ تحميل الملفات...</p> : filtered.length === 0 ? <p className="py-6 text-center text-sm text-muted-foreground">لا توجد ملفات مطابقة.</p> : <div className="mt-4 space-y-3">{filtered.map((m) => {
         const started = new Date(m.start_date || m.created_at);
         const days = Math.max(0, Math.floor((Date.now() - started.getTime()) / 86400000));
@@ -242,9 +272,10 @@ export function AddEmployeePage() {
                 <p className="font-bold">{m.display_name}</p>
                 <p className="mt-1 text-xs text-muted-foreground">اسم المستخدم: <b dir="ltr">{m.username}</b></p>
                 <p className="mt-1 text-xs text-muted-foreground">{m.role === "supervisor" ? "مشرف" : "موظف"} · {m.employee_type === "electronic" ? "أونلاين" : "حضوري"}</p>
+                <p className="mt-1 text-xs font-semibold text-primary">الفرع: {m.branch_name || "غير محدد"}</p>
               </div>
             </div>
-            <div className="flex flex-wrap gap-2"><button onClick={() => openEditor(m)} className="rounded-lg bg-secondary px-3 py-2 text-xs font-semibold">فتح الملف وتعديله</button><button onClick={() => { setResetTarget(m); setResetPassword(""); setError(""); setNotice(""); }} className="rounded-lg border border-primary/30 px-3 py-2 text-xs font-semibold text-primary">إعادة تعيين كلمة المرور</button></div>
+            <div className="flex flex-wrap gap-2"><select aria-label={`فرع الموظف ${m.display_name}`} value={m.branch_id} onChange={(e) => void assignMemberBranch(m, e.target.value)} className={inputClass + " max-w-44"}>{branches.map((branch) => <option key={branch.id} value={branch.id}>{branch.name}</option>)}</select><button onClick={() => openEditor(m)} className="rounded-lg bg-secondary px-3 py-2 text-xs font-semibold">فتح الملف وتعديله</button><button onClick={() => { setResetTarget(m); setResetPassword(""); setError(""); setNotice(""); }} className="rounded-lg border border-primary/30 px-3 py-2 text-xs font-semibold text-primary">إعادة تعيين كلمة المرور</button></div>
           </div>
           <div className="mt-4 grid grid-cols-2 gap-2 text-xs sm:grid-cols-3">
             <p><span className="text-muted-foreground">الهاتف:</span><br/><b dir="ltr">{m.phone || "غير مسجل"}</b></p>
@@ -287,7 +318,8 @@ export function AddEmployeePage() {
         <label className="grid gap-1.5 text-xs font-medium">اسم المستخدم<input required minLength={3} maxLength={24} pattern="[A-Za-z0-9][A-Za-z0-9._-]{2,23}" autoCapitalize="none" value={username} onChange={(event) => setUsername(event.target.value.toLowerCase())} placeholder="مثال: ahmed.staff" className={inputClass}/></label>
         <label className="grid gap-1.5 text-xs font-medium">البريد الإلكتروني (اختياري)<input type="email" value={email} onChange={(event) => setEmail(event.target.value)} placeholder="للتواصل فقط" className={inputClass}/></label>
         <label className="grid gap-1.5 text-xs font-medium">كلمة المرور الأولية<input required minLength={12} pattern="(?=.*[a-z])(?=.*[A-Z])(?=.*[0-9])(?=.*[^A-Za-z0-9]).{12,}" title="12 حرفاً على الأقل، مع حرف كبير وصغير ورقم ورمز" type="password" autoComplete="new-password" value={password} onChange={(event) => setPassword(event.target.value)} placeholder="12 حرفاً: كبير وصغير ورقم ورمز" className={inputClass}/></label>
-        <label className="grid gap-1.5 text-xs font-medium sm:col-span-2">نوع الموظف<select value={employeeType} onChange={(event) => setEmployeeType(event.target.value as "electronic" | "onsite")} className={inputClass}><option value="electronic">موظف أونلاين</option><option value="onsite">موظف حضوري</option></select></label>
+        <label className="grid gap-1.5 text-xs font-medium">الفرع التابع له الموظف<select required value={newEmployeeBranchId} onChange={(event) => setNewEmployeeBranchId(event.target.value)} className={inputClass}><option value="" disabled>اختر الفرع</option>{branches.map((branch) => <option key={branch.id} value={branch.id}>{branch.name}</option>)}</select></label>
+        <label className="grid gap-1.5 text-xs font-medium">نوع الموظف<select value={employeeType} onChange={(event) => setEmployeeType(event.target.value as "electronic" | "onsite")} className={inputClass}><option value="electronic">موظف أونلاين</option><option value="onsite">موظف حضوري</option></select></label>
         <button disabled={busy} className="rounded-xl bg-primary px-4 py-3 text-sm font-bold text-primary-foreground disabled:opacity-50 sm:col-span-2">{busy ? "جارٍ إنشاء الحساب..." : "＋ إنشاء حساب الموظف"}</button>
       </form>
     </Card>
