@@ -34,7 +34,7 @@ const groups: { label: string; items: NavEntry[] }[] = [
       { to: "/content", label: "المحتوى والجدولة", icon: CalendarClock, moduleKey: "content" },
     ]},
   ]},
-  { label: "", items: [
+  { label: "إدارة الفريق", items: [
     { to: "/employees", label: "ملف الموظفين", icon: UserPlus, managerOnly: true, moduleKey: "employees" },
     { to: "/shifts", label: "الورديات والتوزيع", icon: CalendarClock, moduleKey: "employees" },
     { to: "/leave", label: "طلبات الإجازة", icon: CalendarClock, moduleKey: "employees" },
