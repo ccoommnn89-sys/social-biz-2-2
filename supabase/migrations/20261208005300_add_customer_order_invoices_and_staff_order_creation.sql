@@ -83,8 +83,8 @@ begin
         raise exception 'سعر المنتج اليدوي غير صحيح';
       end if;
       if v_manual_size is not null then v_product_name:=v_product_name||' — قياس '||v_manual_size; end if;
-      insert into public.order_items(company_id,order_id,product_id,variant_id,product_name,unit_price,quantity,line_total)
-      values(p_company_id,v_order_id,null,null,v_product_name,v_unit_price,v_quantity,v_unit_price*v_quantity);
+      insert into public.order_items(company_id,order_id,product_id,variant_id,product_name,unit_price,quantity)
+      values(p_company_id,v_order_id,null,null,v_product_name,v_unit_price,v_quantity);
       continue;
     end if;
 
@@ -106,8 +106,8 @@ begin
     elsif v_manual_size is not null then
       v_product_name:=v_product_name||' — قياس '||v_manual_size;
     end if;
-    insert into public.order_items(company_id,order_id,product_id,variant_id,product_name,unit_price,quantity,line_total)
-    values(p_company_id,v_order_id,v_product.id,v_variant_id,v_product_name,v_unit_price,v_quantity,v_unit_price*v_quantity);
+    insert into public.order_items(company_id,order_id,product_id,variant_id,product_name,unit_price,quantity)
+    values(p_company_id,v_order_id,v_product.id,v_variant_id,v_product_name,v_unit_price,v_quantity);
   end loop;
   return v_order_id;
 end;
@@ -187,8 +187,8 @@ begin
     if v_name='' or length(v_name)>160 then raise exception 'اسم المنتج مطلوب وبحد أقصى 160 حرفاً'; end if;
     if v_price<0 or v_price>100000000000 then raise exception 'سعر المنتج غير صحيح'; end if;
     if v_qty is null or v_qty<=0 or v_qty>100000 then raise exception 'كمية المنتج غير صحيحة'; end if;
-    insert into public.order_items(company_id,order_id,product_name,unit_price,quantity,line_total)
-    values(p_company_id,v_order_id,v_name,v_price,v_qty,v_price*v_qty);
+    insert into public.order_items(company_id,order_id,product_name,unit_price,quantity)
+    values(p_company_id,v_order_id,v_name,v_price,v_qty);
   end loop;
   return v_order_id;
 end;
