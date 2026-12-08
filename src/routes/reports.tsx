@@ -31,7 +31,8 @@ type OrderRow = {
   inventory_applied_at: string | null;
   created_at: string;
 };
-type OrderItemRow = { order_id: string; product_name: string; quantity: number };
+type OrderItemRow = { id: string; order_id: string; product_name: string; quantity: number; unit_price: number; line_total: number | null; unit_cost: number | null };
+type ReturnRow = { order_item_id: string; quantity: number };
 type MoneyRow = { amount: number; currency_code: string; created_at: string };
 type FinanceRow = {
   amount: number;
@@ -50,6 +51,7 @@ type ProductRow = {
 type BusinessReport = {
   orders: OrderRow[];
   items: OrderItemRow[];
+  returns: ReturnRow[];
   payments: MoneyRow[];
   refunds: MoneyRow[];
   finance: FinanceRow[];
@@ -169,14 +171,20 @@ function ReportsPage() {
         let items: OrderItemRow[] = [];
         if (orderIds.length) {
           const { data: itemRows, error: itemsError } = await supabase.from("order_items")
-            .select("order_id,product_name,quantity")
+            .select("id,order_id,product_name,quantity,unit_price,line_total,unit_cost")
             .eq("company_id", membership.companyId).in("order_id", orderIds).limit(10000);
           if (itemsError) setError((previous) => previous || getArabicErrorMessage(itemsError));
           else items = (itemRows ?? []) as OrderItemRow[];
         }
+        const { data: returnRows, error: returnsError } = orderIds.length
+          ? await supabase.from("company_order_item_returns").select("order_item_id,quantity")
+              .eq("company_id", membership.companyId).in("order_id", orderIds).limit(10000)
+          : { data: [], error: null };
+        if (returnsError) setError((previous) => previous || getArabicErrorMessage(returnsError));
         setBusiness({
           orders,
           items,
+          returns: (returnRows ?? []) as ReturnRow[],
           payments: (paymentsResult.data ?? []) as MoneyRow[],
           refunds: (refundsResult.data ?? []) as MoneyRow[],
           finance: (financeResult.data ?? []) as FinanceRow[],
@@ -214,6 +222,34 @@ function ReportsPage() {
   };
   const completedItems = (business?.items ?? []).filter((item) => completedOrderIds.has(item.order_id));
   const quantityCompleted = completedItems.reduce((total, item) => total + Number(item.quantity || 0), 0);
+  const orderCurrencies = new Map(orders.map((order) => [order.id, order.currency_code]));
+  const returnedByItem = new Map<string, number>();
+  for (const returned of business?.returns ?? []) {
+    returnedByItem.set(returned.order_item_id, (returnedByItem.get(returned.order_item_id) ?? 0) + Number(returned.quantity || 0));
+  }
+  const netItemSalesRows: { amount: number; currency_code: string }[] = [];
+  const cogsRows: { amount: number; currency_code: string }[] = [];
+  let returnedQuantity = 0;
+  let missingCostItems = 0;
+  for (const item of completedItems) {
+    const quantity = Number(item.quantity) || 0;
+    const returned = Math.min(quantity, returnedByItem.get(item.id) ?? 0);
+    const soldQuantity = Math.max(0, quantity - returned);
+    returnedQuantity += returned;
+    if (soldQuantity <= 0) continue;
+    const currencyCode = orderCurrencies.get(item.order_id);
+    if (!currencyCode) continue;
+    const lineTotal = Number(item.line_total ?? Number(item.unit_price) * quantity) || 0;
+    netItemSalesRows.push({ amount: quantity > 0 ? lineTotal * soldQuantity / quantity : 0, currency_code: currencyCode });
+    if (item.unit_cost === null || item.unit_cost === undefined) missingCostItems += 1;
+    else cogsRows.push({ amount: Number(item.unit_cost) * soldQuantity, currency_code: currencyCode });
+  }
+  const netItemSales = sumMoney(netItemSalesRows);
+  const costOfGoodsSold = sumMoney(cogsRows);
+  const grossProfit = {
+    IQD: netItemSales.IQD - costOfGoodsSold.IQD,
+    USD: netItemSales.USD - costOfGoodsSold.USD,
+  };
   const lowStock = (business?.products ?? []).filter((product) =>
     product.stock_quantity !== null && product.low_stock_threshold !== null &&
     Number(product.stock_quantity) <= Number(product.low_stock_threshold)
@@ -335,11 +371,23 @@ function ReportsPage() {
             </Card>
           </div>
 
-          <Card>
-            <p className="text-sm font-semibold">ملاحظة دقة الأرباح</p>
-            <p className="mt-2 text-xs leading-6 text-muted-foreground">
-              مدارك يسجل حالياً سعر البيع والتحصيل والمصروفات، لكن سجل المنتجات لا يحتوي بعد على تكلفة شراء موثقة لكل منتج.
-              لذلك لا يعرض هذا التقرير صافي الربح حتى لا يعطي رقماً مضللاً. نضيف تكلفة الشراء وربطها بكل صنف في مرحلة المحاسبة التالية.
+          <Card className="space-y-3">
+            <div>
+              <p className="text-sm font-semibold">صافي قيمة الأصناف بعد المرتجعات</p>
+              <MoneyLines values={netItemSales} loading={loading} />
+            </div>
+            <div className="border-t border-border pt-3">
+              <p className="text-sm font-semibold">تكلفة البضاعة المباعة</p>
+              <MoneyLines values={costOfGoodsSold} loading={loading} />
+            </div>
+            <div className="border-t border-border pt-3">
+              <p className="text-sm font-semibold">الربح الإجمالي</p>
+              {loading ? <p className="mt-2 text-sm text-muted-foreground">جارٍ الحساب...</p> : missingCostItems > 0
+                ? <p className="mt-2 text-sm font-semibold text-warning">غير مكتمل: {missingCostItems} صنفاً من الطلبات المكتملة لا يملك تكلفة شراء محفوظة.</p>
+                : <MoneyLines values={grossProfit} />}
+            </div>
+            <p className="border-t border-border pt-3 text-[11px] leading-5 text-muted-foreground">
+              الحساب للطلبات المكتملة التي خُصم مخزونها، ويطرح كميات الأصناف المرتجعة إلى المخزون. الاسترجاعات النقدية والمصروفات تظهر منفصلة أعلاه؛ لا يُسمّى هذا صافي ربح. الكميات المرتجعة المسجلة: {returnedQuantity.toLocaleString("en-US")}.
             </p>
           </Card>
         </section>
