@@ -22,12 +22,15 @@ function EmployeeAccountPage(){
  const load=useCallback(async()=>{
   if(!membership||!user){setLoading(false);return;}
   setLoading(true);setError("");
-  const [{data:accountData,error:accountError},{data:memberData,error:memberError}]=await Promise.all([
-   supabase.rpc("get_my_employee_account",{p_company_id:membership.companyId}),
-   supabase.from("company_members").select("branch_id").eq("company_id",membership.companyId).eq("user_id",user.id).maybeSingle()
+  const [{data:profile,error:profileError},{data:memberData,error:memberError},{data:salary,error:salaryError}]=await Promise.all([
+   supabase.from("profiles").select("display_name,username").eq("id",user.id).maybeSingle(),
+   supabase.from("company_members").select("branch_id,role").eq("company_id",membership.companyId).eq("user_id",user.id).maybeSingle(),
+   supabase.from("employee_account_salary").select("monthly_salary,currency_code").eq("company_id",membership.companyId).eq("employee_user_id",user.id).maybeSingle()
   ]);
-  if(accountError||memberError){setError(getArabicErrorMessage(accountError||memberError));setLoading(false);return;}
-  const a=Array.isArray(accountData)?accountData[0]:accountData;setAccount((a as Account)||null);
+  if(profileError||memberError||salaryError){setError(getArabicErrorMessage(profileError||memberError||salaryError));setLoading(false);return;}
+  let branchName="—";
+  if(memberData?.branch_id){const {data:branch,error:branchError}=await supabase.from("company_branches").select("name").eq("company_id",membership.companyId).eq("id",memberData.branch_id).maybeSingle();if(branchError)setError(getArabicErrorMessage(branchError));branchName=branch?.name||"—";}
+  setAccount(profile&&memberData?{display_name:profile.display_name||"الموظف",username:profile.username||"",branch_name:branchName,monthly_salary:Number(salary?.monthly_salary||0),currency_code:salary?.currency_code||"IQD",role:memberData.role}:null);
   const [{data:financial,error:financialError},{data:loanRows,error:loanError}]=await Promise.all([
    supabase.from("employee_financial_records").select("id,record_type,title,amount,currency_code,period_month,paid_at,notes,created_at").eq("company_id",membership.companyId).eq("employee_user_id",user.id).order("created_at",{ascending:false}),
    supabase.from("employee_loan_requests").select("id,amount,currency_code,reason,requested_installments,status,manager_note,created_at").eq("company_id",membership.companyId).eq("employee_user_id",user.id).order("created_at",{ascending:false})
