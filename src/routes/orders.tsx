@@ -334,7 +334,7 @@ function OrdersPage() {
   }
 
   async function updateOrder(order: Order, nextStatus: string) {
-    if (!membership) return;
+    if (!membership || !canManage) return;
     setError(""); setNotice("");
     const { data, error: updateError } = await supabase.rpc("update_company_order_status", {
       p_order_id: order.id, p_status: nextStatus, p_payment_status: null,
@@ -668,7 +668,7 @@ function OrdersPage() {
             {order.notes && <p className="mt-2 text-xs text-muted-foreground">{order.notes}</p>}
             <p className="mt-2 text-[11px] text-muted-foreground">{new Date(order.created_at).toLocaleString("ar-IQ")}</p>
             <div className="mt-3 grid gap-2 sm:grid-cols-2">
-              {(!isOnlineAgent) && <select aria-label="حالة الطلب" value={order.status} onChange={(event) => void updateOrder(order, event.target.value)} className="rounded-lg border bg-background px-2 py-2 text-xs">
+              {canManage && <select aria-label="حالة الطلب" value={order.status} onChange={(event) => void updateOrder(order, event.target.value)} className="rounded-lg border bg-background px-2 py-2 text-xs">
                 {statuses.map(([value,label]) => <option key={value} value={value}>{label}</option>)}
               </select>}
               {!canManage && <span className="self-center text-xs text-muted-foreground">{order.assigned_to === user?.id ? "مسند إليك" : "للعرض فقط"}</span>}
