@@ -64,10 +64,15 @@ function OrderTrackingPage() {
       return;
     }
     setLoading(true); setError(""); setNotice(""); setSelectedId(""); setItems([]); setEvents([]);
+    const phoneVariants = new Set([digits]);
+    if (digits.startsWith("964") && digits.length >= 10) phoneVariants.add("0" + digits.slice(3));
+    if (digits.startsWith("0") && digits.length >= 10) phoneVariants.add("964" + digits.slice(1));
+    if (digits.startsWith("7") && digits.length >= 9) { phoneVariants.add("0" + digits); phoneVariants.add("964" + digits); }
+    const phoneFilter = [...phoneVariants].map((value) => "customer_phone.ilike.%"+value+"%").join(",");
     const { data, error: searchError } = await supabase.from("orders")
       .select("id,order_number,customer_id,customer_name,customer_phone,delivery_address,status,delivery_status,fulfillment_type,payment_status,total_amount,currency_code,created_at,notes")
       .eq("company_id", membership.companyId)
-      .ilike("customer_phone", "%" + digits + "%")
+      .or(phoneFilter)
       .order("created_at", { ascending: false }).limit(50);
     if (searchError) {
       setError(getArabicErrorMessage(searchError)); setOrders([]);
