@@ -23,9 +23,10 @@ export const Route = createFileRoute("/inbox")({
 type Conversation = {
   id: string; company_id: string; platform: Platform; customer_name: string;
   status: "ai" | "human" | "waiting" | "closed"; assigned_to: string | null;
-  last_message_at: string; channel_id: string | null; customer_id: string | null;
+  last_message_at: string; channel_id: string | null; customer_id: string | null; branch_id: string;
 };
 type CustomerOption = { id: string; full_name: string; phone: string | null };
+type BranchOption = { id: string; name: string };
 type Message = { id: string; sender_type: "customer" | "agent" | "ai" | "system"; body: string; created_at: string; };
 type MenuItem = { id: string; name: string; description: string; price: number; currency_code: string; category_id: string | null; is_available: boolean };
 type CartLine = { item: MenuItem; quantity: number };
@@ -40,6 +41,8 @@ function InboxPage() {
   const { status: initialStatus } = Route.useSearch();
   const [statusFilter, setStatusFilter] = useState<"all" | "open" | "ai" | "waiting" | "closed">(initialStatus);
   const [filter, setFilter] = useState<"all" | Platform>("all");
+  const [branchFilter, setBranchFilter] = useState("all");
+  const [branches, setBranches] = useState<BranchOption[]>([]);
   const [items, setItems] = useState<Conversation[]>([]);
   const [isRestaurant, setIsRestaurant] = useState(false);
   const [customerOptions, setCustomerOptions] = useState<CustomerOption[]>([]);
@@ -66,7 +69,7 @@ function InboxPage() {
   const loadConversations = useCallback(async () => {
     if (!membership) return;
     setLoading(true); setError("");
-    let query = supabase.from("conversations").select("id,company_id,platform,customer_name,status,assigned_to,last_message_at,channel_id,customer_id").eq("company_id", membership.companyId).order("last_message_at", { ascending: false }).limit(100);
+    let query = supabase.from("conversations").select("id,company_id,platform,customer_name,status,assigned_to,last_message_at,channel_id,customer_id,branch_id").eq("company_id", membership.companyId).order("last_message_at", { ascending: false }).limit(100);
     if (role === "agent" && user) query = query.eq("assigned_to", user.id);
     const { data, error: fetchError } = await query;
     if (fetchError) setError(getArabicErrorMessage(fetchError));
@@ -84,6 +87,15 @@ function InboxPage() {
   }, []);
 
   useEffect(() => { void loadConversations(); }, [loadConversations]);
+  useEffect(() => {
+    if (!membership || role !== "manager") { setBranches([]); setBranchFilter("all"); return; }
+    let active = true;
+    supabase.from("company_branches").select("id,name").eq("company_id",membership.companyId).eq("is_active",true).order("is_default",{ascending:false}).then(({data,error:branchError})=>{
+      if(!active)return;
+      if(branchError)setError(getArabicErrorMessage(branchError));else setBranches((data??[]) as BranchOption[]);
+    });
+    return ()=>{active=false};
+  },[membership,role]);
   useEffect(() => {
     if (!membership) { setIsRestaurant(false); return; }
     let active = true;
@@ -128,9 +140,10 @@ function InboxPage() {
 
   const visible = useMemo(() => items.filter((c) =>
     (filter === "all" || c.platform === filter) &&
+    (role !== "manager" || branchFilter === "all" || c.branch_id === branchFilter) &&
     (statusFilter === "all" ||
       (statusFilter === "open" ? c.status !== "closed" : c.status === statusFilter))
-  ), [items, filter, statusFilter]);
+  ), [items, filter, statusFilter, branchFilter, role]);
   const selected = items.find((c) => c.id === selectedId);
   const filteredMenu = menuItems.filter((item) => item.name.toLocaleLowerCase("ar").includes(menuSearch.trim().toLocaleLowerCase("ar")));
   const cartTotal = cart.reduce((sum, line) => sum + Number(line.item.price) * line.quantity, 0);
@@ -295,6 +308,7 @@ function InboxPage() {
         <div className="flex gap-2 overflow-x-auto pb-1">
           {filters.map((f) => <button key={f} onClick={() => setFilter(f)} className={`shrink-0 rounded-full px-3.5 py-1.5 text-xs font-semibold ${filter === f ? "bg-primary text-primary-foreground" : "border bg-card text-muted-foreground"}`}>{f === "all" ? "كل المنصات" : platformLabels[f]}</button>)}
         </div>
+        {role === "manager" && <div className="flex items-center gap-2"><label htmlFor="inbox-branch-filter" className="text-xs font-semibold">الفرع</label><select id="inbox-branch-filter" value={branchFilter} onChange={e=>setBranchFilter(e.target.value)} className="min-w-36 rounded-lg border bg-background px-3 py-2 text-xs"><option value="all">كل الفروع</option>{branches.map(b=><option key={b.id} value={b.id}>{b.name}</option>)}</select></div>}
       </div>
       {error && <p role="alert" className="rounded-xl bg-destructive/10 px-3 py-2 text-xs text-destructive">{error}</p>}
       {notice && <p role="status" className="rounded-xl bg-success-soft px-3 py-2 text-xs leading-6 text-success">{notice}</p>}
@@ -303,7 +317,7 @@ function InboxPage() {
           {loading ? <p className="p-6 text-center text-sm text-muted-foreground">جارٍ تحميل المحادثات...</p> : visible.length ? <ul className="divide-y">{visible.map((c) => <li key={c.id}>
             <button onClick={() => setSelectedId(c.id)} className={`w-full px-4 py-3 text-start hover:bg-muted/60 ${c.id === selectedId ? "bg-secondary/70" : ""}`}>
               <div className="flex items-center justify-between gap-2"><p className="truncate text-sm font-semibold">{c.customer_name}</p><PlatformBadge p={c.platform}/></div>
-              <div className="mt-2 flex items-center gap-2"><Pill tone={statusTone[c.status]}>{statusLabels[c.status]}</Pill><span className="text-[11px] text-muted-foreground">{new Date(c.last_message_at).toLocaleString("ar-IQ")}</span></div>
+              <div className="mt-2 flex flex-wrap items-center gap-2"><Pill tone={statusTone[c.status]}>{statusLabels[c.status]}</Pill><span className="text-[11px] text-muted-foreground">{new Date(c.last_message_at).toLocaleString("ar-IQ")}</span>{role==="manager"&&<span className="text-[10px] text-primary">{branches.find(b=>b.id===c.branch_id)?.name||"فرع"}</span>}</div>
             </button>
           </li>)}</ul> : <div className="p-7 text-center"><p className="font-semibold">ماكو محادثات محفوظة بعد</p><p className="mt-2 text-xs leading-6 text-muted-foreground">ستظهر هنا المحادثات بعد ربط قناة رسمية أو إدخالها عبر النظام.</p></div>}
         </Card>
@@ -311,7 +325,7 @@ function InboxPage() {
           {selected ? <>
             <div className="flex items-center gap-3 border-b px-4 py-3">
               <button aria-label="رجوع" onClick={() => setSelectedId(null)} className="rounded-lg p-1.5 hover:bg-muted lg:hidden"><ArrowRight className="size-4"/></button>
-              <div className="min-w-0 flex-1"><div className="flex items-center gap-2"><p className="truncate font-semibold">{selected.customer_name}</p><PlatformBadge p={selected.platform}/></div><p className="text-xs text-muted-foreground">{statusLabels[selected.status]}</p>{canManage && <select aria-label="ربط المحادثة بملف زبون" value={selected.customer_id ?? ""} onChange={(event) => void linkCustomer(event.target.value)} className="mt-2 max-w-full rounded-lg border bg-background px-2 py-1.5 text-xs"><option value="">بدون ملف زبون مرتبط</option>{customerOptions.map((customer) => <option key={customer.id} value={customer.id}>{customer.full_name}{customer.phone ? " — " + customer.phone : ""}</option>)}</select>}</div>
+              <div className="min-w-0 flex-1"><div className="flex items-center gap-2"><p className="truncate font-semibold">{selected.customer_name}</p><PlatformBadge p={selected.platform}/></div><p className="text-xs text-muted-foreground">{statusLabels[selected.status]}{role==="manager"?" — "+(branches.find(b=>b.id===selected.branch_id)?.name||"فرع"):""}</p>{canManage && <select aria-label="ربط المحادثة بملف زبون" value={selected.customer_id ?? ""} onChange={(event) => void linkCustomer(event.target.value)} className="mt-2 max-w-full rounded-lg border bg-background px-2 py-1.5 text-xs"><option value="">بدون ملف زبون مرتبط</option>{customerOptions.map((customer) => <option key={customer.id} value={customer.id}>{customer.full_name}{customer.phone ? " — " + customer.phone : ""}</option>)}</select>}</div>
               {selected.assigned_to === user?.id ? <Pill tone="success">مسندة إليك</Pill> : role === "agent" ? <button onClick={() => void takeConversation()} className="rounded-xl bg-primary px-3 py-2 text-xs font-semibold text-primary-foreground">استلام المحادثة</button> : canManage && selected.status !== "closed" && !selected.assigned_to ? <button onClick={() => void takeConversation()} className="rounded-xl bg-primary px-3 py-2 text-xs font-semibold text-primary-foreground">استلام المحادثة</button> : selected.assigned_to ? <Pill tone="warning">مسندة لموظف آخر</Pill> : <Pill>غير مسندة</Pill>}
             </div>
             {isRestaurant && quotes.length > 0 && <div className="border-b bg-card p-3"><div className="mb-2 flex items-center justify-between"><p className="text-xs font-bold">عروض الطلبات</p><button type="button" onClick={() => selected && void loadQuotes(selected.id)} className="text-[11px] text-primary">تحديث الحالة</button></div><div className="space-y-2">{quotes.map((quote) => <div key={quote.id} className="flex flex-wrap items-center justify-between gap-2 rounded-xl border p-2.5"><div><p className="text-xs font-semibold">{Number(quote.total_amount).toLocaleString("en-US")} {quote.currency_code}</p><p className="mt-1 text-[10px] text-muted-foreground">{quote.status === "pending_customer" ? "بانتظار تأكيد الزبون" : quote.status === "confirmed" ? "الزبون أكد الطلب" : quote.status === "sent_to_kitchen" ? "أُرسل للمطبخ" : quote.status === "expired" ? "انتهت الصلاحية" : "ملغي"}</p></div>{quote.status === "confirmed" && <button type="button" disabled={dispatchingQuote === quote.id} onClick={() => void dispatchQuote(quote)} className="rounded-lg bg-primary px-3 py-2 text-xs font-bold text-primary-foreground disabled:opacity-50">{dispatchingQuote === quote.id ? "جارٍ الإرسال..." : "إرسال للمطبخ"}</button>}{quote.status === "pending_customer" && <Pill tone="warning">بانتظار الزبون</Pill>}{["pending_customer", "confirmed"].includes(quote.status) && <button type="button" disabled={cancelingQuote === quote.id} onClick={() => void cancelQuote(quote)} className="rounded-lg border border-destructive/30 px-3 py-2 text-xs font-semibold text-destructive disabled:opacity-50">{cancelingQuote === quote.id ? "جارٍ الإلغاء..." : "إلغاء العرض"}</button>}{quote.status === "sent_to_kitchen" && <Pill tone="success">قيد التحضير</Pill>}</div>)}</div></div>}
