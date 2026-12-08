@@ -519,7 +519,7 @@ function OrdersPage() {
               <input aria-label="الكمية" type="number" min="0.01" step="0.01" required value={item.quantity} onChange={(event) => setDraftItems((rows) => rows.map((row, i) => i === index ? { ...row, quantity: event.target.value } : row))} placeholder="الكمية" className="w-full rounded-xl border bg-background px-3 py-3 text-sm" />
             </div>;
           })}
-          <button type="button" onClick={() => setDraftItems((rows) => [...rows, emptyDraftItem()]) className="rounded-xl border px-3 py-2 text-xs font-semibold">+ إضافة منتج آخر</button>
+          <button type="button" onClick={() => setDraftItems((rows) => [...rows, emptyDraftItem()])} className="rounded-xl border px-3 py-2 text-xs font-semibold">+ إضافة منتج آخر</button>
         </div>
         <div className="flex items-center justify-between rounded-xl bg-secondary/70 px-4 py-3">
           <span className="text-sm font-semibold">المجموع التقديري</span><span className="text-lg font-extrabold">{draftTotal.toLocaleString("en-US")} {currency}</span>
