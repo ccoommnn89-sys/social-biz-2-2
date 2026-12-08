@@ -52,8 +52,8 @@ function PurchasesPage(){
    setError("تحقق من اسم المجهز والمنتجات والكميات والتكاليف وعملة الشراء.");return;
   }
   setBusy(true);setError("");setNotice("");
-  const {data,error:e}=await supabase.rpc("record_company_purchase",{p_company_id:membership.companyId,p_supplier_name:supplier.trim(),p_invoice_number:invoice.trim()||null,p_currency_code:currency,p_purchase_date:purchaseDate,p_notes:notes.trim()||null,p_items:items});
-  if(e)setError(getArabicErrorMessage(e));else{
+  const {data,error:rpcError}=await supabase.rpc("record_company_purchase",{p_company_id:membership.companyId,p_supplier_name:supplier.trim(),p_invoice_number:invoice.trim()||null,p_currency_code:currency,p_purchase_date:purchaseDate,p_notes:notes.trim()||null,p_items:items});
+  if(rpcError)setError(getArabicErrorMessage(rpcError));else{
    await recordAudit(membership.companyId,"تسجيل فاتورة مشتريات","purchase_receipt",data,{supplier_name:supplier.trim(),currency_code:currency,total_amount:total});
    setSupplier("");setInvoice("");setNotes("");setLines([emptyLine()]);
    setNotice("تم تسجيل فاتورة الشراء وتحديث المخزون ومتوسط تكلفة المنتج.");await load();
