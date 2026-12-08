@@ -346,12 +346,13 @@ function InboxPage() {
       recorder.ondataavailable = (event) => { if (event.data.size > 0) audioChunksRef.current.push(event.data); };
       recorder.onstop = () => {
         const blob = new Blob(audioChunksRef.current, { type: recorder.mimeType || "audio/mp4" });
-        const extension = blob.type.includes("webm") ? "webm" : blob.type.includes("ogg") ? "ogg" : "m4a";
+        const normalizedType = blob.type.includes("webm") ? "audio/webm" : blob.type.includes("ogg") ? "audio/ogg" : "audio/mp4";
+        const extension = normalizedType === "audio/webm" ? "webm" : normalizedType === "audio/ogg" ? "ogg" : "m4a";
         stream.getTracks().forEach((track) => track.stop());
         recordingStreamRef.current = null;
         recorderRef.current = null;
         setRecording(false);
-        if (blob.size > 0) void uploadAttachment(new File([blob], "voice-" + Date.now() + "." + extension, { type: blob.type || "audio/mp4" }));
+        if (blob.size > 0) void uploadAttachment(new File([blob], "voice-" + Date.now() + "." + extension, { type: normalizedType }));
       };
       recorder.start();
       setRecording(true); setError(""); setNotice("التسجيل يعمل. اضغط زر الإيقاف لحفظ الرسالة الصوتية.");
