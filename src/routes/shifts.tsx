@@ -12,7 +12,7 @@ export const Route=createFileRoute("/shifts")({head:()=>pageHead("الورديا
 const days=["الأحد","الاثنين","الثلاثاء","الأربعاء","الخميس","الجمعة","السبت"];
 type Member={user_id:string;role:string;display_name:string};
 type Shift={id:string;user_id:string;weekday:number;starts_at:string;ends_at:string;is_active:boolean;name?:string};
-function ShiftsPage(){
+export function ShiftsPage(){
  const {membership,user}=useAuth();const {role}=useRole();const canManage=role==="manager"||role==="supervisor";
  const [members,setMembers]=useState<Member[]>([]);const [shifts,setShifts]=useState<Shift[]>([]);
  const [selectedUser,setSelectedUser]=useState("");const [day,setDay]=useState("0");const [start,setStart]=useState("09:00");const [end,setEnd]=useState("17:00");
