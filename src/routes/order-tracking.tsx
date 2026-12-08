@@ -108,7 +108,17 @@ function OrderTrackingPage() {
     setLoading(false);
   }, [membership, role, user]);
 
-  useEffect(() => { void load(); }, [load]);\n\n  useEffect(() => {\n    if (!membership?.companyId) return;\n    const channel = supabase.channel("order-tracking-" + membership.companyId)\n      .on("postgres_changes", { event: "*", schema: "public", table: "orders", filter: "company_id=eq." + membership.companyId }, () => { void load(); })\n      .on("postgres_changes", { event: "*", schema: "public", table: "company_order_delivery_tracking", filter: "company_id=eq." + membership.companyId }, () => { void load(); })\n      .on("postgres_changes", { event: "INSERT", schema: "public", table: "company_order_delivery_events", filter: "company_id=eq." + membership.companyId }, () => { void load(); })\n      .subscribe();\n    return () => { void supabase.removeChannel(channel); };\n  }, [membership?.companyId, load]);
+  useEffect(() => { void load(); }, [load]);
+
+  useEffect(() => {
+    if (!membership?.companyId) return;
+    const channel = supabase.channel("order-tracking-" + membership.companyId)
+      .on("postgres_changes", { event: "*", schema: "public", table: "orders", filter: "company_id=eq." + membership.companyId }, () => { void load(); })
+      .on("postgres_changes", { event: "*", schema: "public", table: "company_order_delivery_tracking", filter: "company_id=eq." + membership.companyId }, () => { void load(); })
+      .on("postgres_changes", { event: "INSERT", schema: "public", table: "company_order_delivery_events", filter: "company_id=eq." + membership.companyId }, () => { void load(); })
+      .subscribe();
+    return () => { void supabase.removeChannel(channel); };
+  }, [membership?.companyId, load]);
 
   const filteredOrders = useMemo(() => {
     const term = search.trim().toLocaleLowerCase();
