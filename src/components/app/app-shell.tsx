@@ -39,10 +39,8 @@ const groups: { label: string; items: NavEntry[] }[] = [
     { to: "/shifts", label: "الورديات والتوزيع", icon: CalendarClock, moduleKey: "employees" },
     { to: "/leave", label: "طلبات الإجازة", icon: CalendarClock, moduleKey: "employees" },
     { to: "/attendance", label: "الحضور والانصراف", icon: MapPinCheck, moduleKey: "attendance" },
-    { label: "مركز التواصل", icon: MessageCircle, children: [
-      { to: "/team-chat", label: "دردشة الفريق", icon: MessageCircle, moduleKey: "team_chat" },
-      { to: "/notifications", label: "التنبيهات", icon: Bell },
-    ]},
+    { to: "/team-chat", label: "دردشة الفريق", icon: MessageCircle, moduleKey: "team_chat" },
+    { to: "/notifications", label: "التنبيهات", icon: Bell },
     { to: "/tasks", label: "إدارة المهام", icon: ClipboardList, moduleKey: "tasks" },
     { to: "/audit", label: "سجل المراقبة", icon: ShieldCheck, managerOnly: true },
     { to: "/reports", label: "التقارير", icon: BarChart3, moduleKey: "reports" },
