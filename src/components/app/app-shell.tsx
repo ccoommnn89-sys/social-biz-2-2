@@ -239,14 +239,15 @@ function BottomNavigation({ path, onMenuClick }: { path: string; onMenuClick: ()
 
   return (
     <nav aria-label="التنقل الرئيسي" className="fixed inset-x-0 bottom-0 z-30 border-t border-border bg-background/95 px-2 pt-2 shadow-[0_-8px_24px_-18px_rgba(0,0,0,0.25)] backdrop-blur-lg pb-[max(env(safe-area-inset-bottom),0.5rem)] lg:hidden">
-      <div className="mx-auto grid max-w-xl grid-cols-7 items-end gap-0.5">
-        {(role === "agent" || role === "supervisor") ? <Link to="/employee-account" aria-label="كشف راتبي" className="flex min-h-[3.5rem] flex-col items-center justify-center gap-1 rounded-xl text-xs font-bold text-primary">
-          <WalletCards className="size-5" strokeWidth={2.2}/>
-          <span>كشف راتبي</span>
-        </Link> : <button type="button" onClick={onMenuClick} aria-label="فتح القائمة" className="flex min-h-[3.5rem] flex-col items-center justify-center gap-1 rounded-xl text-xs font-bold text-muted-foreground transition-colors hover:text-primary">
+      <div className={`mx-auto grid max-w-xl ${role === "agent" || role === "supervisor" ? "grid-cols-8" : "grid-cols-7"} items-end gap-0.5`}>
+        <button type="button" onClick={onMenuClick} aria-label="فتح القائمة" className="flex min-h-[3.5rem] flex-col items-center justify-center gap-1 rounded-xl text-xs font-bold text-muted-foreground transition-colors hover:text-primary">
           <Menu className="size-5" strokeWidth={2.2} />
           <span>القائمة</span>
-        </button>}
+        </button>
+        {(role === "agent" || role === "supervisor") && <Link to="/employee-account" aria-label="كشف راتبي" className="flex min-h-[3.5rem] flex-col items-center justify-center gap-1 rounded-xl text-xs font-bold text-primary">
+          <WalletCards className="size-5" strokeWidth={2.2}/>
+          <span>كشف راتبي</span>
+        </Link>}
         {items.map((item) => {
           const Icon = item.icon;
           return (
