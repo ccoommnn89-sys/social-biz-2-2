@@ -51,23 +51,34 @@ function DailyOrdersPage() {
     setLoading(true);
     setError("");
     const range = baghdadDayRange();
-    const { data, error: orderError } = await supabase.from("orders")
-      .select("id,order_number,customer_name,customer_phone,delivery_address,status,payment_status,currency_code,total_amount,created_at,notes")
-      .eq("company_id", membership.companyId)
-      .gte("created_at", range.from).lt("created_at", range.to)
-      .order("created_at", { ascending: false }).limit(500);
-    if (orderError) {
-      setError(getArabicErrorMessage(orderError)); setOrders([]); setItems([]); setLoading(false); return;
+    const rows: Order[] = [];
+    const pageSize = 500;
+    for (let offset = 0; ; offset += pageSize) {
+      const { data, error: orderError } = await supabase.from("orders")
+        .select("id,order_number,customer_name,customer_phone,delivery_address,status,payment_status,currency_code,total_amount,created_at,notes")
+        .eq("company_id", membership.companyId)
+        .gte("created_at", range.from).lt("created_at", range.to)
+        .order("created_at", { ascending: false }).range(offset, offset + pageSize - 1);
+      if (orderError) {
+        setError(getArabicErrorMessage(orderError)); setOrders([]); setItems([]); setLoading(false); return;
+      }
+      const page = (data ?? []) as Order[];
+      rows.push(...page);
+      if (page.length < pageSize) break;
     }
-    const rows = (data ?? []) as Order[];
     setOrders(rows);
     if (rows.length) {
-      const { data: itemRows, error: itemError } = await supabase.from("order_items")
-        .select("id,order_id,product_name,quantity,unit_price,line_total")
-        .eq("company_id", membership.companyId).in("order_id", rows.map((row) => row.id))
-        .order("created_at", { ascending: true });
-      if (itemError) { setError(getArabicErrorMessage(itemError)); setItems([]); }
-      else setItems((itemRows ?? []) as OrderItem[]);
+      const allItems: OrderItem[] = [];
+      for (let offset = 0; offset < rows.length; offset += 100) {
+        const orderIds = rows.slice(offset, offset + 100).map((row) => row.id);
+        const { data: itemRows, error: itemError } = await supabase.from("order_items")
+          .select("id,order_id,product_name,quantity,unit_price,line_total")
+          .eq("company_id", membership.companyId).in("order_id", orderIds)
+          .order("created_at", { ascending: true });
+        if (itemError) { setError(getArabicErrorMessage(itemError)); setItems([]); setLoading(false); return; }
+        allItems.push(...((itemRows ?? []) as OrderItem[]));
+      }
+      setItems(allItems);
     } else setItems([]);
     setLoading(false);
   }, [membership?.companyId]);
