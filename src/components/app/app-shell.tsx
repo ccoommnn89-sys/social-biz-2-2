@@ -9,7 +9,7 @@ import { useAuth } from "@/lib/auth";
 import { supabase } from "@/lib/supabase";
 import { LanguageSwitcher, useLanguage } from "@/lib/i18n";
 
-type NavPath = "/" | "/customers" | "/sales" | "/orders" | "/tasks" | "/notifications" | "/tickets" | "/content" | "/inbox" | "/handoff" | "/shifts" | "/attendance" | "/audit" | "/moderation" | "/companies" | "/employees" | "/team-chat" | "/command-center" | "/business-tools" | "/knowledge" | "/reports" | "/integrations" | "/settings" | "/leave" | "/subscription" | "/platform-admin" | "/debts" | "/purchases" | "/order-tracking";
+type NavPath = "/" | "/customers" | "/sales" | "/orders" | "/daily-orders" | "/tasks" | "/notifications" | "/tickets" | "/content" | "/inbox" | "/handoff" | "/shifts" | "/attendance" | "/audit" | "/moderation" | "/companies" | "/employees" | "/team-chat" | "/command-center" | "/business-tools" | "/knowledge" | "/reports" | "/integrations" | "/settings" | "/leave" | "/subscription" | "/platform-admin" | "/debts" | "/purchases" | "/order-tracking";
 
 const groups: { label: string; items: { to: NavPath; label: string; icon: typeof Inbox; managerOnly?: boolean; platformAdminOnly?: boolean; moduleKey?: string }[] }[] = [
   { label: "خدمة العملاء", items: [
@@ -19,6 +19,7 @@ const groups: { label: string; items: { to: NavPath; label: string; icon: typeof
     { to: "/customers", label: "إدارة الزبائن", icon: Users, moduleKey: "customers" },
     { to: "/sales", label: "مسار المبيعات", icon: BarChart3, moduleKey: "sales" },
     { to: "/orders", label: "الطلبات والمبيعات", icon: ShoppingCart, moduleKey: "orders" },
+    { to: "/daily-orders", label: "طلبات اليوم", icon: ClipboardList, moduleKey: "orders" },
     { to: "/order-tracking", label: "متابعة طلب زبون", icon: PackageCheck, moduleKey: "orders" },
     { to: "/purchases", label: "المشتريات", icon: Package, managerOnly: true },
     { to: "/inbox", label: "الرسائل", icon: Inbox, moduleKey: "inbox" },
@@ -111,7 +112,7 @@ function Sidebar({ onNavigate, logoUrl, mobile = false }: { onNavigate?: () => v
     professional_services: { "/business-tools":"إدارة الشركة والمشاريع", "/knowledge":"الخدمات والأسعار", "/orders":"العقود والفواتير" },
     other: { "/business-tools":"أدوات إدارة النشاط", "/knowledge":"المنتجات والخدمات", "/orders":"الطلبات والمبيعات" },
   };
-  const employeePaths: NavPath[] = ["/", "/customers", "/sales", "/orders", "/order-tracking", "/inbox", "/handoff", "/shifts", "/leave", "/attendance", "/team-chat", "/tasks", "/notifications", "/tickets", "/subscription"];
+  const employeePaths: NavPath[] = ["/", "/customers", "/sales", "/orders", "/daily-orders", "/order-tracking", "/inbox", "/handoff", "/shifts", "/leave", "/attendance", "/team-chat", "/tasks", "/notifications", "/tickets", "/subscription"];
   const visibleGroups = groups.map((group) => ({
     ...group,
     items: group.items.filter((item) =>
@@ -163,7 +164,7 @@ function BottomNavigation({ path, onMenuClick }: { path: string; onMenuClick: ()
     { to: "/", label: "الرئيسية", icon: Home, active: path === "/" },
     { to: "/tickets", label: "التذاكر", icon: Ticket, active: path === "/tickets" },
     { to: "/inbox", label: "الرسائل", icon: Inbox, active: path === "/inbox", featured: true },
-    { to: "/orders", label: "الطلبات", icon: ShoppingCart, active: path === "/orders" },
+    { to: "/daily-orders", label: "طلبات اليوم", icon: ClipboardList, active: path === "/daily-orders" },
     { to: "/tasks", label: "مهام", icon: ClipboardList, active: path === "/tasks", purple: true },
     { to: "/team-chat", label: "الدردشة", icon: MessageCircle, active: path === "/team-chat" },
   ] as const;
