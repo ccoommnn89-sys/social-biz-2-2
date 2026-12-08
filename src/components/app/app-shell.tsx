@@ -182,10 +182,11 @@ function Sidebar({ onNavigate, logoUrl, mobile = false }: { onNavigate?: () => v
       <div className="rounded-2xl border border-sidebar-border bg-sidebar-accent/50 px-3 py-3">
         <div className="flex items-center justify-between gap-2">
           <span className="text-xs font-bold text-sidebar-foreground">سجل الإصدارات</span>
-          <span dir="ltr" className="rounded-full bg-primary/10 px-2 py-1 text-[10px] font-extrabold text-primary">V2.2</span>
+          <span dir="ltr" className="rounded-full bg-primary/10 px-2 py-1 text-[10px] font-extrabold text-primary">V2.3</span>
         </div>
         <div className="mt-3 flex flex-wrap gap-2 border-t border-sidebar-border pt-3">
-          <span dir="ltr" className="rounded-full bg-primary/10 px-3 py-1.5 text-[11px] font-extrabold text-primary">V2.2</span>
+          <span dir="ltr" className="rounded-full bg-primary/10 px-3 py-1.5 text-[11px] font-extrabold text-primary">V2.3</span>
+          <span dir="ltr" className="rounded-full bg-sidebar-accent px-3 py-1.5 text-[11px] font-bold text-sidebar-foreground">V2.2</span>
           <span dir="ltr" className="rounded-full bg-sidebar-accent px-3 py-1.5 text-[11px] font-bold text-sidebar-foreground">V2.1</span>
         </div>
       </div>
