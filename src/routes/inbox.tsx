@@ -2,7 +2,7 @@ import { createFileRoute } from "@tanstack/react-router";
 import { createPortal } from "react-dom";
 import { getArabicErrorMessage } from "@/lib/error-messages";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { ArrowRight, RefreshCw, Send, UserRound, Utensils, Plus, Minus, Search, ShoppingBasket, X, Paperclip, Mic, Square, FileText, LoaderCircle, Camera } from "lucide-react";
+import { ArrowRight, RefreshCw, Send, UserRound, Utensils, Plus, Minus, Search, ShoppingBasket, X, Paperclip, Mic, Square, FileText, LoaderCircle, Camera, ShoppingBag, ReceiptText, Ruler, Truck } from "lucide-react";
 import { Card, Page, PageHeader, PlatformBadge, Pill } from "@/components/app/ui";
 import { platformLabels, type Platform } from "@/lib/demo-data";
 import { useAuth } from "@/lib/auth";
@@ -32,6 +32,10 @@ type Message = { id: string; sender_type: "customer" | "agent" | "ai" | "system"
 type MenuItem = { id: string; name: string; description: string; price: number; currency_code: string; category_id: string | null; is_available: boolean };
 type CartLine = { item: MenuItem; quantity: number };
 type RestaurantQuote = { id: string; status: "pending_customer" | "confirmed" | "sent_to_kitchen" | "cancelled" | "expired"; order_id: string | null; total_amount: number; currency_code: string; created_at: string };
+type SalesProduct = { id: string; name: string; description?: string | null; price: number; currency_code: string; is_active: boolean };
+type SalesVariant = { id: string; product_id: string; sku: string | null; size_label: string | null; color_label: string | null; price: number; stock_quantity: number; is_active: boolean };
+type SalesLine = { product: SalesProduct; variant: SalesVariant | null; quantity: number; unit_price: number };
+type SalesAssignee = { user_id: string; display_name: string };
 const filters: ("all" | Platform)[] = ["all", "instagram", "facebook", "whatsapp", "tiktok"];
 const statusLabels = { ai: "المساعد الذكي", human: "موظف بشري", waiting: "بانتظار موظف", closed: "مغلقة" };
 const statusTone = { ai: "primary", human: "success", waiting: "warning", closed: "muted" } as const;
@@ -74,6 +78,20 @@ function InboxPage() {
   const [quoteWhatsAppUrl, setQuoteWhatsAppUrl] = useState("");
   const [dispatchingQuote, setDispatchingQuote] = useState<string | null>(null);
   const [cancelingQuote, setCancelingQuote] = useState<string | null>(null);
+  const canCreateSalesOrder = canManage || (role === "agent" && membership?.employeeType === "electronic");
+  const [salesOpen, setSalesOpen] = useState(false);
+  const [salesProducts, setSalesProducts] = useState<SalesProduct[]>([]);
+  const [salesVariants, setSalesVariants] = useState<SalesVariant[]>([]);
+  const [salesLines, setSalesLines] = useState<SalesLine[]>([]);
+  const [salesSearch, setSalesSearch] = useState("");
+  const [salesVariantChoice, setSalesVariantChoice] = useState<Record<string, string>>({});
+  const [salesAssignees, setSalesAssignees] = useState<SalesAssignee[]>([]);
+  const [salesAssignedTo, setSalesAssignedTo] = useState("");
+  const [salesCustomerName, setSalesCustomerName] = useState("");
+  const [salesCustomerPhone, setSalesCustomerPhone] = useState("");
+  const [salesAddress, setSalesAddress] = useState("");
+  const [salesBusy, setSalesBusy] = useState(false);
+
 
   const loadConversations = useCallback(async () => {
     if (!membership) return;
@@ -145,6 +163,30 @@ function InboxPage() {
       });
     return () => { active = false; };
   }, [selectedId, membership, isRestaurant]);
+
+
+  useEffect(() => {
+    if (!selectedId || !membership || !canCreateSalesOrder) {
+      setSalesProducts([]); setSalesVariants([]); setSalesAssignees([]); return;
+    }
+    let active = true;
+    Promise.all([
+      supabase.from("products").select("id,name,description,price,currency_code,is_active").eq("company_id", membership.companyId).eq("is_active", true).order("name"),
+      supabase.from("product_variants").select("id,product_id,sku,size_label,color_label,price,stock_quantity,is_active").eq("company_id", membership.companyId).eq("is_active", true),
+      role === "agent" ? supabase.from("company_members").select("user_id,role,employee_type").eq("company_id", membership.companyId).eq("employee_type", "onsite") : Promise.resolve({ data: [], error: null }),
+    ]).then(async ([p, v, m]) => {
+      if (!active) return;
+      if (p.error || v.error || m.error) { setError(getArabicErrorMessage(p.error || v.error || m.error)); return; }
+      setSalesProducts((p.data ?? []) as SalesProduct[]);
+      setSalesVariants((v.data ?? []) as SalesVariant[]);
+      const ids = (m.data ?? []).map((row) => row.user_id);
+      if (ids.length) {
+        const { data: profiles } = await supabase.from("profiles").select("id,display_name").in("id", ids);
+        if (active) setSalesAssignees(ids.map((id) => ({ user_id: id, display_name: profiles?.find((p) => p.id === id)?.display_name ?? "موظف حضوري" })));
+      } else setSalesAssignees([]);
+    });
+    return () => { active = false; };
+  }, [selectedId, membership, canCreateSalesOrder, role]);
 
   useEffect(() => {
     if (!selectedId) { setMessages([]); setCart([]); setMenuOpen(false); return; }
@@ -382,6 +424,87 @@ function InboxPage() {
     } catch {
       setError("لم نتمكن من تشغيل المايكروفون. اسمح للمتصفح باستخدام المايكروفون ثم حاول مجدداً.");
     }
+  }
+
+
+  function addSalesProduct(product: SalesProduct) {
+    const variants = salesVariants.filter((variant) => variant.product_id === product.id);
+    if (variants.length && !salesVariantChoice[product.id]) { setError("اختَر المقاس أو اللون أولاً."); return; }
+    const variant = variants.find((row) => row.id === salesVariantChoice[product.id]) ?? null;
+    if (variant && variant.stock_quantity <= 0) { setError("هذا المقاس أو اللون نفد من المخزون."); return; }
+    const unitPrice = Number(variant?.price ?? product.price);
+    setSalesLines((current) => {
+      const existing = current.find((line) => line.product.id === product.id && line.variant?.id === (variant?.id ?? null));
+      return existing
+        ? current.map((line) => line.product.id === product.id && line.variant?.id === (variant?.id ?? null) ? { ...line, quantity: line.quantity + 1 } : line)
+        : [...current, { product, variant, quantity: 1, unit_price: unitPrice }];
+    });
+    setError("");
+  }
+
+  async function createOrderFromChat() {
+    if (!selected || !membership || !user || !canCreateSalesOrder || !salesLines.length || salesBusy) return;
+    const isOnlineAgent = role === "agent" && membership.employeeType === "electronic";
+    if (isOnlineAgent && (!salesCustomerName.trim() || !salesCustomerPhone.trim() || !salesAssignedTo)) {
+      setError("أدخل اسم الزبون ورقم هاتفه واختر موظف التجهيز أو التوصيل."); return;
+    }
+    if (salesLines.some((line) => line.variant && line.quantity > line.variant.stock_quantity)) {
+      setError("إحدى الكميات أكبر من المخزون المتاح للمقاس المحدد."); return;
+    }
+    const currency = salesLines[0].product.currency_code || "IQD";
+    if (salesLines.some((line) => line.product.currency_code !== currency)) { setError("لا يمكن جمع منتجات بعملات مختلفة في فاتورة واحدة."); return; }
+    setSalesBusy(true); setError(""); setNotice("");
+    const { data: orderId, error: createError } = await supabase.rpc("create_company_order_with_delivery", {
+      p_company_id: membership.companyId,
+      p_customer_id: canManage ? selected.customer_id : null,
+      p_currency_code: currency,
+      p_notes: "أُنشئ من محادثة مدارك: " + selected.id,
+      p_items: salesLines.map((line) => ({ product_id: line.product.id, quantity: line.quantity, ...(line.variant ? { variant_id: line.variant.id } : {}) })),
+      p_assigned_to: isOnlineAgent ? salesAssignedTo : null,
+      p_customer_name: isOnlineAgent ? salesCustomerName.trim() : selected.customer_name,
+      p_customer_phone: isOnlineAgent ? salesCustomerPhone.trim() : salesCustomerPhone.trim() || null,
+      p_delivery_address: salesAddress.trim() || null,
+    });
+    if (createError || !orderId) { setError(getArabicErrorMessage(createError ?? new Error("تعذر إنشاء الطلب."))); setSalesBusy(false); return; }
+    await recordAudit(membership.companyId, "إنشاء طلب من محادثة", "order", orderId, { conversation_id: selected.id, item_count: salesLines.length });
+    const [orderResult, lineResult] = await Promise.all([
+      supabase.from("orders").select("order_number,customer_name,customer_phone,delivery_address,total_amount,currency_code").eq("company_id", membership.companyId).eq("id", orderId).single(),
+      supabase.from("order_items").select("product_name,quantity,unit_price,line_total").eq("company_id", membership.companyId).eq("order_id", orderId).order("created_at"),
+    ]);
+    if (orderResult.error || lineResult.error || !orderResult.data) { setError("تم إنشاء الطلب، لكن تعذر تجهيز الفاتورة. الطلب محفوظ في قسم الطلبات."); setSalesBusy(false); return; }
+    const savedOrder = orderResult.data;
+    const savedLines = lineResult.data ?? [];
+    const invoiceText = [
+      "فاتورة طلب", "مدارك MADARIK", "",
+      "اسم الزبون: " + (savedOrder.customer_name || selected.customer_name),
+      "رقم الهاتف: " + (savedOrder.customer_phone || "غير مسجل"),
+      "العنوان: " + (savedOrder.delivery_address || "غير مسجل"),
+      "رقم الطلب: " + savedOrder.order_number, "", "تفاصيل المنتجات:",
+      ...savedLines.flatMap((line, index) => [
+        (index + 1) + ". " + line.product_name,
+        "العدد: " + line.quantity,
+        "سعر القطعة: " + Number(line.unit_price).toLocaleString("en-US") + " " + savedOrder.currency_code,
+        "المجموع: " + Number(line.line_total).toLocaleString("en-US") + " " + savedOrder.currency_code, "",
+      ]),
+      "مجموع القطع: " + savedLines.reduce((sum, line) => sum + Number(line.quantity), 0),
+      "مجموع الحساب: " + Number(savedOrder.total_amount).toLocaleString("en-US") + " " + savedOrder.currency_code,
+    ].join("\n");
+    const { error: invoiceError } = await supabase.rpc("save_company_order_invoice", { p_order_id: orderId, p_invoice_text: invoiceText });
+    const summary = [
+      "تم إنشاء طلب رقم #" + savedOrder.order_number,
+      ...savedLines.map((line) => line.product_name + " × " + line.quantity + " = " + Number(line.line_total).toLocaleString("en-US") + " " + savedOrder.currency_code),
+      "الإجمالي: " + Number(savedOrder.total_amount).toLocaleString("en-US") + " " + savedOrder.currency_code,
+      invoiceError ? "تعذر حفظ نص الفاتورة؛ الطلب محفوظ ويمكن مراجعته من قسم الطلبات." : "الفاتورة الكاملة محفوظة في الطلب.",
+    ].join("\n");
+    const { error: messageError } = await supabase.from("messages").insert({
+      company_id: membership.companyId, conversation_id: selected.id, sender_type: "agent", sender_user_id: user.id,
+      body: summary, delivery_status: "internal",
+    });
+    if (messageError) setError("الطلب محفوظ، لكن تعذر إضافة ملخصه إلى المحادثة.");
+    else setNotice("تم إنشاء الطلب وحفظ الفاتورة وربط ملخصها بالمحادثة. لم يتم إرسالها خارج مدارك.");
+    setSalesLines([]); setSalesOpen(false); setSalesAssignedTo(""); setSalesCustomerName(""); setSalesCustomerPhone(""); setSalesAddress("");
+    await loadMessages(selected.id); await loadConversations();
+    setSalesBusy(false);
   }
 
   async function sendMessage() {
