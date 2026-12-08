@@ -57,7 +57,7 @@ function EmployeeAccountPage() {
       supabase.from("employee_account_salary").select("monthly_salary,currency_code").eq("company_id", membership.companyId).eq("employee_user_id", user.id).maybeSingle(),
       supabase.from("employee_financial_records").select("id,record_type,title,amount,currency_code,period_month,paid_at,notes,created_at,deleted_at").eq("company_id", membership.companyId).eq("employee_user_id", user.id).order("created_at", { ascending: false }),
       supabase.from("employee_loan_requests").select("id,amount,currency_code,reason,requested_installments,status,manager_note,created_at").eq("company_id", membership.companyId).eq("employee_user_id", user.id).order("created_at", { ascending: false }),
-      supabase.from("attendance_records").select("id,work_date,check_in_at,check_out_at,worked_minutes,earned_amount,currency_code,late_minutes,late_deduction_amount").eq("company_id", membership.companyId).eq("user_id", user.id).order("work_date", { ascending: false }).limit(30),
+      supabase.from("attendance_records").select("id,work_date,check_in_at,check_out_at,worked_minutes,earned_amount,currency_code,late_minutes,late_deduction_amount").eq("company_id", membership.companyId).eq("user_id", user.id).order("work_date", { ascending: false }).limit(100),
     ]);
     const loadError = profileError || memberError || salaryError || financialError || loanError || attendanceError;
     if (loadError) { setError(getArabicErrorMessage(loadError)); setLoading(false); return; }
