@@ -153,6 +153,20 @@ function InboxPage() {
     return () => { void supabase.removeChannel(channel); };
   }, [selectedId, loadMessages]);
 
+  useEffect(() => {
+    if (!membership) return;
+    const channel = supabase.channel("inbox-list-" + membership.companyId)
+      .on("postgres_changes", { event: "*", schema: "public", table: "conversations", filter: "company_id=eq." + membership.companyId }, () => { void loadConversations(); })
+      .subscribe();
+    return () => { void supabase.removeChannel(channel); };
+  }, [membership, loadConversations]);
+
+  useEffect(() => {
+    return () => {
+      recordingStreamRef.current?.getTracks().forEach((track) => track.stop());
+    };
+  }, []);
+
   useEffect(() => { messagesEndRef.current?.scrollIntoView({ behavior: "smooth", block: "end" }); }, [messages, selectedId]);
 
   const visible = useMemo(() => items.filter((c) =>
@@ -256,6 +270,93 @@ function InboxPage() {
       await recordAudit(membership.companyId, "ربط محادثة بملف زبون", "conversation", selected.id, { customer_id: customerId || null });
       setNotice("تم تحديث ارتباط المحادثة بملف الزبون.");
       await loadConversations();
+    }
+  }
+
+  async function uploadAttachment(file: File) {
+    if (!selected || !user || !membership || uploadingAttachment) return;
+    if (file.size <= 0 || file.size > 25 * 1024 * 1024) {
+      setError("حجم الملف يجب أن يكون أقل من 25 ميغابايت.");
+      return;
+    }
+    const mime = file.type || "application/octet-stream";
+    const kind: "image" | "video" | "audio" | "file" = mime.startsWith("image/") ? "image" : mime.startsWith("video/") ? "video" : mime.startsWith("audio/") ? "audio" : "file";
+    const allowed = new Set([
+      "image/jpeg","image/png","image/webp","image/gif","image/heic",
+      "video/mp4","video/quicktime","video/webm",
+      "audio/mpeg","audio/mp4","audio/webm","audio/ogg","audio/wav","audio/aac","audio/3gpp",
+      "application/pdf","application/msword","application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+      "application/vnd.ms-excel","application/vnd.openxmlformats-officedocument.spreadsheetml.sheet","text/plain","application/zip"
+    ]);
+    if (!allowed.has(mime)) {
+      setError("نوع الملف غير مدعوم حالياً. جرّب صورة أو فيديو MP4 أو تسجيل صوتي أو PDF أو مستند Office.");
+      return;
+    }
+    setUploadingAttachment(true); setError(""); setNotice("");
+    const extension = file.name.includes(".") ? file.name.split(".").pop()?.toLowerCase().replace(/[^a-z0-9]/g, "").slice(0, 10) : "";
+    const path = membership.companyId + "/" + selected.id + "/" + crypto.randomUUID() + (extension ? "." + extension : "");
+    const { error: uploadError } = await supabase.storage.from("inbox-attachments").upload(path, file, { contentType: mime, upsert: false });
+    if (uploadError) {
+      setError("تعذر رفع المرفق: " + getArabicErrorMessage(uploadError));
+      setUploadingAttachment(false);
+      return;
+    }
+    const { error: insertError } = await supabase.from("messages").insert({
+      company_id: membership.companyId,
+      conversation_id: selected.id,
+      sender_type: "agent",
+      sender_user_id: user.id,
+      body: "مرفق: " + file.name,
+      delivery_status: "internal",
+      attachment_path: path,
+      attachment_name: file.name,
+      attachment_mime_type: mime,
+      attachment_size_bytes: file.size,
+      attachment_kind: kind,
+    });
+    if (insertError) {
+      await supabase.storage.from("inbox-attachments").remove([path]);
+      setError("رُفع الملف لكن تعذر ربطه بالمحادثة: " + getArabicErrorMessage(insertError));
+    } else {
+      await recordAudit(membership.companyId, "إرفاق ملف بالمحادثة", "conversation", selected.id, { kind, size_bytes: file.size });
+      setNotice("تم حفظ المرفق داخل مدارك. لم يُرسل إلى حساب الزبون الخارجي.");
+      await loadMessages(selected.id);
+      await supabase.from("conversations").update({ status: "human", last_message_at: new Date().toISOString() }).eq("id", selected.id);
+      await loadConversations();
+    }
+    setUploadingAttachment(false);
+  }
+
+  async function toggleVoiceRecording() {
+    if (recording && recorderRef.current) {
+      recorderRef.current.stop();
+      return;
+    }
+    if (!navigator.mediaDevices?.getUserMedia || typeof MediaRecorder === "undefined") {
+      setError("تسجيل الصوت غير مدعوم في هذا المتصفح. استخدم إرفاق ملف صوتي.");
+      return;
+    }
+    try {
+      const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+      recordingStreamRef.current = stream;
+      audioChunksRef.current = [];
+      const preferred = ["audio/mp4", "audio/webm;codecs=opus", "audio/webm"].find((type) => MediaRecorder.isTypeSupported(type));
+      const recorder = preferred ? new MediaRecorder(stream, { mimeType: preferred }) : new MediaRecorder(stream);
+      recorderRef.current = recorder;
+      recorder.ondataavailable = (event) => { if (event.data.size > 0) audioChunksRef.current.push(event.data); };
+      recorder.onstop = () => {
+        const blob = new Blob(audioChunksRef.current, { type: recorder.mimeType || "audio/mp4" });
+        const extension = blob.type.includes("webm") ? "webm" : blob.type.includes("ogg") ? "ogg" : "m4a";
+        stream.getTracks().forEach((track) => track.stop());
+        recordingStreamRef.current = null;
+        recorderRef.current = null;
+        setRecording(false);
+        if (blob.size > 0) void uploadAttachment(new File([blob], "voice-" + Date.now() + "." + extension, { type: blob.type || "audio/mp4" }));
+      };
+      recorder.start();
+      setRecording(true); setError(""); setNotice("التسجيل يعمل. اضغط زر الإيقاف لحفظ الرسالة الصوتية.");
+    } catch {
+      setError("لم نتمكن من تشغيل المايكروفون. اسمح للمتصفح باستخدام المايكروفون ثم حاول مجدداً.");
     }
   }
 
