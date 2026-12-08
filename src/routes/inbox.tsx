@@ -1,6 +1,6 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { getArabicErrorMessage } from "@/lib/error-messages";
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { ArrowRight, RefreshCw, Send, UserRound, Utensils, Plus, Minus, Search, ShoppingBasket, X } from "lucide-react";
 import { Card, Page, PageHeader, PlatformBadge, Pill } from "@/components/app/ui";
 import { platformLabels, type Platform } from "@/lib/demo-data";
@@ -49,6 +49,7 @@ function InboxPage() {
   const canManage = role === "manager" || role === "supervisor";
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [messages, setMessages] = useState<Message[]>([]);
+  const messagesEndRef = useRef<HTMLDivElement | null>(null);
   const [draft, setDraft] = useState("");
   const [loading, setLoading] = useState(true);
   const [sending, setSending] = useState(false);
@@ -137,6 +138,8 @@ function InboxPage() {
       .subscribe();
     return () => { void supabase.removeChannel(channel); };
   }, [selectedId, loadMessages]);
+
+  useEffect(() => { messagesEndRef.current?.scrollIntoView({ behavior: "smooth", block: "end" }); }, [messages, selectedId]);
 
   const visible = useMemo(() => items.filter((c) =>
     (filter === "all" || c.platform === filter) &&
@@ -336,13 +339,25 @@ function InboxPage() {
               {menuLoading ? <p className="py-5 text-center text-xs text-muted-foreground">جارٍ تحميل القائمة...</p> : filteredMenu.length ? <div className="grid max-h-56 grid-cols-1 gap-2 overflow-y-auto sm:grid-cols-2">{filteredMenu.map((item) => <div key={item.id} className="flex items-center justify-between gap-2 rounded-xl border p-3"><div className="min-w-0"><p className="truncate text-sm font-semibold">{item.name}</p>{item.description && <p className="mt-0.5 line-clamp-1 text-[11px] text-muted-foreground">{item.description}</p>}<p className="mt-1 text-xs font-bold text-primary">{Number(item.price).toLocaleString("en-US")} {item.currency_code}</p></div><button type="button" onClick={() => addMenuItem(item)} className="grid size-9 shrink-0 place-items-center rounded-xl bg-primary text-primary-foreground" aria-label={"إضافة " + item.name}><Plus className="size-4"/></button></div>)}</div> : <p className="rounded-xl bg-muted/50 px-3 py-5 text-center text-xs text-muted-foreground">ماكو وجبات متاحة بالقائمة حالياً. أضف الوجبات من إدارة قائمة المطعم.</p>}
               {cart.length > 0 && <div className="mt-3 rounded-xl border border-primary/20 bg-primary/5 p-3"><div className="mb-2 flex items-center justify-between"><p className="flex items-center gap-2 text-sm font-bold"><ShoppingBasket className="size-4"/>الطلب الحالي ({cartCount})</p><button type="button" onClick={() => setCart([])} className="text-[11px] text-muted-foreground">مسح الكل</button></div><div className="space-y-2">{cart.map((line) => <div key={line.item.id} className="flex items-center justify-between gap-2 text-xs"><span className="min-w-0 flex-1 truncate">{line.item.name} — {(Number(line.item.price) * line.quantity).toLocaleString("en-US")}</span><div className="flex items-center gap-2"><button type="button" onClick={() => changeMenuQuantity(line.item.id, -1)} className="grid size-7 place-items-center rounded-lg border bg-background" aria-label="تقليل الكمية"><Minus className="size-3"/></button><span className="w-4 text-center font-bold">{line.quantity}</span><button type="button" onClick={() => changeMenuQuantity(line.item.id, 1)} className="grid size-7 place-items-center rounded-lg border bg-background" aria-label="زيادة الكمية"><Plus className="size-3"/></button></div></div>)}</div><div className="mt-3 flex items-center justify-between border-t pt-2 text-sm font-extrabold"><span>المجموع</span><span>{cartTotal.toLocaleString("en-US")} IQD</span></div><button type="button" disabled={quoteSaving} onClick={() => void saveQuoteToConversation()} className="mt-3 w-full rounded-xl bg-primary px-4 py-3 text-sm font-bold text-primary-foreground disabled:opacity-50">{quoteSaving ? "جارٍ الحفظ..." : "حفظ عرض السعر بالمحادثة"}</button><p className="mt-2 text-[10px] leading-5 text-muted-foreground">يُحفظ العرض داخلياً للمراجعة فقط؛ الإرسال الفعلي للزبون يحتاج ربط واتساب الرسمي وتأكيده قبل المطبخ.</p></div>}
             </div>}
-            <div className="flex-1 space-y-3 overflow-y-auto bg-muted/40 p-4">
-              {messages.length ? messages.map((m) => <div key={m.id} className={`flex ${m.sender_type === "customer" ? "justify-start" : "justify-end"}`}><div className={`max-w-[82%] rounded-2xl px-3.5 py-2 text-sm ${m.sender_type === "customer" ? "border bg-card" : m.sender_type === "ai" ? "bg-secondary text-secondary-foreground" : "bg-primary text-primary-foreground"}`}><p className="mb-0.5 text-[10px] opacity-70">{m.sender_type === "customer" ? "العميل" : m.sender_type === "ai" ? "المساعد الذكي" : m.sender_type === "system" ? "النظام" : "الموظف"}</p>{m.body}</div></div>) : <p className="py-8 text-center text-xs text-muted-foreground">لا توجد رسائل محفوظة لهذه المحادثة.</p>}
+            <div className="relative flex-1 space-y-3 overflow-y-auto bg-[#e9eee9] p-3 dark:bg-[#101b20] sm:p-4" style={{ backgroundImage: "radial-gradient(rgba(20,90,60,.055) 1px, transparent 1px)", backgroundSize: "18px 18px" }}>
+              <div className="mx-auto mb-3 w-fit rounded-full border border-black/5 bg-card/80 px-3 py-1 text-[10px] font-medium text-muted-foreground shadow-sm">بداية المحادثة</div>
+              {messages.length ? messages.map((m) => <div key={m.id} className={m.sender_type === "customer" ? "flex justify-start" : m.sender_type === "system" ? "flex justify-center" : "flex justify-end"}>
+                {m.sender_type === "system" ? <div className="max-w-[90%] rounded-xl bg-card/80 px-3 py-1.5 text-center text-[11px] text-muted-foreground shadow-sm">{m.body}<span className="ms-2 text-[9px] opacity-70">{new Date(m.created_at).toLocaleTimeString("ar-IQ",{hour:"2-digit",minute:"2-digit"})}</span></div> :
+                <div className={"max-w-[88%] rounded-2xl px-3.5 py-2 text-[13px] leading-6 shadow-sm sm:max-w-[78%] " + (m.sender_type === "customer" ? "rounded-tr-sm border border-black/5 bg-white text-slate-800 dark:border-white/5 dark:bg-[#202c33] dark:text-slate-100" : m.sender_type === "ai" ? "rounded-tl-sm bg-secondary text-secondary-foreground" : "rounded-tl-sm bg-primary text-primary-foreground")}>
+                  <p className="mb-0.5 text-[10px] font-semibold opacity-65">{m.sender_type === "customer" ? selected.customer_name : m.sender_type === "ai" ? "المساعد الذكي" : "الموظف"}</p>
+                  <p dir="auto" className="whitespace-pre-wrap break-words">{m.body}</p>
+                  <div className="mt-1 flex items-center justify-end gap-1 text-[9px] opacity-65"><span>{new Date(m.created_at).toLocaleTimeString("ar-IQ",{hour:"2-digit",minute:"2-digit"})}</span>{m.sender_type !== "customer" && <span aria-label="محفوظ داخل مدارك">✓</span>}</div>
+                </div>}
+              </div>) : <p className="mx-auto mt-10 w-fit rounded-xl bg-card/85 px-4 py-3 text-center text-xs text-muted-foreground shadow-sm">لا توجد رسائل بعد. ابدأ المحادثة من هنا.</p>}
+              <div ref={messagesEndRef} />
             </div>
             {isRestaurant && <div className="border-t px-3 pt-3"><button type="button" onClick={() => setMenuOpen((open) => !open)} className={`flex w-full items-center justify-center gap-2 rounded-xl border px-3 py-2.5 text-sm font-semibold ${menuOpen ? "border-primary bg-primary/10 text-primary" : "bg-card hover:bg-muted"}`}><Utensils className="size-4"/>قائمة الطعام {cartCount > 0 && <span className="rounded-full bg-primary px-2 py-0.5 text-[10px] text-primary-foreground">{cartCount}</span>}</button></div>}
-            <form onSubmit={(e) => { e.preventDefault(); void sendMessage(); }} className="border-t p-3">
-              <div className="flex items-center gap-2 rounded-xl border bg-background px-3 py-2"><input value={draft} onChange={(e) => setDraft(e.target.value)} placeholder="اكتب ملاحظة أو رد داخلي..." className="min-w-0 flex-1 bg-transparent text-base outline-none sm:text-sm"/><button disabled={sending || !draft.trim()} aria-label="حفظ الرد الداخلي" className="rounded-lg bg-primary p-2 text-primary-foreground disabled:opacity-50"><Send className="size-4"/></button></div>
-              <p className="mt-2 text-[10px] text-muted-foreground">يُحفظ الرد داخلياً فقط ولا يُرسل للعميل قبل ربط المنصة.</p>
+            <form onSubmit={(e) => { e.preventDefault(); void sendMessage(); }} className="sticky bottom-0 border-t bg-card/95 p-2.5 backdrop-blur sm:p-3">
+              <div className="flex items-end gap-2 rounded-2xl border bg-background px-3 py-2 shadow-sm">
+                <textarea value={draft} onChange={(e) => setDraft(e.target.value)} onKeyDown={(e) => { if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); void sendMessage(); } }} rows={1} placeholder="اكتب رسالة..." className="max-h-28 min-h-10 min-w-0 flex-1 resize-y bg-transparent py-2 text-base leading-6 outline-none sm:text-sm"/>
+                <button type="submit" disabled={sending || !draft.trim()} aria-label="إرسال الرسالة داخل مدارك" className="grid size-10 shrink-0 place-items-center rounded-full bg-primary text-primary-foreground shadow-sm transition hover:brightness-95 disabled:opacity-40"><Send className="size-4"/></button>
+              </div>
+              <p className="mt-1.5 text-center text-[10px] text-muted-foreground">الرسائل محفوظة داخل مدارك فقط — الإرسال الخارجي يحتاج ربط قناة المنصة</p>
             </form>
           </> : <div className="grid flex-1 place-items-center p-8 text-center text-sm text-muted-foreground"><div><UserRound className="mx-auto mb-2 size-8 opacity-40"/>اختر محادثة من القائمة</div></div>}
         </Card>
