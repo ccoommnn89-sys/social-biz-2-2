@@ -2,14 +2,14 @@ import { Link, useRouterState } from "@tanstack/react-router";
 import { useEffect, useState, type ReactNode } from "react";
 import {
   LayoutDashboard, Inbox, Bot, CalendarClock, ShieldCheck, MessageSquareWarning, Building2, Users, UserPlus, ShoppingCart, ClipboardList, Bell, FileText, Headset, MapPinCheck, MessageCircle, Activity,
-  BookOpen, BarChart3, Settings, Plug, CreditCard, Menu, X, Home, Ticket, Package, PackageCheck, ChevronDown,
+  BookOpen, BarChart3, Settings, Plug, CreditCard, Menu, X, Home, Ticket, Package, PackageCheck, ChevronDown, FolderSync,
 } from "lucide-react";
 import { roleLabels, useRole } from "@/lib/role";
 import { useAuth } from "@/lib/auth";
 import { supabase } from "@/lib/supabase";
 import { LanguageSwitcher, useLanguage } from "@/lib/i18n";
 
-type NavPath = "/team-management" | "/" | "/customers" | "/sales" | "/orders" | "/daily-orders" | "/invoices" | "/tasks" | "/notifications" | "/tickets" | "/content" | "/inbox" | "/handoff" | "/shifts" | "/attendance" | "/audit" | "/moderation" | "/companies" | "/employees" | "/team-chat" | "/command-center" | "/business-tools" | "/knowledge" | "/reports" | "/integrations" | "/settings" | "/leave" | "/subscription" | "/platform-admin" | "/debts" | "/purchases" | "/order-tracking";
+type NavPath = "/team-management" | "/" | "/customers" | "/sales" | "/orders" | "/daily-orders" | "/invoices" | "/tasks" | "/notifications" | "/tickets" | "/content" | "/inbox" | "/handoff" | "/shifts" | "/attendance" | "/audit" | "/moderation" | "/companies" | "/employees" | "/team-chat" | "/command-center" | "/business-tools" | "/knowledge" | "/reports" | "/integrations" | "/settings" | "/leave" | "/subscription" | "/platform-admin" | "/debts" | "/purchases" | "/order-tracking" | "/file-integrations";
 
 type NavItem = { to: NavPath; label: string; icon: typeof Inbox; managerOnly?: boolean; platformAdminOnly?: boolean; moduleKey?: string };
 type NavEntry = NavItem | { label: string; icon: typeof Inbox; children: NavItem[] };
@@ -57,6 +57,7 @@ const groups: { label: string; items: NavEntry[] }[] = [
   ]},
   { label: "الإعدادات والاشتراكات", items: [
     { to: "/integrations", label: "الربط مع المنصات", icon: Plug, managerOnly: true, moduleKey: "social" },
+    { to: "/file-integrations", label: "ربط الملفات", icon: FolderSync, managerOnly: true },
     { to: "/settings", label: "الإعدادات", icon: Settings },
     { to: "/subscription", label: "اشتراك الشركة", icon: CreditCard },
     { to: "/platform-admin", label: "إدارة اشتراكات المنصة", icon: ShieldCheck, platformAdminOnly: true },
