@@ -48,6 +48,12 @@ type ProductRow = {
   stock_quantity: number | null;
   low_stock_threshold: number | null;
 };
+type AuditRow = {
+  action: string;
+  entity_type: string;
+  entity_id: string | null;
+  created_at: string;
+};
 
 type BusinessReport = {
   orders: OrderRow[];
@@ -57,6 +63,7 @@ type BusinessReport = {
   refunds: MoneyRow[];
   finance: FinanceRow[];
   products: ProductRow[];
+  auditLogs: AuditRow[];
 };
 
 const baghdadDateKey = (date = new Date()) => {
@@ -188,11 +195,16 @@ function ReportsPage() {
         financeQuery = financeQuery.eq("branch_id", selectedBranchId);
         productsQuery = productsQuery.eq("branch_id", selectedBranchId);
       }
-      const [ordersResult, paymentsResult, refundsResult, financeResult, productsResult] = await Promise.all([
-        ordersQuery, paymentsQuery, refundsQuery, financeQuery, productsQuery,
+      const auditQuery = supabase.from("audit_logs")
+        .select("action,entity_type,entity_id,created_at")
+        .eq("company_id", membership.companyId)
+        .gte("created_at", range.startAt).lt("created_at", range.endAt)
+        .order("created_at", { ascending: false }).limit(1000);
+      const [ordersResult, paymentsResult, refundsResult, financeResult, productsResult, auditResult] = await Promise.all([
+        ordersQuery, paymentsQuery, refundsQuery, financeQuery, productsQuery, auditQuery,
       ]);
 
-      const firstError = ordersResult.error || paymentsResult.error || refundsResult.error || financeResult.error || productsResult.error;
+      const firstError = ordersResult.error || paymentsResult.error || refundsResult.error || financeResult.error || productsResult.error || auditResult.error;
       if (firstError) {
         setError((previous) => previous || getArabicErrorMessage(firstError));
         setBusiness(null);
@@ -234,6 +246,7 @@ function ReportsPage() {
             refunds: (refundsResult.data ?? []) as MoneyRow[],
             finance: (financeResult.data ?? []) as FinanceRow[],
             products: (productsResult.data ?? []) as ProductRow[],
+            auditLogs: (auditResult.data ?? []) as AuditRow[],
           });
         }
       }
@@ -355,6 +368,15 @@ function ReportsPage() {
     },
   ];
   const selectedBranch = branches.find((branch) => branch.id === selectedBranchId) ?? null;
+  const auditLogs = business?.auditLogs ?? [];
+  const auditEntityCounts = new Map<string, number>();
+  for (const entry of auditLogs) {
+    if (!entry.entity_id) continue;
+    const key = `${entry.entity_type}:${entry.entity_id}`;
+    auditEntityCounts.set(key, (auditEntityCounts.get(key) ?? 0) + 1);
+  }
+  const repeatedEntityChanges = [...auditEntityCounts.values()].filter((count) => count >= 3).length;
+  const auditReviewItems = auditLogs.slice(0, 6);
 
   function exportSelectedBranchReport() {
     if (!business || !selectedBranch) return;
@@ -496,6 +518,31 @@ function ReportsPage() {
               </div>
             )}
             <p className="text-[10px] leading-5 text-muted-foreground">التنبيهات لا تنفذ أي تعديل على الطلبات أو المخزون. كل إجراء يبقى بيد المدير.</p>
+          </Card>
+
+          <Card className="space-y-3">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div>
+                <p className="text-sm font-extrabold">مراقبة الأخطاء والتغييرات</p>
+                <p className="mt-1 text-[11px] text-muted-foreground">مراجعة سجل التدقيق للشركة ضمن الفترة المحددة.</p>
+              </div>
+              <Pill tone={repeatedEntityChanges ? "warning" : "success"}>{loading ? "—" : repeatedEntityChanges + " يحتاج مراجعة"}</Pill>
+            </div>
+            <div className="grid grid-cols-2 gap-2">
+              <div className="rounded-xl bg-muted/50 p-3"><p className="text-[11px] text-muted-foreground">إجمالي أحداث التدقيق</p><p className="mt-1 text-xl font-extrabold tabular-nums">{loading ? "—" : auditLogs.length}</p></div>
+              <div className="rounded-xl bg-muted/50 p-3"><p className="text-[11px] text-muted-foreground">سجلات متكررة على نفس السجل</p><p className="mt-1 text-xl font-extrabold tabular-nums">{loading ? "—" : repeatedEntityChanges}</p></div>
+            </div>
+            {loading ? <p className="text-xs text-muted-foreground">جارٍ فحص سجل التدقيق...</p> : auditReviewItems.length ? (
+              <div className="space-y-2">
+                {auditReviewItems.map((entry, index) => (
+                  <div key={entry.entity_id ? `${entry.entity_type}-${entry.entity_id}-${entry.created_at}` : `${entry.action}-${entry.created_at}-${index}`} className="flex items-start justify-between gap-3 border-t border-border pt-2">
+                    <div className="min-w-0"><p className="text-xs font-semibold">{entry.action}</p><p className="mt-1 text-[10px] text-muted-foreground">{entry.entity_type}{entry.entity_id && auditEntityCounts.get(`${entry.entity_type}:${entry.entity_id}`) && auditEntityCounts.get(`${entry.entity_type}:${entry.entity_id}`)! >= 3 ? " · تغييرات متكررة على نفس السجل" : ""}</p></div>
+                    <time className="shrink-0 text-[10px] text-muted-foreground">{new Date(entry.created_at).toLocaleString("ar-IQ")}</time>
+                  </div>
+                ))}
+              </div>
+            ) : <p className="text-xs text-muted-foreground">لا توجد أحداث تدقيق مسجلة ضمن هذه الفترة.</p>}
+            <p className="text-[10px] leading-5 text-muted-foreground">التكرار إشارة للمراجعة فقط، وقد يكون عملاً طبيعياً. لا يصدر هذا القسم اتهامات ولا يحدد وجود احتيال دون تحقق بشري.</p>
           </Card>
 
           <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
