@@ -131,6 +131,7 @@ function ReportsPage() {
   const [business, setBusiness] = useState<BusinessReport | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
+  const [priceReductionPercent, setPriceReductionPercent] = useState(5);
 
   const range = useMemo(() => getPeriodRange(period), [period]);
 
@@ -295,6 +296,25 @@ function ReportsPage() {
     IQD: netItemSales.IQD - costOfGoodsSold.IQD,
     USD: netItemSales.USD - costOfGoodsSold.USD,
   };
+  // Scenario only: assumes unchanged sales volume and unit costs; no live prices or stock are modified.
+  const simulatedSales = {
+    IQD: netItemSales.IQD * (1 - priceReductionPercent / 100),
+    USD: netItemSales.USD * (1 - priceReductionPercent / 100),
+  };
+  const simulatedGrossProfit = {
+    IQD: simulatedSales.IQD - costOfGoodsSold.IQD,
+    USD: simulatedSales.USD - costOfGoodsSold.USD,
+  };
+  const requiredVolumeGrowth = (sales: number, costs: number) => {
+    const currentProfit = sales - costs;
+    const reducedContribution = sales * (1 - priceReductionPercent / 100) - costs;
+    if (sales <= 0 || currentProfit <= 0 || reducedContribution <= 0) return null;
+    return ((currentProfit / reducedContribution) - 1) * 100;
+  };
+  const requiredGrowth = {
+    IQD: requiredVolumeGrowth(netItemSales.IQD, costOfGoodsSold.IQD),
+    USD: requiredVolumeGrowth(netItemSales.USD, costOfGoodsSold.USD),
+  };
   const lowStock = (business?.products ?? []).filter((product) =>
     product.stock_quantity !== null && product.low_stock_threshold !== null &&
     Number(product.stock_quantity) <= Number(product.low_stock_threshold)
@@ -407,6 +427,50 @@ function ReportsPage() {
             <button type="button" onClick={exportSelectedBranchReport} disabled={loading || !business || !selectedBranch} className="rounded-xl bg-primary px-3 py-2 text-xs font-bold text-primary-foreground disabled:opacity-40">تنزيل ملف الفرع لـ Excel</button>
           </div>
           {selectedBranchId === "all" && <p className="text-[11px] text-muted-foreground">اختَر فرعاً واحداً حتى تنزّل ملفاً مستقلاً له يفتح ببرنامج Excel.</p>}
+
+          <Card className="space-y-3">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div>
+                <p className="text-sm font-extrabold">محاكي القرارات التجارية</p>
+                <p className="mt-1 text-[11px] text-muted-foreground">جرّب أثر تخفيض السعر على الربح الإجمالي للفترة المحددة.</p>
+              </div>
+              <Pill tone="info">محاكاة فقط</Pill>
+            </div>
+            <div className="rounded-xl border border-border p-3">
+              <div className="flex items-center justify-between gap-3">
+                <label htmlFor="madarik-price-simulation" className="text-xs font-semibold">نسبة تخفيض السعر المفترضة</label>
+                <strong className="text-lg tabular-nums text-primary">{priceReductionPercent}%</strong>
+              </div>
+              <input id="madarik-price-simulation" type="range" min="0" max="30" step="1" value={priceReductionPercent}
+                onChange={(event) => setPriceReductionPercent(Number(event.target.value))}
+                className="mt-3 w-full accent-primary" />
+              <div className="mt-1 flex justify-between text-[10px] text-muted-foreground"><span>0%</span><span>15%</span><span>30%</span></div>
+            </div>
+            {missingCostItems > 0 ? (
+              <p className="text-xs leading-5 text-warning">المحاكاة غير مكتملة: توجد أصناف مباعة بلا تكلفة شراء محفوظة، لذلك لا يمكن عرض ربح تقديري موثوق.</p>
+            ) : (
+              <>
+                <div className="grid gap-2 sm:grid-cols-2">
+                  <div className="rounded-xl bg-muted/50 p-3">
+                    <p className="text-[11px] text-muted-foreground">الربح الإجمالي الحالي</p>
+                    <MoneyLines values={grossProfit} />
+                  </div>
+                  <div className="rounded-xl bg-muted/50 p-3">
+                    <p className="text-[11px] text-muted-foreground">الربح بعد التخفيض المفترض</p>
+                    <MoneyLines values={simulatedGrossProfit} />
+                  </div>
+                </div>
+                <div className="rounded-xl border border-border p-3">
+                  <p className="text-xs font-semibold">زيادة المبيعات المطلوبة للحفاظ على الربح الحالي</p>
+                  <div className="mt-2 flex flex-wrap gap-x-4 gap-y-1 text-sm font-bold tabular-nums">
+                    <span>IQD: {requiredGrowth.IQD === null ? "غير متاح" : `${requiredGrowth.IQD.toFixed(1)}%`}</span>
+                    <span>USD: {requiredGrowth.USD === null ? "غير متاح" : `${requiredGrowth.USD.toFixed(1)}%`}</span>
+                  </div>
+                </div>
+              </>
+            )}
+            <p className="text-[10px] leading-5 text-muted-foreground">تقدير مبسط يفترض ثبات عدد الوحدات المباعة والتكاليف الحالية قبل حساب نمو المبيعات المطلوب. لا يغيّر أسعار المنتجات أو المخزون أو الطلبات، ولا يُعد توقعاً مضموناً.</p>
+          </Card>
 
           <Card className="space-y-3 border-primary/20">
             <div className="flex flex-wrap items-center justify-between gap-2">
