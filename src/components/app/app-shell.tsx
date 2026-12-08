@@ -53,7 +53,6 @@ const groups: { label: string; items: NavEntry[] }[] = [
     { to: "/business-tools", label: "أدوات إدارة الأعمال", icon: BarChart3 },
     { to: "/knowledge", label: "المنتجات والأسعار والأسئلة", icon: BookOpen, moduleKey: "products" },
     { to: "/purchases", label: "المشتريات", icon: Package, managerOnly: true },
-    { to: "/companies", label: "مساحات الشركات", icon: Building2, platformAdminOnly: true },
   ]},
   { label: "الإعدادات والاشتراكات", items: [
     { to: "/integrations", label: "الربط مع المنصات", icon: Plug, managerOnly: true, moduleKey: "social" },
