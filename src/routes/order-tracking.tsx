@@ -88,7 +88,7 @@ function OrderTrackingPage() {
       if (!data?.length) setNotice("ما لقينا طلب بهذا الرقم. تأكد من الرقم أو راجع إذا الطلب مسجل برقم آخر.");
     }
     setLoading(false);
-  }, [membership, phone]);
+  }, [membership, phone, orderNumber]);
 
   const loadSelected = useCallback(async () => {
     if (!membership || !selectedId) return;
