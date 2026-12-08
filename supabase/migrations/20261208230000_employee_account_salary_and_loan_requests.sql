@@ -19,13 +19,17 @@ create table if not exists public.employee_financial_records (
 create index if not exists employee_financial_records_employee_idx on public.employee_financial_records(company_id,employee_user_id,created_at desc);
 create index if not exists employee_financial_records_branch_idx on public.employee_financial_records(company_id,branch_id,record_type,created_at desc);
 alter table public.employee_financial_records enable row level security;
+drop policy if exists employee_financial_records_employee_read on public.employee_financial_records;
 create policy employee_financial_records_employee_read on public.employee_financial_records for select to authenticated
 using(employee_user_id=(select auth.uid()) or (private.has_company_role(company_id,array['manager']::text[]) and private.can_access_company_branch(company_id,branch_id)));
+drop policy if exists employee_financial_records_manager_insert on public.employee_financial_records;
 create policy employee_financial_records_manager_insert on public.employee_financial_records for insert to authenticated
 with check(private.has_company_role(company_id,array['manager']::text[]) and private.can_access_company_branch(company_id,branch_id) and created_by=(select auth.uid()));
+drop policy if exists employee_financial_records_manager_update on public.employee_financial_records;
 create policy employee_financial_records_manager_update on public.employee_financial_records for update to authenticated
 using(private.has_company_role(company_id,array['manager']::text[]) and private.can_access_company_branch(company_id,branch_id))
 with check(private.has_company_role(company_id,array['manager']::text[]) and private.can_access_company_branch(company_id,branch_id));
+drop policy if exists employee_financial_records_manager_delete on public.employee_financial_records;
 create policy employee_financial_records_manager_delete on public.employee_financial_records for delete to authenticated
 using(private.has_company_role(company_id,array['manager']::text[]) and private.can_access_company_branch(company_id,branch_id));
 
@@ -49,10 +53,13 @@ create table if not exists public.employee_loan_requests (
 create index if not exists employee_loan_requests_employee_idx on public.employee_loan_requests(company_id,employee_user_id,created_at desc);
 create index if not exists employee_loan_requests_branch_idx on public.employee_loan_requests(company_id,branch_id,status,created_at desc);
 alter table public.employee_loan_requests enable row level security;
+drop policy if exists employee_loan_requests_employee_read on public.employee_loan_requests;
 create policy employee_loan_requests_employee_read on public.employee_loan_requests for select to authenticated
 using(employee_user_id=(select auth.uid()) or (private.has_company_role(company_id,array['manager']::text[]) and private.can_access_company_branch(company_id,branch_id)));
+drop policy if exists employee_loan_requests_employee_insert on public.employee_loan_requests;
 create policy employee_loan_requests_employee_insert on public.employee_loan_requests for insert to authenticated
 with check(employee_user_id=(select auth.uid()) and status='pending' and reviewed_by is null and private.has_company_role(company_id,array['agent','supervisor']::text[]) and branch_id=private.current_company_branch_id(company_id));
+drop policy if exists employee_loan_requests_manager_update on public.employee_loan_requests;
 create policy employee_loan_requests_manager_update on public.employee_loan_requests for update to authenticated
 using(private.has_company_role(company_id,array['manager']::text[]) and private.can_access_company_branch(company_id,branch_id))
 with check(private.has_company_role(company_id,array['manager']::text[]) and private.can_access_company_branch(company_id,branch_id) and reviewed_by=(select auth.uid()));
@@ -69,7 +76,9 @@ begin
  return new;
 end;
 $function$;
+drop trigger if exists employee_financial_branch_guard on public.employee_financial_records;
 create trigger employee_financial_branch_guard before insert or update on public.employee_financial_records for each row execute function private.enforce_employee_financial_branch();
+drop trigger if exists employee_loan_branch_guard on public.employee_loan_requests;
 create trigger employee_loan_branch_guard before insert or update on public.employee_loan_requests for each row execute function private.enforce_employee_financial_branch();
 
 create or replace function public.get_my_employee_account(p_company_id uuid)
