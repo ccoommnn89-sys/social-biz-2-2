@@ -22,7 +22,7 @@ export const Route = createFileRoute("/employees")({
   component: AddEmployeePage,
 });
 
-function AddEmployeePage() {
+export function AddEmployeePage() {
   const { membership } = useAuth();
   const { role } = useRole();
   const [name, setName] = useState("");
