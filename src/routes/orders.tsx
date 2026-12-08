@@ -248,7 +248,7 @@ function OrdersPage() {
       setError(getArabicErrorMessage(createError));
     } else {
       let serviceDetailsSaved = true;
-      if (isRestaurant) {
+      if (isRestaurant && !isOnlineAgent) {
         const { error: detailsError } = await supabase.rpc("update_restaurant_order_details", {
           p_order_id: data, p_fulfillment_type: fulfillmentType,
           p_table_label: fulfillmentType === "dine_in" ? tableLabel.trim() || null : null, p_kitchen_status: null,
