@@ -272,7 +272,7 @@ function CommandCenterPage() {
           {["شكد مبيعات اليوم؟","شنو المنتجات الناقصة؟","كم رسالة تنتظر الرد؟","كم مهمة متأخرة؟","منو أكثر موظف مكمل طلبات؟"].map((sample) => <button key={sample} type="button" onClick={() => answerVoiceQuestion(sample)} className="rounded-full border bg-background px-3 py-2 text-xs hover:bg-muted">{sample}</button>)}
         </div>
       </div>
-      <p className="mt-3 text-[11px] text-muted-foreground">نسخة أولى: تحويل الصوت إلى نص يعتمد على دعم المتصفح وإذن المايكروفون. فهم الأسئلة وحساب النتائج محلي بقواعد واضحة من بيانات الشركة؛ لا يوجد حالياً نموذج محادثة خارجي أو إرسال صوت إلى خدمة خارجية.</p>
+      <p className="mt-3 text-[11px] text-muted-foreground">نسخة أولى: تحويل الصوت إلى نص يعتمد على دعم المتصفح وإذن المايكروفون، وقد تعالج خدمة المتصفح الصوت وفق إعداداتها وسياسة خصوصيتها. مدارك لا يخزن التسجيل الصوتي؛ فهم السؤال وحساب النتائج يتمان بقواعد واضحة من بيانات الشركة، ولا يوجد حالياً نموذج محادثة خارجي.</p>
     </Card>
 
     <Card>
