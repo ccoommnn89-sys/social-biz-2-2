@@ -47,6 +47,7 @@ function OrdersPage() {
   const { role } = useRole();
   const canManage = role === "manager" || role === "supervisor";
   const canCollectPayments = role === "manager";
+  const canRecordAssignedPayment = role === "agent" && membership?.employeeType === "onsite";
   const isOnlineAgent = role === "agent" && membership?.employeeType === "electronic";
   const canCreateOrder = canManage || isOnlineAgent;
   const [orders, setOrders] = useState<Order[]>([]);
@@ -350,8 +351,8 @@ function OrdersPage() {
   }
 
   async function recordOrderPayment(order: Order) {
-    if (!membership || !canCollectPayments || busyPaymentOrder) return;
-    const amount = Number(paymentAmounts[order.id] ?? "");
+    if (!membership || !(canCollectPayments || canRecordAssignedPayment) || busyPaymentOrder) return;
+    const amount = Number(paymentAmounts[order.id] ?? (canRecordAssignedPayment ? String(order.total_amount) : ""));
     const paid = (paymentsByOrder[order.id] ?? []).reduce((sum, payment) => sum + Number(payment.amount), 0);
     const remaining = Math.max(0, Number(order.total_amount) - paid);
     if (!Number.isFinite(amount) || amount <= 0 || amount > remaining) { setError("أدخل مبلغاً صحيحاً لا يتجاوز المبلغ المتبقي."); return; }
@@ -369,7 +370,7 @@ function OrdersPage() {
     let confirmed = !paymentError && Boolean(data);
     let confirmedAmount = amount;
     let confirmedMethod = paymentMethod;
-    if (paymentError || !data) {
+    if ((paymentError || !data) && canCollectPayments) {
       const { data: retryCheck } = await supabase.from("company_order_payments")
         .select("id,order_id,amount,payment_method").eq("idempotency_key", idempotencyKey).maybeSingle();
       confirmed = retryCheck?.order_id === order.id;
@@ -634,6 +635,20 @@ function OrdersPage() {
                 </form>}
               </div>;
             })()}
+            {canRecordAssignedPayment && order.assigned_to === user?.id && order.fulfillment_type === "delivery" && order.delivery_status === "delivered" && order.status !== "cancelled" && order.status !== "completed" && order.payment_status === "unpaid" && <div className="mt-2 rounded-lg border border-primary/30 bg-primary/[0.035] p-3 text-xs">
+              <p className="font-bold">تأكيد استلام المبلغ بعد التسليم</p>
+              <p className="mt-1 text-muted-foreground">بعد تسليم الطلب للزبون واستلام كامل قيمته، سجّل طريقة الدفع لتثبيت التحصيل في حسابات المتجر.</p>
+              <form onSubmit={(event) => { event.preventDefault(); void recordOrderPayment(order); }} className="mt-3 grid grid-cols-2 gap-2">
+                <input aria-label="المبلغ المستلم" type="number" min="0.01" max={Number(order.total_amount)} step="0.01" required value={paymentAmounts[order.id] ?? String(order.total_amount)} onChange={(event) => setPaymentAmounts((current) => ({ ...current, [order.id]: event.target.value }))} placeholder="المبلغ المستلم بالكامل" className="min-w-0 rounded-lg border bg-background px-2 py-2" />
+                <select aria-label="طريقة الدفع" value={paymentMethods[order.id] ?? "cash"} onChange={(event) => setPaymentMethods((current) => ({ ...current, [order.id]: event.target.value }))} className="min-w-0 rounded-lg border bg-background px-2 py-2">
+                  <option value="cash">نقداً</option><option value="card">بطاقة</option><option value="bank_transfer">تحويل مصرفي</option><option value="wallet">محفظة إلكترونية</option><option value="other">أخرى</option>
+                </select>
+                <button type="submit" disabled={busyPaymentOrder === order.id} className="col-span-2 rounded-lg bg-primary px-3 py-2 font-semibold text-primary-foreground disabled:opacity-50">
+                  {busyPaymentOrder === order.id ? "جارٍ تثبيت التحصيل..." : "تأكيد استلام كامل المبلغ"}
+                </button>
+              </form>
+            </div>}
+            {canRecordAssignedPayment && order.assigned_to === user?.id && order.payment_status === "partial" && order.status !== "cancelled" && <p className="mt-2 rounded-lg border px-3 py-2 text-xs text-muted-foreground">يوجد تحصيل جزئي مسجل مسبقاً؛ راجع المدير لتأكيد المبلغ المتبقي.</p>}
             {isRestaurant && <div className="mt-2 rounded-lg bg-secondary/60 px-3 py-2 text-xs">
               <p>الخدمة: {order.fulfillment_type === "dine_in" ? "داخل المطعم" : order.fulfillment_type === "takeaway" ? "سفري / استلام" : "توصيل"}{order.table_label ? " · الطاولة " + order.table_label : ""}</p>
               <p className="mt-1">المطبخ: {order.kitchen_status === "preparing" ? "قيد التحضير" : order.kitchen_status === "ready" ? "جاهز" : order.kitchen_status === "served" ? "تم التقديم" : "بانتظار التحضير"}</p>
