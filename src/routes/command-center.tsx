@@ -184,7 +184,7 @@ function CommandCenterPage() {
       else {
         const rows = finance.filter((row) => row.transaction_date === today);
         const sum = (kind: string, currency: string) => rows.filter((row) => row.kind === kind && row.currency_code === currency).reduce((total, row) => total + Number(row.amount || 0), 0);
-        answer = `حركات اليوم المسجلة: الإيرادات ${moneySummary(sum("income", "IQD"), sum("income", "USD"))}، والمصروفات ${moneySummary(sum("expense", "IQD"), sum("expense", "USD"))}. صافي الحركات المسجلة ${moneySummary(sum("income", "IQD") - sum("expense", "IQD"), sum("income", "USD") - sum("expense", "USD"))}. هذا مو صافي ربح محاسبي.`;
+        answer = `حركات اليوم المسجلة: الإيرادات ${moneySummary(sum("income", "IQD"), sum("income", "USD"))}، والمصروفات ${moneySummary(sum("expense", "IQD"), sum("expense", "USD"))}. صافي الحركات المسجلة حسب الحركات المحمّلة ${moneySummary(sum("income", "IQD") - sum("expense", "IQD"), sum("income", "USD") - sum("expense", "USD"))}. هذا مو صافي ربح محاسبي.`;
       }
     } else if (/(مخزون|ستوك|نواقص|ناقص|قليل|قرب يخلص)/.test(question)) {
       const tracked = products.filter((product) => product.low_stock_threshold !== null && Number(product.stock_quantity) <= Number(product.low_stock_threshold));
@@ -195,7 +195,7 @@ function CommandCenterPage() {
       answer = `عندك ${openTasks.length} مهمة مفتوحة، منها ${overdueTasks.length} تجاوزت موعدها حسب التاريخ والوقت المسجل.`;
     } else if (/(طلب|طلبات|اوردر)/.test(question)) {
       answer = `الطلبات المفتوحة حالياً ${activeOrders.length}. والطلبات المكتملة اليوم ${completedToday.length}.`;
-    } else if (/(أفضل موظف|احسن موظف|أحسن موظف|الموظف الافضل|منو الافضل)/.test(question)) {
+    } else if (/(أفضل موظف|احسن موظف|أحسن موظف|الموظف الافضل|منو الافضل|اكثر موظف|أكثر موظف|منو مكمل اكثر)/.test(question)) {
       const ranked = [...staffMetrics].sort((a, b) => b.completedOrders - a.completedOrders);
       answer = ranked.length && ranked[0].completedOrders > 0 ? `حسب عدد الطلبات المكتملة المسندة فقط، المتصدر هو ${ranked[0].display_name} بعدد ${ranked[0].completedOrders} طلب. هذا مو تقييم شامل لجودة الموظف.` : "ما عندي طلبات مكتملة مسندة كافية حتى أحدد المتصدر.";
     } else {
