@@ -17,6 +17,18 @@ type Member = {
 type Branch = { id: string; name: string; is_default: boolean; is_active: boolean; monthly_fee_iqd: number };
 const inputClass = "min-w-0 rounded-xl border bg-background px-3 py-3 text-sm";
 const today = new Date().toISOString().slice(0, 10);
+const csvCell = (value: unknown) => `"${String(value ?? "").replace(/"/g, '""')}"`;
+function downloadCsv(filename: string, rows: unknown[][]) {
+  const csv = "\uFEFF" + rows.map((row) => row.map(csvCell).join(",")).join("\r\n");
+  const url = URL.createObjectURL(new Blob([csv], { type: "text/csv;charset=utf-8;" }));
+  const anchor = document.createElement("a");
+  anchor.href = url;
+  anchor.download = filename;
+  document.body.appendChild(anchor);
+  anchor.click();
+  anchor.remove();
+  window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+}
 
 export const Route = createFileRoute("/employees")({
   head: () => pageHead("ملف الموظفين", "إدارة ملفات الموظفين والمشرفين والرواتب."),
@@ -240,6 +252,22 @@ export function AddEmployeePage() {
 
   const filtered = useMemo(() => members.filter((m) => (branchFilter === "all" || m.branch_id === branchFilter) && `${m.display_name} ${m.username} ${m.phone || ""}`.toLowerCase().includes(search.toLowerCase())), [members, search, branchFilter]);
 
+  function exportBranchEmployees() {
+    if (branchFilter === "all") return;
+    const branch = branches.find((item) => item.id === branchFilter);
+    const branchMembers = members.filter((member) => member.branch_id === branchFilter);
+    const rows: unknown[][] = [
+      ["اسم الموظف", "اسم المستخدم", "رقم الهاتف", "المسمى الوظيفي", "نوع الدوام", "تاريخ الانضمام", "الفرع"],
+      ...branchMembers.map((member) => [
+        member.display_name, member.username, member.phone || "", member.job_title || "",
+        member.employee_type === "electronic" ? "أونلاين" : "حضوري",
+        member.start_date || member.created_at, branch?.name || member.branch_name || "",
+      ]),
+    ];
+    const safeName = (branch?.name || "branch").replace(/[\\/:*?"<>|]/g, "-");
+    downloadCsv(`مدارك-موظفي-${safeName}.csv`, rows);
+  }
+
   if (role !== "manager") return <Page><PageHeader title="ملف الموظفين" subtitle="إدارة ملفات الفريق متاحة للمدير فقط."/><Card><p className="text-sm text-muted-foreground">ليس لديك صلاحية عرض الرواتب أو الملفات الإدارية.</p></Card></Page>;
   if (!membership) return <Page><PageHeader title="ملف الموظفين" subtitle="لا توجد مساحة عمل محددة."/><Card>اختر مساحة العمل أولاً.</Card></Page>;
 
@@ -265,7 +293,7 @@ export function AddEmployeePage() {
     </Card>
 
     {vaultUnlocked && <Card>
-      <div className="flex flex-wrap items-center justify-between gap-3"><div><p className="font-semibold">السجل الكامل للفريق</p><p className="mt-1 text-xs text-muted-foreground">الرواتب والبيانات الشخصية لا تظهر إلا بعد فتح الخزنة.</p></div><select aria-label="تصفية الموظفين حسب الفرع" value={branchFilter} onChange={(e) => setBranchFilter(e.target.value)} className={inputClass}><option value="all">كل الفروع</option>{branches.map((branch) => <option key={branch.id} value={branch.id}>{branch.name}</option>)}</select><input value={search} onChange={(e) => setSearch(e.target.value)} placeholder="ابحث بالاسم أو اسم المستخدم أو الهاتف" className={inputClass + " sm:max-w-xs"}/></div>
+      <div className="flex flex-wrap items-center justify-between gap-3"><div><p className="font-semibold">السجل الكامل للفريق</p><p className="mt-1 text-xs text-muted-foreground">الرواتب والبيانات الشخصية لا تظهر إلا بعد فتح الخزنة.</p></div><select aria-label="تصفية الموظفين حسب الفرع" value={branchFilter} onChange={(e) => setBranchFilter(e.target.value)} className={inputClass}><option value="all">كل الفروع</option>{branches.map((branch) => <option key={branch.id} value={branch.id}>{branch.name}</option>)}</select><button type="button" onClick={exportBranchEmployees} disabled={branchFilter === "all" || !members.some((member) => member.branch_id === branchFilter)} className="rounded-xl bg-primary px-3 py-2 text-xs font-bold text-primary-foreground disabled:opacity-40">تصدير ملف الفرع لـ Excel</button><input value={search} onChange={(e) => setSearch(e.target.value)} placeholder="ابحث بالاسم أو اسم المستخدم أو الهاتف" className={inputClass + " sm:max-w-xs"}/></div>
       {loadingDirectory ? <p className="py-6 text-center text-sm text-muted-foreground">جارٍ تحميل الملفات...</p> : filtered.length === 0 ? <p className="py-6 text-center text-sm text-muted-foreground">لا توجد ملفات مطابقة.</p> : <div className="mt-4 space-y-3">{filtered.map((m) => {
         const started = new Date(m.start_date || m.created_at);
         const days = Math.max(0, Math.floor((Date.now() - started.getTime()) / 86400000));
