@@ -147,7 +147,6 @@ function Sidebar({ onNavigate, logoUrl, mobile = false }: { onNavigate?: () => v
     }),
   })).filter((group) => group.items.length > 0);
   const [expandedGroups, setExpandedGroups] = useState<Record<string, boolean>>({});
-  const [showReleaseNotes, setShowReleaseNotes] = useState(false);
   const currentPath = useRouterState({ select: (state) => state.location.pathname });
   const activeGroup = (entry: NavEntry) =>
     "children" in entry ? entry.children.some((child) => child.to === currentPath) : false;
@@ -181,23 +180,20 @@ function Sidebar({ onNavigate, logoUrl, mobile = false }: { onNavigate?: () => v
     </div>)}</nav>
     <div className="mt-auto pt-6">
       <div className="rounded-2xl border border-sidebar-border bg-sidebar-accent/50 px-3 py-3">
-        <button type="button" aria-expanded={showReleaseNotes} onClick={() => setShowReleaseNotes((value) => !value)} className="flex w-full items-center justify-between gap-2 text-start">
+        <div className="flex items-center justify-between gap-2">
           <span className="text-xs font-bold text-sidebar-foreground">الإصدارات وسجل التحديثات</span>
-          <span className="flex items-center gap-2">
-            <span dir="ltr" className="rounded-full bg-primary/10 px-2 py-1 text-[10px] font-extrabold text-primary">V2.2</span>
-            <ChevronDown className={`size-4 text-muted-foreground transition-transform ${showReleaseNotes ? "rotate-180" : ""}`} />
-          </span>
-        </button>
-        {showReleaseNotes && <div className="mt-3 space-y-3 border-t border-sidebar-border pt-3">
+          <span dir="ltr" className="rounded-full bg-primary/10 px-2 py-1 text-[10px] font-extrabold text-primary">V2.2</span>
+        </div>
+        <div className="mt-3 space-y-3 border-t border-sidebar-border pt-3">
           <div>
             <p dir="ltr" className="text-[11px] font-extrabold text-primary">MADARIK V2.2 · 08/12/2026</p>
-            <p className="mt-1 text-xs leading-6 text-sidebar-foreground/80">إضافة سجل إصدارات قابل للفتح من القائمة الجانبية، مع توضيح رقم النسخة الحالية وتفاصيل التحديثات.</p>
+            <p className="mt-1 text-xs leading-6 text-sidebar-foreground/80">إضافة سجل إصدارات واضح يعرض رقم النسخة الحالية وتفاصيل التحديثات مباشرة داخل القائمة الجانبية.</p>
           </div>
           <div>
             <p dir="ltr" className="text-[11px] font-extrabold text-sidebar-foreground">MADARIK V2.1</p>
             <p className="mt-1 text-xs leading-6 text-sidebar-foreground/80">تطوير الحضور والانصراف، احتساب مستحقات البصمة، خصومات التأخير، وتذكيرات الدوام وإشعارات المهام بعد البصمة.</p>
           </div>
-        </div>}
+        </div>
       </div>
     </div>
   </div>;
