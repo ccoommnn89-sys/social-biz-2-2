@@ -9,7 +9,7 @@ import { useAuth } from "@/lib/auth";
 import { supabase } from "@/lib/supabase";
 import { LanguageSwitcher, useLanguage } from "@/lib/i18n";
 
-type NavPath = "/" | "/customers" | "/sales" | "/orders" | "/daily-orders" | "/invoices" | "/tasks" | "/notifications" | "/tickets" | "/content" | "/inbox" | "/handoff" | "/shifts" | "/attendance" | "/audit" | "/moderation" | "/companies" | "/employees" | "/team-chat" | "/command-center" | "/business-tools" | "/knowledge" | "/reports" | "/integrations" | "/settings" | "/leave" | "/subscription" | "/platform-admin" | "/debts" | "/purchases" | "/order-tracking";
+type NavPath = "/team-management" | "/" | "/customers" | "/sales" | "/orders" | "/daily-orders" | "/invoices" | "/tasks" | "/notifications" | "/tickets" | "/content" | "/inbox" | "/handoff" | "/shifts" | "/attendance" | "/audit" | "/moderation" | "/companies" | "/employees" | "/team-chat" | "/command-center" | "/business-tools" | "/knowledge" | "/reports" | "/integrations" | "/settings" | "/leave" | "/subscription" | "/platform-admin" | "/debts" | "/purchases" | "/order-tracking";
 
 type NavItem = { to: NavPath; label: string; icon: typeof Inbox; managerOnly?: boolean; platformAdminOnly?: boolean; moduleKey?: string };
 type NavEntry = NavItem | { label: string; icon: typeof Inbox; children: NavItem[] };
@@ -35,12 +35,7 @@ const groups: { label: string; items: NavEntry[] }[] = [
     ]},
   ]},
   { label: "", items: [
-    { label: "إدارة الفريق", icon: Users, children: [
-      { to: "/employees", label: "ملف الموظفين", icon: UserPlus, managerOnly: true, moduleKey: "employees" },
-      { to: "/shifts", label: "الورديات والتوزيع", icon: CalendarClock, moduleKey: "employees" },
-      { to: "/leave", label: "طلبات الإجازة", icon: CalendarClock, moduleKey: "employees" },
-      { to: "/attendance", label: "الحضور والانصراف", icon: MapPinCheck, moduleKey: "attendance" },
-    ]},
+    { to: "/team-management", label: "إدارة الفريق", icon: Users },
   ]},
   { label: "مركز التواصل", items: [
     { to: "/team-chat", label: "دردشة الفريق", icon: MessageCircle, moduleKey: "team_chat" },
@@ -129,7 +124,7 @@ function Sidebar({ onNavigate, logoUrl, mobile = false }: { onNavigate?: () => v
     professional_services: { "/business-tools":"إدارة الشركة والمشاريع", "/knowledge":"الخدمات والأسعار", "/orders":"العقود والفواتير" },
     other: { "/business-tools":"أدوات إدارة النشاط", "/knowledge":"المنتجات والخدمات", "/orders":"الطلبات والمبيعات" },
   };
-  const employeePaths: NavPath[] = ["/", "/customers", "/sales", "/orders", "/daily-orders", "/order-tracking", "/invoices", "/inbox", "/handoff", "/shifts", "/leave", "/attendance", "/team-chat", "/tasks", "/notifications", "/tickets", "/subscription"];
+  const employeePaths: NavPath[] = ["/team-management", "/", "/customers", "/sales", "/orders", "/daily-orders", "/order-tracking", "/invoices", "/inbox", "/handoff", "/shifts", "/leave", "/attendance", "/team-chat", "/tasks", "/notifications", "/tickets", "/subscription"];
   const canSeeItem = (item: NavItem) =>
     (!item.platformAdminOnly || isPlatformAdmin) &&
     (!item.moduleKey || enabledModules === null || enabledModules.includes(item.moduleKey)) &&
