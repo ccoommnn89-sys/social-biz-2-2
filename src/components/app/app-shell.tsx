@@ -35,12 +35,10 @@ const groups: { label: string; items: NavEntry[] }[] = [
     ]},
   ]},
   { label: "إدارة الفريق", items: [
-    { label: "إدارة الفريق والدوام", icon: Users, children: [
-      { to: "/employees", label: "ملف الموظفين", icon: UserPlus, managerOnly: true, moduleKey: "employees" },
-      { to: "/shifts", label: "الورديات والتوزيع", icon: CalendarClock, moduleKey: "employees" },
-      { to: "/leave", label: "طلبات الإجازة", icon: CalendarClock, moduleKey: "employees" },
-      { to: "/attendance", label: "الحضور والانصراف", icon: MapPinCheck, moduleKey: "attendance" },
-    ]},
+    { to: "/employees", label: "ملف الموظفين", icon: UserPlus, managerOnly: true, moduleKey: "employees" },
+    { to: "/shifts", label: "الورديات والتوزيع", icon: CalendarClock, moduleKey: "employees" },
+    { to: "/leave", label: "طلبات الإجازة", icon: CalendarClock, moduleKey: "employees" },
+    { to: "/attendance", label: "الحضور والانصراف", icon: MapPinCheck, moduleKey: "attendance" },
     { label: "مركز التواصل", icon: MessageCircle, children: [
       { to: "/team-chat", label: "دردشة الفريق", icon: MessageCircle, moduleKey: "team_chat" },
       { to: "/notifications", label: "التنبيهات", icon: Bell },
