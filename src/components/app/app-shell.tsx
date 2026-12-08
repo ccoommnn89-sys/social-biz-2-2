@@ -1,7 +1,7 @@
 import { Link, useRouterState } from "@tanstack/react-router";
 import { useEffect, useState, type ReactNode } from "react";
 import {
-  LayoutDashboard, Inbox, Bot, CalendarClock, ShieldCheck, MessageSquareWarning, Building2, Users, UserPlus, ShoppingCart, ClipboardList, Bell, FileText, Headset, MapPinCheck, MessageCircle, Activity, GitBranch,
+  LayoutDashboard, Inbox, Bot, CalendarClock, ShieldCheck, MessageSquareWarning, Building2, Users, UserPlus, ShoppingCart, ClipboardList, Printer, Bell, FileText, Headset, MapPinCheck, MessageCircle, Activity, GitBranch,
   BookOpen, BarChart3, Settings, Plug, CreditCard, Menu, X, Home, Ticket, Package, PackageCheck, ChevronDown, FolderSync, UserRound, WalletCards,
 } from "lucide-react";
 import { roleLabels, useRole } from "@/lib/role";
@@ -23,7 +23,7 @@ const groups: { label: string; items: NavEntry[] }[] = [
     { to: "/sales", label: "مسار المبيعات", icon: BarChart3, moduleKey: "sales" },
     { label: "إدارة الطلبات", icon: ShoppingCart, children: [
       { to: "/orders", label: "جميع الطلبات", icon: ShoppingCart, moduleKey: "orders" },
-      { to: "/daily-orders", label: "طلبات اليوم", icon: ClipboardList, moduleKey: "orders" },
+      { to: "/daily-orders", label: "طلبات اليوم", icon: Printer, moduleKey: "orders" },
       { to: "/order-tracking", label: "متابعة استفسارات الزبائن", icon: PackageCheck, moduleKey: "orders" },
       { to: "/invoices", label: "الفواتير", icon: FileText, moduleKey: "orders" },
     ]},
