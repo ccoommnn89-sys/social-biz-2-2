@@ -128,13 +128,11 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     const cleanName = name.trim();
     if (cleanName.length < 2) throw new Error("اكتب اسم الشركة بشكل صحيح");
     const { data, error } = await supabase.rpc("create_company_workspace", { p_company_name: cleanName, p_business_category: businessCategory, p_subtype: subtype ?? null, p_custom_activity_name: customActivityName ?? (businessCategory === "other" ? "نشاط تجاري عام" : null) });
-    if (error) {
-      if (error.message?.includes("غير مسموح بإنشاء مساحة شركة إضافية")) {
-        await supabase.rpc("record_workspace_creation_attempt");
-      }
-      throw error;
-    }
+    if (error) throw error;
     const row = Array.isArray(data) ? data[0] : data;
+    if (row?.company_name?.includes("غير مسموح بإنشاء مساحة شركة إضافية")) {
+      throw new Error(row.company_name);
+    }
     if (!row?.company_id || !row?.company_name) throw new Error("تعذر استلام مساحة الشركة بعد إنشائها");
     const created = { companyId: row.company_id, companyName: row.company_name, role: "manager" as const, employeeType: "onsite" as const };
     setMembership(created);
