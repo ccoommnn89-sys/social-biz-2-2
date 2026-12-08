@@ -22,6 +22,7 @@ type Attendance = { user_id: string; worked_minutes: number | null; earned_amoun
 type Conversation = { id: string; status: string; platform: string; last_message_at: string };
 type LoyaltyAccount = { id: string; customer_id: string; points_balance: number; lifetime_points: number; tier: string; updated_at: string };
 type FinanceRow = { id: string; kind: string; amount: number; currency_code: string; category: string; description: string | null; transaction_date: string };
+type ProductStock = { id: string; name: string; stock_quantity: number; low_stock_threshold: number | null };
 
 const money = (value: number, currency: string) => `${Number(value || 0).toLocaleString("en-US")} ${currency === "USD" ? "$" : "د.ع"}`;
 const tierName: Record<string, string> = { standard: "عادي", silver: "فضي", gold: "ذهبي", platinum: "بلاتيني" };
@@ -39,6 +40,10 @@ function CommandCenterPage() {
   const [conversations, setConversations] = useState<Conversation[]>([]);
   const [loyalty, setLoyalty] = useState<LoyaltyAccount[]>([]);
   const [finance, setFinance] = useState<FinanceRow[]>([]);
+  const [products, setProducts] = useState<ProductStock[]>([]);
+  const [assistantQuestion, setAssistantQuestion] = useState("");
+  const [assistantAnswer, setAssistantAnswer] = useState("");
+  const [listening, setListening] = useState(false);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
@@ -61,7 +66,7 @@ function CommandCenterPage() {
     setLoading(true);
     setError("");
     const companyId = membership.companyId;
-    const [memberRes, customerRes, orderRes, taskRes, attendanceRes, conversationRes, loyaltyRes, financeRes] = await Promise.all([
+    const [memberRes, customerRes, orderRes, taskRes, attendanceRes, conversationRes, loyaltyRes, financeRes, productRes] = await Promise.all([
       supabase.from("company_members").select("user_id,role").eq("company_id", companyId),
       supabase.from("customers").select("id,full_name,phone").eq("company_id", companyId).order("created_at", { ascending: false }).limit(300),
       supabase.from("orders").select("id,order_number,status,payment_status,total_amount,currency_code,assigned_to,created_at").eq("company_id", companyId).order("created_at", { ascending: false }).limit(500),
@@ -70,8 +75,9 @@ function CommandCenterPage() {
       supabase.from("conversations").select("id,status,platform,last_message_at").eq("company_id", companyId).order("last_message_at", { ascending: false }).limit(500),
       supabase.from("customer_loyalty_accounts").select("id,customer_id,points_balance,lifetime_points,tier,updated_at").eq("company_id", companyId).order("updated_at", { ascending: false }).limit(300),
       manager ? supabase.from("company_financial_transactions").select("id,kind,amount,currency_code,category,description,transaction_date").eq("company_id", companyId).order("transaction_date", { ascending: false }).limit(300) : Promise.resolve({ data: [], error: null }),
+      supabase.from("products").select("id,name,stock_quantity,low_stock_threshold").eq("company_id", companyId).eq("is_active", true).order("name").limit(500),
     ]);
-    const failures = [memberRes, customerRes, orderRes, taskRes, attendanceRes, conversationRes, loyaltyRes, financeRes].filter((r) => r.error);
+    const failures = [memberRes, customerRes, orderRes, taskRes, attendanceRes, conversationRes, loyaltyRes, financeRes, productRes].filter((r) => r.error);
     if (failures.length) setError(failures.map((r) => r.error?.message).join(" — "));
     const memberRows = (memberRes.data ?? []) as { user_id: string; role: string }[];
     const ids = memberRows.map((row) => row.user_id);
@@ -85,6 +91,7 @@ function CommandCenterPage() {
     setConversations((conversationRes.data ?? []) as Conversation[]);
     setLoyalty((loyaltyRes.data ?? []) as LoyaltyAccount[]);
     setFinance((financeRes.data ?? []) as FinanceRow[]);
+    setProducts((productRes.data ?? []) as ProductStock[]);
     setLoading(false);
   }, [membership, manager]);
 
@@ -163,6 +170,64 @@ function CommandCenterPage() {
     setSaving(false);
   }
 
+  function answerVoiceQuestion(rawQuestion: string) {
+    const question = rawQuestion.toLowerCase().replace(/[ًٌٍَُِّْـ]/g, "").trim();
+    const today = new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Baghdad", year: "numeric", month: "2-digit", day: "2-digit" }).format(new Date());
+    const completedToday = orders.filter((order) => order.status === "completed" && new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Baghdad", year: "numeric", month: "2-digit", day: "2-digit" }).format(new Date(order.created_at)) === today);
+    const totalCompleted = (currency: string) => completedToday.filter((order) => order.currency_code === currency).reduce((sum, order) => sum + Number(order.total_amount || 0), 0);
+    const moneySummary = (iqd: number, usd: number) => [iqd ? money(iqd, "IQD") : "", usd ? money(usd, "USD") : ""].filter(Boolean).join(" و ") || "لا توجد مبالغ مسجلة";
+    let answer = "";
+    if (/(مبيعات|باع|المبيع|البيع)/.test(question) && /(اليوم|هسه|حاليا|اليوميه)?/.test(question)) {
+      answer = `اليوم عندك ${completedToday.length} طلب مكتمل. مجموع قيمتها المسجلة: ${moneySummary(totalCompleted("IQD"), totalCompleted("USD"))}. هذا إجمالي الطلبات المكتملة، مو بالضرورة المبلغ المقبوض.`;
+    } else if (/(حساب|مصروف|ايراد|إيراد|ارباح|أرباح|ربح|فلوس)/.test(question)) {
+      if (!manager) answer = "تفاصيل الحسابات المالية متاحة للمدير فقط.";
+      else {
+        const rows = finance.filter((row) => row.transaction_date === today);
+        const sum = (kind: string, currency: string) => rows.filter((row) => row.kind === kind && row.currency_code === currency).reduce((total, row) => total + Number(row.amount || 0), 0);
+        answer = `حركات اليوم المسجلة: الإيرادات ${moneySummary(sum("income", "IQD"), sum("income", "USD"))}، والمصروفات ${moneySummary(sum("expense", "IQD"), sum("expense", "USD"))}. صافي الحركات المسجلة ${moneySummary(sum("income", "IQD") - sum("expense", "IQD"), sum("income", "USD") - sum("expense", "USD"))}. هذا مو صافي ربح محاسبي.`;
+      }
+    } else if (/(مخزون|ستوك|نواقص|ناقص|قليل|قرب يخلص)/.test(question)) {
+      const tracked = products.filter((product) => product.low_stock_threshold !== null && Number(product.stock_quantity) <= Number(product.low_stock_threshold));
+      answer = tracked.length ? `عندي ${tracked.length} منتج وصل لحد التنبيه أو أقل: ${tracked.slice(0, 8).map((product) => `${product.name}، المتبقي ${Number(product.stock_quantity).toLocaleString("en-US")}`).join("؛ ")}.` : "ماكو منتجات وصلت لحد التنبيه المسجل. إذا بعض المنتجات ما محدد إلها حد تنبيه، ما أگدر أحكم على مخزونها.";
+    } else if (/(رسائل|محادثات|انبوكس|الرد)/.test(question)) {
+      answer = `حالياً عندك ${waitingConversations.length} محادثة بحالة انتظار الرد من أصل ${conversations.length} محادثة محمّلة.`;
+    } else if (/(مهام|مهمة|متأخر)/.test(question)) {
+      answer = `عندك ${openTasks.length} مهمة مفتوحة، منها ${overdueTasks.length} تجاوزت موعدها حسب التاريخ والوقت المسجل.`;
+    } else if (/(طلب|طلبات|اوردر)/.test(question)) {
+      answer = `الطلبات المفتوحة حالياً ${activeOrders.length}. والطلبات المكتملة اليوم ${completedToday.length}.`;
+    } else if (/(أفضل موظف|احسن موظف|أحسن موظف|الموظف الافضل|منو الافضل)/.test(question)) {
+      const ranked = [...staffMetrics].sort((a, b) => b.completedOrders - a.completedOrders);
+      answer = ranked.length && ranked[0].completedOrders > 0 ? `حسب عدد الطلبات المكتملة المسندة فقط، المتصدر هو ${ranked[0].display_name} بعدد ${ranked[0].completedOrders} طلب. هذا مو تقييم شامل لجودة الموظف.` : "ما عندي طلبات مكتملة مسندة كافية حتى أحدد المتصدر.";
+    } else {
+      answer = "أگدر أجاوبك حالياً عن مبيعات اليوم، الحركات المالية، المخزون الناقص، الرسائل المنتظرة، الطلبات المفتوحة، المهام المتأخرة، أو الموظف الأكثر إكمالاً للطلبات. جرّب سؤال أوضح.";
+    }
+    setAssistantQuestion(rawQuestion);
+    setAssistantAnswer(answer);
+  }
+
+  function startVoiceAssistant() {
+    if (typeof window === "undefined") return;
+    const browser = window as Window & { SpeechRecognition?: new () => any; webkitSpeechRecognition?: new () => any };
+    const SpeechRecognitionApi = browser.SpeechRecognition || browser.webkitSpeechRecognition;
+    if (!SpeechRecognitionApi) {
+      setAssistantAnswer("الإملاء الصوتي غير مدعوم بهذا المتصفح حالياً. اكتب سؤالك بالمربع وسأجاوبك من بيانات الشركة.");
+      return;
+    }
+    const recognition = new SpeechRecognitionApi();
+    recognition.lang = "ar-IQ";
+    recognition.interimResults = false;
+    recognition.maxAlternatives = 1;
+    recognition.onstart = () => setListening(true);
+    recognition.onend = () => setListening(false);
+    recognition.onerror = () => { setListening(false); setAssistantAnswer("ما كدرت ألتقط الصوت. تأكد من إذن المايكروفون وجرّب مرة ثانية أو اكتب سؤالك."); };
+    recognition.onresult = (event: any) => {
+      const transcript = event.results?.[0]?.[0]?.transcript?.trim();
+      if (transcript) answerVoiceQuestion(transcript);
+      else setAssistantAnswer("ما وصلني كلام واضح. جرّب مرة ثانية.");
+    };
+    try { recognition.start(); } catch { setListening(false); setAssistantAnswer("تعذر تشغيل المايكروفون. جرّب مرة ثانية أو اكتب سؤالك."); }
+  }
+
   if (!teamAccess) return <Page><PageHeader title="مركز السيطرة" subtitle="هذه الصفحة متاحة للمدير والمشرف فقط."/><Card>لا تملك صلاحية عرض مؤشرات الفريق والإدارة.</Card></Page>;
 
   return <Page>
@@ -189,6 +254,25 @@ function CommandCenterPage() {
         </div>)}
       </div>
       <p className="mt-3 text-[11px] text-muted-foreground">هذه النسخة تحلل البيانات المسجلة بقواعد تشغيلية، وليست اتصالاً بنموذج ذكاء اصطناعي خارجي.</p>
+    </Card>
+
+    <Card>
+      <SectionTitle title="مدير مدارك الصوتي" hint="اسأل باللهجة العراقية عن بيانات شركتك"/>
+      <div className="rounded-2xl border bg-muted/30 p-3">
+        <div className="flex flex-wrap items-center gap-2">
+          <button type="button" onClick={startVoiceAssistant} disabled={listening || loading} className="inline-flex items-center gap-2 rounded-xl bg-primary px-4 py-3 text-sm font-bold text-primary-foreground disabled:opacity-50">{listening ? "أسمعك هسه…" : "🎙️ اسأل مدارك صوتياً"}</button>
+          <span className="text-xs text-muted-foreground">{loading ? "جارٍ تحميل بيانات الشركة…" : "الإجابة تعتمد على البيانات المسجلة والمتاحة لصلاحيتك."}</span>
+        </div>
+        <form onSubmit={(event) => { event.preventDefault(); if (assistantQuestion.trim()) answerVoiceQuestion(assistantQuestion); }} className="mt-3 flex flex-col gap-2 sm:flex-row">
+          <input value={assistantQuestion} onChange={(event) => setAssistantQuestion(event.target.value)} placeholder="مثلاً: شكد مبيعات اليوم؟" className="min-w-0 flex-1 rounded-xl border bg-background px-3 py-3 text-sm"/>
+          <button type="submit" disabled={loading || !assistantQuestion.trim()} className="rounded-xl border px-4 py-3 text-sm font-semibold disabled:opacity-50">اسأل</button>
+        </form>
+        {assistantAnswer && <div className="mt-3 rounded-xl bg-background p-3" aria-live="polite"><p className="mb-1 text-xs font-bold text-primary">جواب مدارك</p><p className="text-sm leading-7">{assistantAnswer}</p></div>}
+        <div className="mt-3 flex flex-wrap gap-2">
+          {["شكد مبيعات اليوم؟","شنو المنتجات الناقصة؟","كم رسالة تنتظر الرد؟","كم مهمة متأخرة؟","منو أكثر موظف مكمل طلبات؟"].map((sample) => <button key={sample} type="button" onClick={() => answerVoiceQuestion(sample)} className="rounded-full border bg-background px-3 py-2 text-xs hover:bg-muted">{sample}</button>)}
+        </div>
+      </div>
+      <p className="mt-3 text-[11px] text-muted-foreground">نسخة أولى: تحويل الصوت إلى نص يعتمد على دعم المتصفح وإذن المايكروفون. فهم الأسئلة وحساب النتائج محلي بقواعد واضحة من بيانات الشركة؛ لا يوجد حالياً نموذج محادثة خارجي أو إرسال صوت إلى خدمة خارجية.</p>
     </Card>
 
     <Card>
