@@ -205,11 +205,10 @@ function EmployeeAccountShortcut() {
   useEffect(() => {
     let active = true;
     if (!membership || !user || (role !== "agent" && role !== "supervisor")) { setDisplayName(""); return; }
-    void supabase.rpc("get_my_employee_account", { p_company_id: membership.companyId })
+    void supabase.from("profiles").select("display_name").eq("id", user.id).maybeSingle()
       .then(({ data, error }) => {
         if (!active || error) return;
-        const row = Array.isArray(data) ? data[0] : data;
-        setDisplayName(row?.display_name || "حسابي");
+        setDisplayName(data?.display_name || "حسابي");
       });
     return () => { active = false; };
   }, [membership?.companyId, user?.id, role]);
