@@ -110,7 +110,7 @@ function SubscriptionPage() {
               <p className="text-xs text-muted-foreground">السعر الشهري للشركة</p>
               <p className="mt-1 text-3xl font-black tabular-nums">{(subscription?.amount_iqd ?? currentPlan?.amount_iqd ?? 10000).toLocaleString("en-US")} <span className="text-base font-semibold">د.ع</span></p>
               <p className="mt-1 text-xs text-muted-foreground">يشمل الباقة الأساسية ورسوم الفروع الإضافية النشطة.</p>
-              <p className="mt-2 text-xs text-muted-foreground">{additionalBranchCount} فروع إضافية × رسوم شهرية {branchFeeTotal.toLocaleString("en-US")} د.ع بالمجموع.</p>
+              <p className="mt-2 text-xs text-muted-foreground">الفروع الإضافية: {additionalBranchCount} × 5,000 د.ع = {branchFeeTotal.toLocaleString("en-US")} د.ع شهرياً.</p>
             </div>
             <div className="grid gap-3 sm:grid-cols-2">
               <div className="rounded-xl border p-3"><p className="text-xs text-muted-foreground">تاريخ البداية</p><p className="mt-1 text-sm font-semibold">{dateLabel(subscription?.starts_at)}</p></div>
