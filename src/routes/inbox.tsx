@@ -170,6 +170,18 @@ function InboxPage() {
   }, []);
 
   useEffect(() => {
+    if (!selectedId || typeof document === "undefined") return;
+    const previousBodyOverflow = document.body.style.overflow;
+    const previousHtmlOverflow = document.documentElement.style.overflow;
+    document.body.style.overflow = "hidden";
+    document.documentElement.style.overflow = "hidden";
+    return () => {
+      document.body.style.overflow = previousBodyOverflow;
+      document.documentElement.style.overflow = previousHtmlOverflow;
+    };
+  }, [selectedId]);
+
+  useEffect(() => {
     const container = messagesScrollRef.current;
     if (!container) return;
     // Scroll only the message pane, never the document/page. This prevents the
@@ -442,7 +454,7 @@ function InboxPage() {
       </div>
       {error && <p role="alert" className="rounded-xl bg-destructive/10 px-3 py-2 text-xs text-destructive">{error}</p>}
       {notice && <p role="status" className="rounded-xl bg-success-soft px-3 py-2 text-xs leading-6 text-success">{notice}</p>}
-      {selected && typeof document !== "undefined" ? createPortal(<div className="fixed inset-0 z-[100] grid h-[100dvh] min-h-0 w-screen grid-cols-1 gap-0 overflow-hidden bg-background">
+      {selected && typeof document !== "undefined" ? createPortal(<div className="fixed inset-0 z-[100] grid min-h-0 w-screen grid-cols-1 gap-0 overflow-hidden overscroll-none bg-background" style={{ height: "100dvh", maxHeight: "100dvh" }}>
         <Card className="flex h-full min-h-0 w-full max-w-none flex-col rounded-none border-0 p-0 shadow-none sm:p-0">
           {selected ? <>
             <div className="relative z-10 flex shrink-0 items-center gap-3 border-b border-[#202c33] bg-[#111b21] px-3 pt-[max(env(safe-area-inset-top),0.75rem)] pb-3 text-[#e9edef] shadow-sm sm:px-4">
@@ -459,7 +471,7 @@ function InboxPage() {
               {menuLoading ? <p className="py-5 text-center text-xs text-muted-foreground">جارٍ تحميل القائمة...</p> : filteredMenu.length ? <div className="grid max-h-56 grid-cols-1 gap-2 overflow-y-auto sm:grid-cols-2">{filteredMenu.map((item) => <div key={item.id} className="flex items-center justify-between gap-2 rounded-xl border p-3"><div className="min-w-0"><p className="truncate text-sm font-semibold">{item.name}</p>{item.description && <p className="mt-0.5 line-clamp-1 text-[11px] text-muted-foreground">{item.description}</p>}<p className="mt-1 text-xs font-bold text-primary">{Number(item.price).toLocaleString("en-US")} {item.currency_code}</p></div><button type="button" onClick={() => addMenuItem(item)} className="grid size-9 shrink-0 place-items-center rounded-xl bg-primary text-primary-foreground" aria-label={"إضافة " + item.name}><Plus className="size-4"/></button></div>)}</div> : <p className="rounded-xl bg-muted/50 px-3 py-5 text-center text-xs text-muted-foreground">ماكو وجبات متاحة بالقائمة حالياً. أضف الوجبات من إدارة قائمة المطعم.</p>}
               {cart.length > 0 && <div className="mt-3 rounded-xl border border-primary/20 bg-primary/5 p-3"><div className="mb-2 flex items-center justify-between"><p className="flex items-center gap-2 text-sm font-bold"><ShoppingBasket className="size-4"/>الطلب الحالي ({cartCount})</p><button type="button" onClick={() => setCart([])} className="text-[11px] text-muted-foreground">مسح الكل</button></div><div className="space-y-2">{cart.map((line) => <div key={line.item.id} className="flex items-center justify-between gap-2 text-xs"><span className="min-w-0 flex-1 truncate">{line.item.name} — {(Number(line.item.price) * line.quantity).toLocaleString("en-US")}</span><div className="flex items-center gap-2"><button type="button" onClick={() => changeMenuQuantity(line.item.id, -1)} className="grid size-7 place-items-center rounded-lg border bg-background" aria-label="تقليل الكمية"><Minus className="size-3"/></button><span className="w-4 text-center font-bold">{line.quantity}</span><button type="button" onClick={() => changeMenuQuantity(line.item.id, 1)} className="grid size-7 place-items-center rounded-lg border bg-background" aria-label="زيادة الكمية"><Plus className="size-3"/></button></div></div>)}</div><div className="mt-3 flex items-center justify-between border-t pt-2 text-sm font-extrabold"><span>المجموع</span><span>{cartTotal.toLocaleString("en-US")} IQD</span></div><button type="button" disabled={quoteSaving} onClick={() => void saveQuoteToConversation()} className="mt-3 w-full rounded-xl bg-primary px-4 py-3 text-sm font-bold text-primary-foreground disabled:opacity-50">{quoteSaving ? "جارٍ الحفظ..." : "حفظ عرض السعر بالمحادثة"}</button><p className="mt-2 text-[10px] leading-5 text-muted-foreground">يُحفظ العرض داخلياً للمراجعة فقط؛ الإرسال الفعلي للزبون يحتاج ربط واتساب الرسمي وتأكيده قبل المطبخ.</p></div>}
             </div>}
-            <div ref={messagesScrollRef} className="relative min-h-0 flex-1 space-y-3 overflow-x-hidden overflow-y-auto overscroll-contain bg-[#0b141a] p-3 sm:px-[clamp(1rem,5vw,4rem)] sm:py-4" style={{ backgroundImage: "radial-gradient(rgba(255,255,255,.035) .7px, transparent .7px), radial-gradient(rgba(255,255,255,.025) .7px, transparent .7px)", backgroundPosition: "0 0, 9px 9px", backgroundSize: "18px 18px" }}>
+            <div ref={messagesScrollRef} className="relative min-h-0 flex-1 space-y-3 overflow-x-hidden overflow-y-auto overscroll-contain bg-[#0b141a]" p-3 sm:px-[clamp(1rem,5vw,4rem)] sm:py-4" style={{ backgroundImage: "radial-gradient(rgba(255,255,255,.035) .7px, transparent .7px), radial-gradient(rgba(255,255,255,.025) .7px, transparent .7px)", backgroundPosition: "0 0, 9px 9px", backgroundSize: "18px 18px" }}>
               <div className="mx-auto mb-4 w-fit rounded-lg border border-black/5 bg-[#182229] px-3 py-1.5 text-[10px] font-medium text-[#c5d1d8] shadow-sm">بداية المحادثة</div>
               {messages.length ? messages.map((m) => <div key={m.id} className={m.sender_type === "customer" ? "flex justify-start" : m.sender_type === "system" ? "flex justify-center" : "flex justify-end"}>
                 {m.sender_type === "system" ? <div className="max-w-[90%] rounded-xl bg-card/80 px-3 py-1.5 text-center text-[11px] text-muted-foreground shadow-sm">{m.body}<span className="ms-2 text-[9px] opacity-70">{new Date(m.created_at).toLocaleTimeString("ar-IQ",{hour:"2-digit",minute:"2-digit"})}</span></div> :
