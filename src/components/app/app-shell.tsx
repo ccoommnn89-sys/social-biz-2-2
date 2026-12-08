@@ -2,7 +2,7 @@ import { Link, useRouterState } from "@tanstack/react-router";
 import { useEffect, useState, type ReactNode } from "react";
 import {
   LayoutDashboard, Inbox, Bot, CalendarClock, ShieldCheck, MessageSquareWarning, Building2, Users, UserPlus, ShoppingCart, ClipboardList, Bell, FileText, Headset, MapPinCheck, MessageCircle, Activity, GitBranch,
-  BookOpen, BarChart3, Settings, Plug, CreditCard, Menu, X, Home, Ticket, Package, PackageCheck, ChevronDown, FolderSync,
+  BookOpen, BarChart3, Settings, Plug, CreditCard, Menu, X, Home, Ticket, Package, PackageCheck, ChevronDown, FolderSync, UserRound,
 } from "lucide-react";
 import { roleLabels, useRole } from "@/lib/role";
 import { useAuth } from "@/lib/auth";
@@ -198,6 +198,28 @@ function RoleSwitcher() {
   </div>;
 }
 
+function EmployeeAccountShortcut() {
+  const { membership, user } = useAuth();
+  const { role } = useRole();
+  const [displayName, setDisplayName] = useState("");
+  useEffect(() => {
+    let active = true;
+    if (!membership || !user || (role !== "agent" && role !== "supervisor")) { setDisplayName(""); return; }
+    void supabase.rpc("get_my_employee_account", { p_company_id: membership.companyId })
+      .then(({ data, error }) => {
+        if (!active || error) return;
+        const row = Array.isArray(data) ? data[0] : data;
+        setDisplayName(row?.display_name || "حسابي");
+      });
+    return () => { active = false; };
+  }, [membership?.companyId, user?.id, role]);
+  if (role !== "agent" && role !== "supervisor") return null;
+  return <Link to="/employee-account" className="flex min-w-0 items-center gap-2 rounded-xl border border-primary/20 bg-primary/5 px-3 py-2 text-xs font-bold text-primary transition-colors hover:bg-primary/10">
+    <UserRound className="size-4 shrink-0"/>
+    <span className="max-w-28 truncate">{displayName || "حساب الموظف"}</span>
+  </Link>;
+}
+
 function BottomNavigation({ path, onMenuClick }: { path: string; onMenuClick: () => void }) {
   const items = [
     { to: "/", label: "الرئيسية", icon: Home, active: path === "/" },
@@ -211,10 +233,13 @@ function BottomNavigation({ path, onMenuClick }: { path: string; onMenuClick: ()
   return (
     <nav aria-label="التنقل الرئيسي" className="fixed inset-x-0 bottom-0 z-30 border-t border-border bg-background/95 px-2 pt-2 shadow-[0_-8px_24px_-18px_rgba(0,0,0,0.25)] backdrop-blur-lg pb-[max(env(safe-area-inset-bottom),0.5rem)] lg:hidden">
       <div className="mx-auto grid max-w-xl grid-cols-7 items-end gap-0.5">
-        <button type="button" onClick={onMenuClick} aria-label="فتح القائمة" className="flex min-h-[3.5rem] flex-col items-center justify-center gap-1 rounded-xl text-xs font-bold text-muted-foreground transition-colors hover:text-primary">
+        {(["agent","supervisor"] as string[]).includes(useRole().role || "") ? <Link to="/employee-account" aria-label="حساب الموظف" className="flex min-h-[3.5rem] flex-col items-center justify-center gap-1 rounded-xl text-xs font-bold text-primary">
+          <UserRound className="size-5" strokeWidth={2.2}/>
+          <span>حسابي</span>
+        </Link> : <button type="button" onClick={onMenuClick} aria-label="فتح القائمة" className="flex min-h-[3.5rem] flex-col items-center justify-center gap-1 rounded-xl text-xs font-bold text-muted-foreground transition-colors hover:text-primary">
           <Menu className="size-5" strokeWidth={2.2} />
           <span>القائمة</span>
-        </button>
+        </button>}
         {items.map((item) => {
           const Icon = item.icon;
           return (
@@ -271,5 +296,5 @@ export function AppShell({ children }: { children: ReactNode }) {
   return <div dir={direction} className="min-h-screen bg-background font-sans text-foreground">
     <aside className="fixed inset-y-0 start-0 z-30 hidden w-64 border-e border-sidebar-border bg-sidebar lg:block"><Sidebar logoUrl={logoUrl}/></aside>
     {open&&<div className="fixed inset-0 z-40 lg:hidden"><button aria-label="إغلاق القائمة" className="absolute inset-0 bg-foreground/30" onClick={()=>setOpen(false)}/><aside className="absolute inset-y-0 start-0 flex w-72 max-w-[88vw] flex-col overflow-hidden bg-sidebar shadow-card"><button aria-label="إغلاق" onClick={()=>setOpen(false)} className="absolute end-3 top-[max(env(safe-area-inset-top),0.75rem)] z-10 rounded-xl bg-background/90 p-2.5 shadow-sm hover:bg-muted"><X className="size-4"/></button><Sidebar mobile onNavigate={()=>setOpen(false)} logoUrl={logoUrl}/></aside></div>}
-    <div className="min-w-0 overflow-x-clip lg:ps-64"><header className="sticky top-0 z-20 border-b bg-background/85 backdrop-blur-md lg:border-0 lg:bg-transparent lg:backdrop-blur-none lg:static"><div className="mx-auto flex min-h-[4.5rem] max-w-6xl translate-y-[5mm] items-center lg:translate-y-0 justify-between gap-3 px-4 py-4 sm:px-6 lg:px-8 lg:pt-6"><div className="flex min-w-0 items-center gap-2"><div className="flex min-w-0 items-center gap-2 lg:hidden"><img src="/madarik-logo.svg" alt="مدارك" className="size-7 shrink-0 object-contain"/><div className="min-w-0 leading-tight"><p className="truncate text-xs font-extrabold">مدارك</p><p dir="ltr" className="text-[9px] font-bold tracking-wider text-muted-foreground">MADARIK</p></div></div></div><div className="flex shrink-0 items-center gap-2"><RoleSwitcher/></div></div></header><main className="mx-auto max-w-6xl px-4 pb-[calc(11rem+env(safe-area-inset-bottom))] pt-4 sm:px-6 lg:px-8 lg:pb-16">{children}</main></div><BottomNavigation path={path} onMenuClick={()=>setOpen(true)}/></div>;
+    <div className="min-w-0 overflow-x-clip lg:ps-64"><header className="sticky top-0 z-20 border-b bg-background/85 backdrop-blur-md lg:border-0 lg:bg-transparent lg:backdrop-blur-none lg:static"><div className="mx-auto flex min-h-[4.5rem] max-w-6xl translate-y-[5mm] items-center lg:translate-y-0 justify-between gap-3 px-4 py-4 sm:px-6 lg:px-8 lg:pt-6"><div className="flex min-w-0 items-center gap-3"><div className="flex min-w-0 items-center gap-2 lg:hidden"><img src="/madarik-logo.svg" alt="مدارك" className="size-7 shrink-0 object-contain"/><div className="min-w-0 leading-tight"><p className="truncate text-xs font-extrabold">مدارك</p><p dir="ltr" className="text-[9px] font-bold tracking-wider text-muted-foreground">MADARIK</p></div></div><EmployeeAccountShortcut/></div><div className="flex shrink-0 items-center gap-2"><RoleSwitcher/></div></div></header><main className="mx-auto max-w-6xl px-4 pb-[calc(11rem+env(safe-area-inset-bottom))] pt-4 sm:px-6 lg:px-8 lg:pb-16">{children}</main></div><BottomNavigation path={path} onMenuClick={()=>setOpen(true)}/></div>;
 }
