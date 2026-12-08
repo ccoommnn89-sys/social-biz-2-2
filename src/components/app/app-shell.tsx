@@ -2,7 +2,7 @@ import { Link, useRouterState } from "@tanstack/react-router";
 import { useEffect, useState, type ReactNode } from "react";
 import {
   LayoutDashboard, Inbox, Bot, CalendarClock, ShieldCheck, MessageSquareWarning, Building2, Users, UserPlus, ShoppingCart, ClipboardList, Bell, FileText, Headset, MapPinCheck, MessageCircle, Activity, GitBranch,
-  BookOpen, BarChart3, Settings, Plug, CreditCard, Menu, X, Home, Ticket, Package, PackageCheck, ChevronDown, FolderSync, UserRound,
+  BookOpen, BarChart3, Settings, Plug, CreditCard, Menu, X, Home, Ticket, Package, PackageCheck, ChevronDown, FolderSync, UserRound, WalletCards,
 } from "lucide-react";
 import { roleLabels, useRole } from "@/lib/role";
 import { useAuth } from "@/lib/auth";
@@ -202,20 +202,25 @@ function EmployeeAccountShortcut() {
   const { membership, user } = useAuth();
   const { role } = useRole();
   const [displayName, setDisplayName] = useState("");
+  const [avatarUrl, setAvatarUrl] = useState("");
   useEffect(() => {
     let active = true;
-    if (!membership || !user || (role !== "agent" && role !== "supervisor")) { setDisplayName(""); return; }
-    void supabase.from("profiles").select("display_name").eq("id", user.id).maybeSingle()
-      .then(({ data, error }) => {
+    if (!membership || !user || (role !== "agent" && role !== "supervisor")) { setDisplayName(""); setAvatarUrl(""); return; }
+    void supabase.from("profiles").select("display_name,avatar_path").eq("id", user.id).maybeSingle()
+      .then(async ({ data, error }) => {
         if (!active || error) return;
         setDisplayName(data?.display_name || "حسابي");
+        if (data?.avatar_path) {
+          const { data: signed } = await supabase.storage.from("employee-photos").createSignedUrl(data.avatar_path, 3600);
+          if (active) setAvatarUrl(signed?.signedUrl || "");
+        } else setAvatarUrl("");
       });
     return () => { active = false; };
   }, [membership?.companyId, user?.id, role]);
   if (role !== "agent" && role !== "supervisor") return null;
   return <Link to="/employee-account" className="flex min-w-0 items-center gap-2 rounded-xl border border-primary/20 bg-primary/5 px-3 py-2 text-xs font-bold text-primary transition-colors hover:bg-primary/10">
-    <UserRound className="size-4 shrink-0"/>
-    <span className="max-w-28 truncate">{displayName || "حساب الموظف"}</span>
+    {avatarUrl ? <img src={avatarUrl} alt="" className="size-6 shrink-0 rounded-full object-cover"/> : <WalletCards className="size-4 shrink-0"/>}
+    <span className="max-w-28 truncate">كشف راتبي</span>
   </Link>;
 }
 
@@ -233,9 +238,9 @@ function BottomNavigation({ path, onMenuClick }: { path: string; onMenuClick: ()
   return (
     <nav aria-label="التنقل الرئيسي" className="fixed inset-x-0 bottom-0 z-30 border-t border-border bg-background/95 px-2 pt-2 shadow-[0_-8px_24px_-18px_rgba(0,0,0,0.25)] backdrop-blur-lg pb-[max(env(safe-area-inset-bottom),0.5rem)] lg:hidden">
       <div className="mx-auto grid max-w-xl grid-cols-7 items-end gap-0.5">
-        {(role === "agent" || role === "supervisor") ? <Link to="/employee-account" aria-label="حساب الموظف" className="flex min-h-[3.5rem] flex-col items-center justify-center gap-1 rounded-xl text-xs font-bold text-primary">
-          <UserRound className="size-5" strokeWidth={2.2}/>
-          <span>حسابي</span>
+        {(role === "agent" || role === "supervisor") ? <Link to="/employee-account" aria-label="كشف راتبي" className="flex min-h-[3.5rem] flex-col items-center justify-center gap-1 rounded-xl text-xs font-bold text-primary">
+          <WalletCards className="size-5" strokeWidth={2.2}/>
+          <span>كشف راتبي</span>
         </Link> : <button type="button" onClick={onMenuClick} aria-label="فتح القائمة" className="flex min-h-[3.5rem] flex-col items-center justify-center gap-1 rounded-xl text-xs font-bold text-muted-foreground transition-colors hover:text-primary">
           <Menu className="size-5" strokeWidth={2.2} />
           <span>القائمة</span>
