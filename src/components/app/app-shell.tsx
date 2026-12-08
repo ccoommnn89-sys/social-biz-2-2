@@ -36,6 +36,7 @@ const groups: { label: string; items: NavEntry[] }[] = [
   ]},
   { label: "", items: [
     { to: "/team-management", label: "إدارة الفريق", icon: Users },
+    { to: "/employees", label: "إدارة رواتب الموظفين", icon: WalletCards, managerOnly: true },
     { to: "/branches", label: "فروع الشركة", icon: GitBranch, managerOnly: true },
   ]},
   { label: "مركز التواصل", items: [
