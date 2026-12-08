@@ -66,6 +66,15 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         const { data, error } = await supabase.auth.getSession();
         if (!active || error) return;
 
+        if (data.session?.user) {
+          const { data: accessRows } = await supabase.rpc("get_my_platform_access_status");
+          const restriction = Array.isArray(accessRows) ? accessRows[0] : accessRows;
+          if (restriction?.status === "suspended" || restriction?.status === "banned") {
+            await supabase.auth.signOut();
+            if (active) { setSession(null); setMembership(null); setWorkspaces([]); setLoading(false); }
+            return;
+          }
+        }
         setSession(data.session);
         if (data.session?.user) {
           try {
@@ -119,7 +128,12 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     const cleanName = name.trim();
     if (cleanName.length < 2) throw new Error("اكتب اسم الشركة بشكل صحيح");
     const { data, error } = await supabase.rpc("create_company_workspace", { p_company_name: cleanName, p_business_category: businessCategory, p_subtype: subtype ?? null, p_custom_activity_name: customActivityName ?? (businessCategory === "other" ? "نشاط تجاري عام" : null) });
-    if (error) throw error;
+    if (error) {
+      if (error.message?.includes("غير مسموح بإنشاء مساحة شركة إضافية")) {
+        await supabase.rpc("record_workspace_creation_attempt");
+      }
+      throw error;
+    }
     const row = Array.isArray(data) ? data[0] : data;
     if (!row?.company_id || !row?.company_name) throw new Error("تعذر استلام مساحة الشركة بعد إنشائها");
     const created = { companyId: row.company_id, companyName: row.company_name, role: "manager" as const, employeeType: "onsite" as const };
@@ -146,8 +160,14 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     const loginEmail = identifier.includes("@") ? identifier : `${identifier}@staff.socialbiziq.invalid`;
     const { data, error } = await supabase.auth.signInWithPassword({ email: loginEmail, password });
     if (error) throw error;
-    setSession(data.session);
     if (!data.user) throw new Error("تعذر التحقق من الحساب");
+    const { data: accessRows } = await supabase.rpc("get_my_platform_access_status");
+    const restriction = Array.isArray(accessRows) ? accessRows[0] : accessRows;
+    if (restriction?.status === "suspended" || restriction?.status === "banned") {
+      await supabase.auth.signOut();
+      throw new Error(restriction.status === "banned" ? "هذا الحساب محظور من استخدام مدارك." : "هذا الحساب موقوف مؤقتاً عن استخدام مدارك.");
+    }
+    setSession(data.session);
     const available = await refreshMembership(data.user.id);
     const selected = available.find((item) => item.role === expectedRole && (expectedRole !== "agent" || !expectedEmployeeType || item.employeeType === expectedEmployeeType));
     if (!selected) {
