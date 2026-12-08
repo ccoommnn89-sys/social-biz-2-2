@@ -249,12 +249,13 @@ function OrdersPage() {
     } else {
       let serviceDetailsSaved = true;
       let invoiceSaved = false;
+      let followUpError = "";
       if (isRestaurant && !isOnlineAgent) {
         const { error: detailsError } = await supabase.rpc("update_restaurant_order_details", {
           p_order_id: data, p_fulfillment_type: fulfillmentType,
           p_table_label: fulfillmentType === "dine_in" ? tableLabel.trim() || null : null, p_kitchen_status: null,
         });
-        if (detailsError) { serviceDetailsSaved = false; setError("تم إنشاء الطلب، لكن تعذر حفظ نوع الخدمة: " + detailsError.message); }
+        if (detailsError) { serviceDetailsSaved = false; followUpError = "تم إنشاء الطلب، لكن تعذر حفظ نوع الخدمة: " + detailsError.message; }
       }
       await recordAudit(membership.companyId, "إنشاء طلب جديد", "order", data, {
         customer_id: canManage ? customerId || null : null, item_count: cleanItems.length, currency,
@@ -267,7 +268,7 @@ function OrdersPage() {
           .eq("company_id", membership.companyId).eq("order_id", data).order("created_at"),
       ]);
       if (orderResult.error || lineResult.error || !orderResult.data) {
-        setError("تم إنشاء الطلب، لكن تعذر تجهيز نسخة الفاتورة. الطلب محفوظ ويمكن فتحه من سجل الطلبات.");
+        followUpError = "تم إنشاء الطلب، لكن تعذر تجهيز نسخة الفاتورة. الطلب محفوظ ويمكن فتحه من سجل الطلبات.";
       } else {
         const savedOrder = orderResult.data;
         const savedLines = lineResult.data ?? [];
@@ -291,13 +292,14 @@ function OrdersPage() {
         const { error: invoiceSaveError } = await supabase.rpc("save_company_order_invoice", {
           p_order_id: data, p_invoice_text: invoiceText,
         });
-        if (invoiceSaveError) setError("تم إنشاء الطلب، لكن تعذر حفظ نص الفاتورة: " + getArabicErrorMessage(invoiceSaveError));
+        if (invoiceSaveError) followUpError = "تم إنشاء الطلب، لكن تعذر حفظ نص الفاتورة: " + getArabicErrorMessage(invoiceSaveError);
         else { invoiceSaved = true; setInvoicePreview(invoiceText); }
       }
       setCustomerId(""); setCustomerName(""); setCustomerPhone(""); setDeliveryAddress(""); setAssignedTo(""); setNotes(""); setDraftItems([emptyDraftItem()]);
       setFulfillmentType("delivery"); setTableLabel("");
-      if (serviceDetailsSaved && invoiceSaved) setNotice("تم إنشاء الطلب وحفظ الفاتورة داخله. تقدر تشارك نصها مع الزبون.");
       await load();
+      if (followUpError) setError(followUpError);
+      if (serviceDetailsSaved && invoiceSaved) setNotice("تم إنشاء الطلب وحفظ الفاتورة داخله. تقدر تشارك نصها مع الزبون.");
     }
     setBusy(false);
   }
