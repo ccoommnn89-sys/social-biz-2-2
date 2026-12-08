@@ -55,12 +55,7 @@ export function AddEmployeePage() {
   const [newEmployeeBranchId, setNewEmployeeBranchId] = useState("");
   const [counts, setCounts] = useState({ employees: 0, supervisors: 0 });
   const [loadingDirectory, setLoadingDirectory] = useState(false);
-  const [vaultConfigured, setVaultConfigured] = useState(false);
-  const [vaultUnlocked, setVaultUnlocked] = useState(false);
-  const [phrase, setPhrase] = useState("");
-  const [phraseConfirm, setPhraseConfirm] = useState("");
-  const [phraseError, setPhraseError] = useState("");
-  const [phraseBusy, setPhraseBusy] = useState(false);
+  const [vaultUnlocked] = useState(true);
   const [search, setSearch] = useState("");
   const [editing, setEditing] = useState<Member | null>(null);
   const [hr, setHr] = useState({ phone: "", job_title: "", start_date: today, monthly_salary: "", currency_code: "IQD", cv_summary: "", experience: "", education: "", skills: "", manager_notes: "" });
@@ -140,28 +135,8 @@ export function AddEmployeePage() {
         setBranches(rows);
         setNewEmployeeBranchId((current) => current || rows.find((branch) => branch.is_default)?.id || rows[0]?.id || "");
       });
-    void supabase.rpc("has_employee_access_phrase", { p_company_id: membership.companyId })
-      .then(({ data }) => setVaultConfigured(Boolean(data)));
+    void loadDirectory();
   }, [membership?.companyId, role]);
-
-  async function unlockVault(event: React.FormEvent) {
-    event.preventDefault();
-    if (!membership) return;
-    setPhraseBusy(true); setPhraseError("");
-    if (!vaultConfigured) {
-      if (phrase.length < 10) { setPhraseError("اجعل العبارة السرية 10 أحرف على الأقل."); setPhraseBusy(false); return; }
-      if (phrase !== phraseConfirm) { setPhraseError("تأكيد العبارة غير مطابق."); setPhraseBusy(false); return; }
-      const { error: e } = await supabase.rpc("set_employee_access_phrase", { p_company_id: membership.companyId, p_phrase: phrase });
-      if (e) setPhraseError(e.message);
-      else { setVaultConfigured(true); setVaultUnlocked(true); setPhrase(""); setPhraseConfirm(""); await loadDirectory(); }
-    } else {
-      const { data, error: e } = await supabase.rpc("verify_employee_access_phrase", { p_company_id: membership.companyId, p_phrase: phrase });
-      if (e) setPhraseError(e.message);
-      else if (!data) setPhraseError("العبارة السرية غير صحيحة.");
-      else { setVaultUnlocked(true); setPhrase(""); await loadDirectory(); }
-    }
-    setPhraseBusy(false);
-  }
 
   async function submit(event: React.FormEvent) {
     event.preventDefault();
@@ -339,18 +314,6 @@ export function AddEmployeePage() {
       <Card><p className="text-xs text-muted-foreground">عدد الموظفين</p><p className="mt-1 text-3xl font-extrabold">{counts.employees}</p></Card>
       <Card><p className="text-xs text-muted-foreground">عدد المشرفين</p><p className="mt-1 text-3xl font-extrabold">{counts.supervisors}</p></Card>
     </div>
-
-    <Card>
-      <div className="flex flex-wrap items-center justify-between gap-2"><div><p className="font-semibold">الخزنة الإدارية للملفات والرواتب</p><p className="mt-1 text-xs text-muted-foreground">تحتاج عبارة سرية مستقلة. لا تشاركها مع المشرفين أو الموظفين.</p></div><span className="rounded-full bg-secondary px-3 py-1 text-xs">{vaultUnlocked ? "مفتوحة" : "مقفلة"}</span></div>
-      {!vaultUnlocked ? <form onSubmit={(e) => void unlockVault(e)} className="mt-4 grid gap-3">
-        <label className="grid gap-1.5 text-xs font-medium">{vaultConfigured ? "العبارة السرية لفتح الملفات" : "أنشئ العبارة السرية لأول مرة"}
-          <input required minLength={10} type="password" autoComplete="off" value={phrase} onChange={(e) => setPhrase(e.target.value)} className={inputClass} placeholder="10 أحرف على الأقل"/>
-        </label>
-        {!vaultConfigured && <label className="grid gap-1.5 text-xs font-medium">تأكيد العبارة السرية<input required type="password" autoComplete="off" value={phraseConfirm} onChange={(e) => setPhraseConfirm(e.target.value)} className={inputClass}/></label>}
-        {phraseError && <p className="text-xs text-destructive">{phraseError}</p>}
-        <button disabled={phraseBusy} className="rounded-xl bg-primary px-4 py-3 text-sm font-bold text-primary-foreground disabled:opacity-50">{phraseBusy ? "جارٍ التحقق..." : vaultConfigured ? "فتح الملفات الإدارية" : "حفظ العبارة وفتح الملفات"}</button>
-      </form> : <div className="mt-4 flex flex-wrap gap-2"><button onClick={() => { setVaultUnlocked(false); setMembers([]); }} className="rounded-xl border px-4 py-2 text-sm">قفل الملفات الآن</button><button onClick={() => void loadDirectory()} className="rounded-xl border px-4 py-2 text-sm">تحديث البيانات</button></div>}
-    </Card>
 
     {vaultUnlocked && <Card>
       <div className="flex flex-wrap items-center justify-between gap-3"><div><p className="font-semibold">السجل الكامل للفريق</p><p className="mt-1 text-xs text-muted-foreground">الرواتب والبيانات الشخصية لا تظهر إلا بعد فتح الخزنة.</p></div><select aria-label="تصفية الموظفين حسب الفرع" value={branchFilter} onChange={(e) => setBranchFilter(e.target.value)} className={inputClass}><option value="all">كل الفروع</option>{branches.map((branch) => <option key={branch.id} value={branch.id}>{branch.name}</option>)}</select><button type="button" onClick={exportBranchEmployees} disabled={branchFilter === "all" || !members.some((member) => member.branch_id === branchFilter)} className="rounded-xl bg-primary px-3 py-2 text-xs font-bold text-primary-foreground disabled:opacity-40">تصدير ملف الفرع لـ Excel</button><input value={search} onChange={(e) => setSearch(e.target.value)} placeholder="ابحث بالاسم أو اسم المستخدم أو الهاتف" className={inputClass + " sm:max-w-xs"}/></div>
