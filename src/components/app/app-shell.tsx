@@ -141,8 +141,9 @@ function Sidebar({ onNavigate, logoUrl, mobile = false }: { onNavigate?: () => v
     }),
   })).filter((group) => group.items.length > 0);
   const [expandedGroups, setExpandedGroups] = useState<Record<string, boolean>>({});
+  const currentPath = useRouterState({ select: (state) => state.location.pathname });
   const activeGroup = (entry: NavEntry) =>
-    "children" in entry ? entry.children.some((child) => child.to === window.location.pathname) : false;
+    "children" in entry ? entry.children.some((child) => child.to === currentPath) : false;
   return <div className={`flex h-full min-h-0 flex-col overflow-y-auto overscroll-contain px-3 ${mobile ? "pt-[calc(env(safe-area-inset-top)+3.5rem)] pb-[calc(env(safe-area-inset-bottom)+1.5rem)]" : "py-6"}`} style={{ WebkitOverflowScrolling: "touch" }}>
     <div className="flex items-center justify-between gap-2 px-2">
       <div className="flex min-w-0 items-center gap-3">
