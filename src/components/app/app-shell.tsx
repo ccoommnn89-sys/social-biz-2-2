@@ -9,12 +9,13 @@ import { useAuth } from "@/lib/auth";
 import { supabase } from "@/lib/supabase";
 import { LanguageSwitcher, useLanguage } from "@/lib/i18n";
 
-type NavPath = "/branches" | "/team-management" | "/" | "/customers" | "/sales" | "/orders" | "/daily-orders" | "/invoices" | "/tasks" | "/notifications" | "/tickets" | "/content" | "/inbox" | "/handoff" | "/shifts" | "/attendance" | "/audit" | "/moderation" | "/companies" | "/employees" | "/team-chat" | "/command-center" | "/business-tools" | "/knowledge" | "/reports" | "/integrations" | "/settings" | "/leave" | "/subscription" | "/platform-admin" | "/debts" | "/purchases" | "/order-tracking" | "/file-integrations";
+type NavPath = "/employee-account" | "/branches" | "/team-management" | "/" | "/customers" | "/sales" | "/orders" | "/daily-orders" | "/invoices" | "/tasks" | "/notifications" | "/tickets" | "/content" | "/inbox" | "/handoff" | "/shifts" | "/attendance" | "/audit" | "/moderation" | "/companies" | "/employees" | "/team-chat" | "/command-center" | "/business-tools" | "/knowledge" | "/reports" | "/integrations" | "/settings" | "/leave" | "/subscription" | "/platform-admin" | "/debts" | "/purchases" | "/order-tracking" | "/file-integrations";
 
-type NavItem = { to: NavPath; label: string; icon: typeof Inbox; managerOnly?: boolean; managerOrSupervisorOnly?: boolean; platformAdminOnly?: boolean; moduleKey?: string };
+type NavItem = { to: NavPath; label: string; icon: typeof Inbox; managerOnly?: boolean; managerOrSupervisorOnly?: boolean; platformAdminOnly?: boolean; employeeAccountOnly?: boolean; moduleKey?: string };
 type NavEntry = NavItem | { label: string; icon: typeof Inbox; children: NavItem[] };
 const groups: { label: string; items: NavEntry[] }[] = [
   { label: "الرئيسية", items: [
+    { to: "/employee-account", label: "كشف راتبي", icon: WalletCards, employeeAccountOnly: true },
     { to: "/", label: "لوحة التحكم", icon: LayoutDashboard, moduleKey: "dashboard" },
     { to: "/command-center", label: "مركز السيطرة", icon: Activity, managerOnly: true, moduleKey: "dashboard" },
   ]},
@@ -129,6 +130,7 @@ function Sidebar({ onNavigate, logoUrl, mobile = false }: { onNavigate?: () => v
   const canSeeItem = (item: NavItem) =>
     (!role ? Boolean(item.platformAdminOnly) : true) &&
     (!item.platformAdminOnly || isPlatformAdmin) &&
+    (!item.employeeAccountOnly || role === "agent" || role === "supervisor") &&
     (!item.moduleKey || enabledModules === null || enabledModules.includes(item.moduleKey)) &&
     (!item.managerOnly || role === "manager") &&
     (!item.managerOrSupervisorOnly || role === "manager" || role === "supervisor") &&
