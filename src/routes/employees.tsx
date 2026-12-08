@@ -107,6 +107,15 @@ export function AddEmployeePage() {
   useEffect(() => {
     if (!membership || role !== "manager") return;
     void loadCounts();
+    void supabase.from("company_branches").select("id,name,is_default,is_active,monthly_fee_iqd")
+      .eq("company_id", membership.companyId).eq("is_active", true)
+      .order("is_default", { ascending: false }).order("name")
+      .then(({ data, error: branchError }) => {
+        if (branchError) { setError(getArabicErrorMessage(branchError)); return; }
+        const rows = (data ?? []) as Branch[];
+        setBranches(rows);
+        setNewEmployeeBranchId((current) => current || rows.find((branch) => branch.is_default)?.id || rows[0]?.id || "");
+      });
     void supabase.rpc("has_employee_access_phrase", { p_company_id: membership.companyId })
       .then(({ data }) => setVaultConfigured(Boolean(data)));
   }, [membership?.companyId, role]);
