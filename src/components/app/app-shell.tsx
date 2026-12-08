@@ -34,7 +34,7 @@ const groups: { label: string; items: NavEntry[] }[] = [
       { to: "/content", label: "المحتوى والجدولة", icon: CalendarClock, moduleKey: "content" },
     ]},
   ]},
-  { label: "إدارة الفريق", items: [
+  { label: "", items: [
     { to: "/employees", label: "ملف الموظفين", icon: UserPlus, managerOnly: true, moduleKey: "employees" },
     { to: "/shifts", label: "الورديات والتوزيع", icon: CalendarClock, moduleKey: "employees" },
     { to: "/leave", label: "طلبات الإجازة", icon: CalendarClock, moduleKey: "employees" },
@@ -151,7 +151,7 @@ function Sidebar({ onNavigate, logoUrl, mobile = false }: { onNavigate?: () => v
       <BaghdadDateTime />
     </div>
     <nav className={`${mobile ? "mt-5" : "mt-8"} space-y-5`}>{visibleGroups.map((g) => <div key={g.label}>
-      <p className="px-3 pb-2 text-xs font-bold tracking-wide text-sidebar-foreground/65">{t(g.label)}</p>
+      {g.label && <p className="px-3 pb-2 text-xs font-bold tracking-wide text-sidebar-foreground/65">{t(g.label)}</p>}
       <ul className="space-y-1">{g.items.map((it) => {
         if ("children" in it) {
           const expanded = expandedGroups[it.label] ?? activeGroup(it);
