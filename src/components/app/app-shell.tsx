@@ -22,16 +22,15 @@ const groups: { label: string; items: NavEntry[] }[] = [
     { to: "/customers", label: "إدارة الزبائن", icon: Users, moduleKey: "customers" },
     { to: "/sales", label: "مسار المبيعات", icon: BarChart3, moduleKey: "sales" },
     { label: "إدارة الطلبات", icon: ShoppingCart, children: [
-      { to: "/orders", label: "جميع الطلبات والمبيعات", icon: ShoppingCart, moduleKey: "orders" },
+      { to: "/orders", label: "جميع الطلبات", icon: ShoppingCart, moduleKey: "orders" },
       { to: "/daily-orders", label: "طلبات اليوم", icon: ClipboardList, moduleKey: "orders" },
-      { to: "/order-tracking", label: "متابعة طلب زبون", icon: PackageCheck, moduleKey: "orders" },
+      { to: "/order-tracking", label: "متابعة استفسارات الزبائن", icon: PackageCheck, moduleKey: "orders" },
     ]},
     { label: "مركز خدمة العملاء", icon: Headset, children: [
       { to: "/inbox", label: "الرسائل", icon: Inbox, moduleKey: "inbox" },
       { to: "/handoff", label: "تحويل المساعد الذكي", icon: Bot, moduleKey: "inbox" },
       { to: "/moderation", label: "مراجعة التعليقات", icon: MessageSquareWarning, moduleKey: "content" },
       { to: "/tickets", label: "الشكاوى والتذاكر", icon: Ticket },
-      { to: "/content", label: "المحتوى والجدولة", icon: CalendarClock, moduleKey: "content" },
     ]},
   ]},
   { label: "إدارة الفريق", items: [
@@ -39,11 +38,18 @@ const groups: { label: string; items: NavEntry[] }[] = [
     { to: "/shifts", label: "الورديات والتوزيع", icon: CalendarClock, moduleKey: "employees" },
     { to: "/leave", label: "طلبات الإجازة", icon: CalendarClock, moduleKey: "employees" },
     { to: "/attendance", label: "الحضور والانصراف", icon: MapPinCheck, moduleKey: "attendance" },
+  ]},
+  { label: "مركز التواصل", items: [
     { to: "/team-chat", label: "دردشة الفريق", icon: MessageCircle, moduleKey: "team_chat" },
     { to: "/notifications", label: "التنبيهات", icon: Bell },
+  ]},
+  { label: "إدارة ومتابعة الأداء", items: [
     { to: "/tasks", label: "إدارة المهام", icon: ClipboardList, moduleKey: "tasks" },
     { to: "/audit", label: "سجل المراقبة", icon: ShieldCheck, managerOnly: true },
     { to: "/reports", label: "التقارير", icon: BarChart3, moduleKey: "reports" },
+  ]},
+  { label: "إدارة المحتوى", items: [
+    { to: "/content", label: "المحتوى والجدولة", icon: CalendarClock, moduleKey: "content" },
   ]},
   { label: "إدارة الأعمال", items: [
     { to: "/business-tools", label: "أدوات إدارة الأعمال", icon: BarChart3 },
