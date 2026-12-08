@@ -1,7 +1,7 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { getArabicErrorMessage } from "@/lib/error-messages";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { ArrowRight, RefreshCw, Send, UserRound, Utensils, Plus, Minus, Search, ShoppingBasket, X } from "lucide-react";
+import { ArrowRight, RefreshCw, Send, UserRound, Utensils, Plus, Minus, Search, ShoppingBasket, X, Paperclip, Mic, Square, FileText, LoaderCircle } from "lucide-react";
 import { Card, Page, PageHeader, PlatformBadge, Pill } from "@/components/app/ui";
 import { platformLabels, type Platform } from "@/lib/demo-data";
 import { useAuth } from "@/lib/auth";
@@ -27,7 +27,7 @@ type Conversation = {
 };
 type CustomerOption = { id: string; full_name: string; phone: string | null };
 type BranchOption = { id: string; name: string };
-type Message = { id: string; sender_type: "customer" | "agent" | "ai" | "system"; body: string; created_at: string; };
+type Message = { id: string; sender_type: "customer" | "agent" | "ai" | "system"; body: string; created_at: string; attachment_path?: string | null; attachment_name?: string | null; attachment_mime_type?: string | null; attachment_size_bytes?: number | null; attachment_kind?: "image" | "video" | "audio" | "file" | null; attachment_url?: string | null; };
 type MenuItem = { id: string; name: string; description: string; price: number; currency_code: string; category_id: string | null; is_available: boolean };
 type CartLine = { item: MenuItem; quantity: number };
 type RestaurantQuote = { id: string; status: "pending_customer" | "confirmed" | "sent_to_kitchen" | "cancelled" | "expired"; order_id: string | null; total_amount: number; currency_code: string; created_at: string };
@@ -50,6 +50,12 @@ function InboxPage() {
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [messages, setMessages] = useState<Message[]>([]);
   const messagesEndRef = useRef<HTMLDivElement | null>(null);
+  const fileInputRef = useRef<HTMLInputElement | null>(null);
+  const recorderRef = useRef<MediaRecorder | null>(null);
+  const recordingStreamRef = useRef<MediaStream | null>(null);
+  const audioChunksRef = useRef<Blob[]>([]);
+  const [uploadingAttachment, setUploadingAttachment] = useState(false);
+  const [recording, setRecording] = useState(false);
   const [draft, setDraft] = useState("");
   const [loading, setLoading] = useState(true);
   const [sending, setSending] = useState(false);
@@ -82,9 +88,17 @@ function InboxPage() {
   }, [membership, role, user, selectedId]);
 
   const loadMessages = useCallback(async (conversationId: string) => {
-    const { data, error: fetchError } = await supabase.from("messages").select("id,sender_type,body,created_at").eq("conversation_id", conversationId).order("created_at", { ascending: true }).limit(300);
+    const { data, error: fetchError } = await supabase.from("messages").select("id,sender_type,body,created_at,attachment_path,attachment_name,attachment_mime_type,attachment_size_bytes,attachment_kind").eq("conversation_id", conversationId).order("created_at", { ascending: true }).limit(300);
     if (fetchError) setError(getArabicErrorMessage(fetchError));
-    else setMessages((data ?? []) as Message[]);
+    else {
+      const hydrated = await Promise.all((data ?? []).map(async (row) => {
+        const message = row as Message;
+        if (!message.attachment_path) return message;
+        const { data: signed } = await supabase.storage.from("inbox-attachments").createSignedUrl(message.attachment_path, 3600);
+        return { ...message, attachment_url: signed?.signedUrl ?? null };
+      }));
+      setMessages(hydrated);
+    }
   }, []);
 
   useEffect(() => { void loadConversations(); }, [loadConversations]);
