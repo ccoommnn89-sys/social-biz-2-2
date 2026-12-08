@@ -53,7 +53,7 @@ const groups: { label: string; items: NavEntry[] }[] = [
     { to: "/business-tools", label: "أدوات إدارة الأعمال", icon: BarChart3 },
     { to: "/knowledge", label: "المنتجات والأسعار والأسئلة", icon: BookOpen, moduleKey: "products" },
     { to: "/purchases", label: "المشتريات", icon: Package, managerOnly: true },
-    { to: "/companies", label: "مساحات الشركات", icon: Building2 },
+    { to: "/companies", label: "مساحات الشركات", icon: Building2, platformAdminOnly: true },
   ]},
   { label: "الإعدادات والاشتراكات", items: [
     { to: "/integrations", label: "الربط مع المنصات", icon: Plug, managerOnly: true, moduleKey: "social" },
@@ -127,6 +127,7 @@ function Sidebar({ onNavigate, logoUrl, mobile = false }: { onNavigate?: () => v
   };
   const employeePaths: NavPath[] = ["/team-management", "/", "/customers", "/sales", "/orders", "/daily-orders", "/order-tracking", "/invoices", "/inbox", "/handoff", "/shifts", "/leave", "/attendance", "/team-chat", "/tasks", "/notifications", "/tickets", "/subscription"];
   const canSeeItem = (item: NavItem) =>
+    (!role ? Boolean(item.platformAdminOnly) : true) &&
     (!item.platformAdminOnly || isPlatformAdmin) &&
     (!item.moduleKey || enabledModules === null || enabledModules.includes(item.moduleKey)) &&
     (!item.managerOnly || role === "manager") &&
@@ -241,6 +242,14 @@ export function AppShell({ children }: { children: ReactNode }) {
   const { direction } = useLanguage();
   const [open, setOpen] = useState(false);
   const [logoUrl, setLogoUrl] = useState("");
+  const [isPlatformAdmin, setIsPlatformAdmin] = useState(false);
+  useEffect(() => {
+    let active = true;
+    if (!user) { setIsPlatformAdmin(false); return; }
+    void supabase.from("platform_admins").select("user_id").eq("user_id", user.id).maybeSingle()
+      .then(({ data, error }) => { if (active) setIsPlatformAdmin(!error && Boolean(data)); });
+    return () => { active = false; };
+  }, [user?.id]);
   useEffect(() => {
     const key = `socialbiz.appearance.${user?.id ?? "guest"}`;
     const loadAppearance = () => {
@@ -258,7 +267,7 @@ export function AppShell({ children }: { children: ReactNode }) {
   }, [user?.id]);
   const path = useRouterState({ select: (s) => s.location.pathname });
   useEffect(() => setOpen(false), [path]);
-  if (!role) return null;
+  if (!role && !isPlatformAdmin) return null;
   return <div dir={direction} className="min-h-screen bg-background font-sans text-foreground">
     <aside className="fixed inset-y-0 start-0 z-30 hidden w-64 border-e border-sidebar-border bg-sidebar lg:block"><Sidebar logoUrl={logoUrl}/></aside>
     {open&&<div className="fixed inset-0 z-40 lg:hidden"><button aria-label="إغلاق القائمة" className="absolute inset-0 bg-foreground/30" onClick={()=>setOpen(false)}/><aside className="absolute inset-y-0 start-0 flex w-72 max-w-[88vw] flex-col overflow-hidden bg-sidebar shadow-card"><button aria-label="إغلاق" onClick={()=>setOpen(false)} className="absolute end-3 top-[max(env(safe-area-inset-top),0.75rem)] z-10 rounded-xl bg-background/90 p-2.5 shadow-sm hover:bg-muted"><X className="size-4"/></button><Sidebar mobile onNavigate={()=>setOpen(false)} logoUrl={logoUrl}/></aside></div>}
