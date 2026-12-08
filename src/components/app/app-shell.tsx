@@ -231,7 +231,7 @@ function BottomNavigation({ path, onMenuClick }: { path: string; onMenuClick: ()
     { to: "/", label: "الرئيسية", icon: Home, active: path === "/" },
     { to: "/tickets", label: "التذاكر", icon: Ticket, active: path === "/tickets" },
     { to: "/inbox", label: "الرسائل", icon: Inbox, active: path === "/inbox", featured: true },
-    { to: "/daily-orders", label: "طلبات اليوم", icon: ClipboardList, active: path === "/daily-orders" },
+    { to: "/daily-orders", label: "طلبات اليوم", icon: Printer, active: path === "/daily-orders" },
     { to: "/tasks", label: "مهام", icon: ClipboardList, active: path === "/tasks", purple: true },
     { to: "/team-chat", label: "الدردشة", icon: MessageCircle, active: path === "/team-chat" },
   ] as const;
