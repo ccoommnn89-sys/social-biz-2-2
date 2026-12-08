@@ -577,7 +577,7 @@ function InboxPage() {
       </div>
       {error && <p role="alert" className="rounded-xl bg-destructive/10 px-3 py-2 text-xs text-destructive">{error}</p>}
       {notice && <p role="status" className="rounded-xl bg-success-soft px-3 py-2 text-xs leading-6 text-success">{notice}</p>}
-      {selected && typeof document !== "undefined" ? createPortal(<div className="fixed inset-0 z-[100] grid min-h-0 w-screen grid-cols-1 gap-0 overflow-hidden overscroll-none bg-background" style={{ height: "100dvh", maxHeight: "100dvh" }}>
+      {selected && typeof document !== "undefined" ? createPortal(<div className="fixed inset-0 z-[2147483000] grid min-h-0 w-screen grid-cols-1 gap-0 overflow-hidden overscroll-none bg-[#111b21]" style={{ position: "fixed", top: 0, right: 0, bottom: 0, left: 0, width: "100vw", height: "100dvh", minHeight: "100dvh", maxHeight: "100dvh", backgroundColor: "#111b21", isolation: "isolate" }}>
         <Card className="relative flex h-full min-h-0 w-full max-w-none flex-col rounded-none border-0 p-0 shadow-none sm:p-0">
           {selected ? <>
             <div className="relative z-10 flex shrink-0 items-center gap-3 border-b border-[#202c33] bg-[#111b21] px-3 pt-[max(env(safe-area-inset-top),0.75rem)] pb-3 text-[#e9edef] shadow-sm sm:px-4">
