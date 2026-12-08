@@ -181,18 +181,12 @@ function Sidebar({ onNavigate, logoUrl, mobile = false }: { onNavigate?: () => v
     <div className="mt-auto pt-6">
       <div className="rounded-2xl border border-sidebar-border bg-sidebar-accent/50 px-3 py-3">
         <div className="flex items-center justify-between gap-2">
-          <span className="text-xs font-bold text-sidebar-foreground">الإصدارات وسجل التحديثات</span>
+          <span className="text-xs font-bold text-sidebar-foreground">سجل الإصدارات</span>
           <span dir="ltr" className="rounded-full bg-primary/10 px-2 py-1 text-[10px] font-extrabold text-primary">V2.2</span>
         </div>
-        <div className="mt-3 space-y-3 border-t border-sidebar-border pt-3">
-          <div>
-            <p dir="ltr" className="text-[11px] font-extrabold text-primary">MADARIK V2.2 · 08/12/2026</p>
-            <p className="mt-1 text-xs leading-6 text-sidebar-foreground/80">إضافة سجل إصدارات واضح يعرض رقم النسخة الحالية وتفاصيل التحديثات مباشرة داخل القائمة الجانبية.</p>
-          </div>
-          <div>
-            <p dir="ltr" className="text-[11px] font-extrabold text-sidebar-foreground">MADARIK V2.1</p>
-            <p className="mt-1 text-xs leading-6 text-sidebar-foreground/80">تطوير الحضور والانصراف، احتساب مستحقات البصمة، خصومات التأخير، وتذكيرات الدوام وإشعارات المهام بعد البصمة.</p>
-          </div>
+        <div className="mt-3 flex flex-wrap gap-2 border-t border-sidebar-border pt-3">
+          <span dir="ltr" className="rounded-full bg-primary/10 px-3 py-1.5 text-[11px] font-extrabold text-primary">V2.2</span>
+          <span dir="ltr" className="rounded-full bg-sidebar-accent px-3 py-1.5 text-[11px] font-bold text-sidebar-foreground">V2.1</span>
         </div>
       </div>
     </div>
