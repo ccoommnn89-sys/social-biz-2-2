@@ -48,7 +48,7 @@ const statusTone: Record<LeaveRequest["status"], "warning" | "success" | "danger
   rejected: "danger",
 };
 
-function LeavePage() {
+export function LeavePage() {
   const { membership, user } = useAuth();
   const { role } = useRole();
   const isManager = role === "manager";
