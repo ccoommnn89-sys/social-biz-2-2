@@ -169,27 +169,34 @@ function ReportsPage() {
         const orders = (ordersResult.data ?? []) as OrderRow[];
         const orderIds = orders.map((order) => order.id);
         let items: OrderItemRow[] = [];
+        let itemsLoadFailed = false;
         if (orderIds.length) {
           const { data: itemRows, error: itemsError } = await supabase.from("order_items")
             .select("id,order_id,product_name,quantity,unit_price,line_total,unit_cost")
             .eq("company_id", membership.companyId).in("order_id", orderIds).limit(10000);
-          if (itemsError) setError((previous) => previous || getArabicErrorMessage(itemsError));
-          else items = (itemRows ?? []) as OrderItemRow[];
+          if (itemsError) {
+            itemsLoadFailed = true;
+            setError((previous) => previous || getArabicErrorMessage(itemsError));
+          } else items = (itemRows ?? []) as OrderItemRow[];
         }
         const { data: returnRows, error: returnsError } = orderIds.length
           ? await supabase.from("company_order_item_returns").select("order_item_id,quantity")
               .eq("company_id", membership.companyId).in("order_id", orderIds).limit(10000)
           : { data: [], error: null };
         if (returnsError) setError((previous) => previous || getArabicErrorMessage(returnsError));
-        setBusiness({
-          orders,
-          items,
-          returns: (returnRows ?? []) as ReturnRow[],
-          payments: (paymentsResult.data ?? []) as MoneyRow[],
-          refunds: (refundsResult.data ?? []) as MoneyRow[],
-          finance: (financeResult.data ?? []) as FinanceRow[],
-          products: (productsResult.data ?? []) as ProductRow[],
-        });
+        if (itemsLoadFailed || returnsError) {
+          setBusiness(null);
+        } else {
+          setBusiness({
+            orders,
+            items,
+            returns: (returnRows ?? []) as ReturnRow[],
+            payments: (paymentsResult.data ?? []) as MoneyRow[],
+            refunds: (refundsResult.data ?? []) as MoneyRow[],
+            finance: (financeResult.data ?? []) as FinanceRow[],
+            products: (productsResult.data ?? []) as ProductRow[],
+          });
+        }
       }
     } else {
       setBusiness(null);
