@@ -24,6 +24,12 @@ type Customer = {
   assigned_to: string | null;
   created_at: string;
 };
+type CustomerOrderMetric = {
+  completedOrders: number;
+  totalIQD: number;
+  totalUSD: number;
+  lastOrderAt: string | null;
+};
 const sources: [string, string][] = [
   ["manual", "إضافة يدوية"], ["instagram", "Instagram"], ["facebook", "Facebook"],
   ["whatsapp", "WhatsApp"], ["tiktok", "TikTok"], ["website", "الموقع"],
@@ -36,6 +42,7 @@ function CustomersPage() {
   const { role } = useRole();
   const canManage = role === "manager" || role === "supervisor";
   const [customers, setCustomers] = useState<Customer[]>([]);
+  const [customerMetrics, setCustomerMetrics] = useState<Record<string, CustomerOrderMetric>>({});
   const [search, setSearch] = useState("");
   const [name, setName] = useState("");
   const [phone, setPhone] = useState("");
@@ -57,8 +64,39 @@ function CustomersPage() {
       .eq("company_id", membership.companyId)
       .order("updated_at", { ascending: false })
       .limit(500);
-    if (fetchError) setError(getArabicErrorMessage(fetchError));
-    else setCustomers((data ?? []) as Customer[]);
+    if (fetchError) {
+      setError(getArabicErrorMessage(fetchError));
+    } else {
+      const customerRows = (data ?? []) as Customer[];
+      setCustomers(customerRows);
+      const { data: orderRows, error: orderError } = await supabase.from("orders")
+        .select("customer_id,status,total_amount,currency_code,created_at")
+        .eq("company_id", membership.companyId)
+        .not("customer_id", "is", null)
+        .order("created_at", { ascending: false })
+        .limit(5000);
+      if (orderError) {
+        setCustomerMetrics({});
+        setError((previous) => previous || getArabicErrorMessage(orderError));
+      } else {
+        const metrics: Record<string, CustomerOrderMetric> = {};
+        for (const order of orderRows ?? []) {
+          if (!order.customer_id) continue;
+          const metric = metrics[order.customer_id] ?? {
+            completedOrders: 0, totalIQD: 0, totalUSD: 0, lastOrderAt: null,
+          };
+          if (!metric.lastOrderAt) metric.lastOrderAt = order.created_at;
+          if (order.status === "completed") {
+            metric.completedOrders += 1;
+            const amount = Number(order.total_amount) || 0;
+            if (order.currency_code === "IQD") metric.totalIQD += amount;
+            if (order.currency_code === "USD") metric.totalUSD += amount;
+          }
+          metrics[order.customer_id] = metric;
+        }
+        setCustomerMetrics(metrics);
+      }
+    }
     setLoading(false);
   }, [membership]);
 
@@ -157,6 +195,20 @@ function CustomersPage() {
             {customer.email && <p dir="ltr" className="mt-1 break-all text-start text-xs text-muted-foreground">{customer.email}</p>}
             {customer.notes && <p className="mt-3 whitespace-pre-wrap text-sm text-muted-foreground">{customer.notes}</p>}
             {customer.tags.length > 0 && <div className="mt-3 flex flex-wrap gap-1.5">{customer.tags.map((tag) => <Pill key={tag}>{tag}</Pill>)}</div>}
+            {(() => {
+              const metric = customerMetrics[customer.id];
+              if (!metric) return <p className="mt-3 rounded-xl bg-muted/50 p-2.5 text-[11px] text-muted-foreground">بصمة الزبون: لا توجد طلبات مرتبطة بهذا الملف بعد.</p>;
+              return <div className="mt-3 rounded-xl border border-primary/15 bg-primary/5 p-3">
+                <div className="mb-2 flex items-center gap-2"><span className="text-xs font-extrabold">بصمة الزبون الذكية</span><Pill tone="info">من سجل الطلبات</Pill></div>
+                <div className="grid grid-cols-2 gap-2 text-xs">
+                  <div><p className="text-muted-foreground">طلبات مكتملة</p><p className="mt-1 font-extrabold tabular-nums">{metric.completedOrders}</p></div>
+                  <div><p className="text-muted-foreground">آخر طلب مسجل</p><p className="mt-1 font-bold">{metric.lastOrderAt ? new Date(metric.lastOrderAt).toLocaleDateString("ar-IQ") : "لا يوجد"}</p></div>
+                  <div><p className="text-muted-foreground">قيمة الطلبات المكتملة IQD</p><p className="mt-1 font-extrabold tabular-nums">{metric.totalIQD.toLocaleString("en-US")}</p></div>
+                  <div><p className="text-muted-foreground">قيمة الطلبات المكتملة USD</p><p className="mt-1 font-extrabold tabular-nums">{metric.totalUSD.toLocaleString("en-US")}</p></div>
+                </div>
+                <p className="mt-2 text-[10px] leading-5 text-muted-foreground">القيمة مجموع الطلبات المكتملة المرتبطة بهذا الملف، وليست صافي تحصيل بعد الاسترجاعات.</p>
+              </div>;
+            })()}
             <p className="mt-3 text-[11px] text-muted-foreground">تاريخ الإضافة: {new Date(customer.created_at).toLocaleDateString("ar-IQ")}</p>
           </Card>)}
         </div>
