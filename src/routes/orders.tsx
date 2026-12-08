@@ -525,7 +525,7 @@ function OrdersPage() {
           <span className="text-sm font-semibold">المجموع التقديري</span><span className="text-lg font-extrabold">{draftTotal.toLocaleString("en-US")} {currency}</span>
         </div>
         {!currencyProducts.length && <p className="text-xs text-muted-foreground">لا توجد منتجات فعالة بهذه العملة؛ تقدر تضيف الصنف يدوياً أو تضيفه من صفحة المنتجات والأسعار.</p>}
-        <button disabled={busy || !currencyProducts.length} className="w-full rounded-xl bg-primary px-5 py-3 text-sm font-bold text-primary-foreground disabled:opacity-50">{busy ? "جارٍ إنشاء الطلب..." : "إنشاء وحفظ الطلب"}</button>
+        <button disabled={busy} className="w-full rounded-xl bg-primary px-5 py-3 text-sm font-bold text-primary-foreground disabled:opacity-50">{busy ? "جارٍ إنشاء الطلب..." : "إنشاء الطلب وحفظ الفاتورة"}</button>
       </form>
     </Card>}
     {invoicePreview && <Card>
