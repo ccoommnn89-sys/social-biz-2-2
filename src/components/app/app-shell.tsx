@@ -1,7 +1,7 @@
 import { Link, useRouterState } from "@tanstack/react-router";
 import { useEffect, useState, type ReactNode } from "react";
 import {
-  LayoutDashboard, Inbox, Bot, CalendarClock, ShieldCheck, MessageSquareWarning, Building2, Users, UserPlus, ShoppingCart, ClipboardList, Bell, Headset, MapPinCheck, MessageCircle, Activity,
+  LayoutDashboard, Inbox, Bot, CalendarClock, ShieldCheck, MessageSquareWarning, Building2, Users, UserPlus, ShoppingCart, ClipboardList, Bell, FileText, Headset, MapPinCheck, MessageCircle, Activity,
   BookOpen, BarChart3, Settings, Plug, CreditCard, Menu, X, Home, Ticket, Package, PackageCheck, ChevronDown,
 } from "lucide-react";
 import { roleLabels, useRole } from "@/lib/role";
@@ -9,7 +9,7 @@ import { useAuth } from "@/lib/auth";
 import { supabase } from "@/lib/supabase";
 import { LanguageSwitcher, useLanguage } from "@/lib/i18n";
 
-type NavPath = "/" | "/customers" | "/sales" | "/orders" | "/daily-orders" | "/tasks" | "/notifications" | "/tickets" | "/content" | "/inbox" | "/handoff" | "/shifts" | "/attendance" | "/audit" | "/moderation" | "/companies" | "/employees" | "/team-chat" | "/command-center" | "/business-tools" | "/knowledge" | "/reports" | "/integrations" | "/settings" | "/leave" | "/subscription" | "/platform-admin" | "/debts" | "/purchases" | "/order-tracking";
+type NavPath = "/" | "/customers" | "/sales" | "/orders" | "/daily-orders" | "/invoices" | "/tasks" | "/notifications" | "/tickets" | "/content" | "/inbox" | "/handoff" | "/shifts" | "/attendance" | "/audit" | "/moderation" | "/companies" | "/employees" | "/team-chat" | "/command-center" | "/business-tools" | "/knowledge" | "/reports" | "/integrations" | "/settings" | "/leave" | "/subscription" | "/platform-admin" | "/debts" | "/purchases" | "/order-tracking";
 
 type NavItem = { to: NavPath; label: string; icon: typeof Inbox; managerOnly?: boolean; platformAdminOnly?: boolean; moduleKey?: string };
 type NavEntry = NavItem | { label: string; icon: typeof Inbox; children: NavItem[] };
@@ -25,6 +25,7 @@ const groups: { label: string; items: NavEntry[] }[] = [
       { to: "/orders", label: "جميع الطلبات", icon: ShoppingCart, moduleKey: "orders" },
       { to: "/daily-orders", label: "طلبات اليوم", icon: ClipboardList, moduleKey: "orders" },
       { to: "/order-tracking", label: "متابعة استفسارات الزبائن", icon: PackageCheck, moduleKey: "orders" },
+      { to: "/invoices", label: "الفواتير", icon: FileText, moduleKey: "orders" },
     ]},
     { label: "مركز خدمة العملاء", icon: Headset, children: [
       { to: "/inbox", label: "الرسائل", icon: Inbox, moduleKey: "inbox" },
@@ -126,7 +127,7 @@ function Sidebar({ onNavigate, logoUrl, mobile = false }: { onNavigate?: () => v
     professional_services: { "/business-tools":"إدارة الشركة والمشاريع", "/knowledge":"الخدمات والأسعار", "/orders":"العقود والفواتير" },
     other: { "/business-tools":"أدوات إدارة النشاط", "/knowledge":"المنتجات والخدمات", "/orders":"الطلبات والمبيعات" },
   };
-  const employeePaths: NavPath[] = ["/", "/customers", "/sales", "/orders", "/daily-orders", "/order-tracking", "/inbox", "/handoff", "/shifts", "/leave", "/attendance", "/team-chat", "/tasks", "/notifications", "/tickets", "/subscription"];
+  const employeePaths: NavPath[] = ["/", "/customers", "/sales", "/orders", "/daily-orders", "/order-tracking", "/invoices", "/inbox", "/handoff", "/shifts", "/leave", "/attendance", "/team-chat", "/tasks", "/notifications", "/tickets", "/subscription"];
   const canSeeItem = (item: NavItem) =>
     (!item.platformAdminOnly || isPlatformAdmin) &&
     (!item.moduleKey || enabledModules === null || enabledModules.includes(item.moduleKey)) &&
