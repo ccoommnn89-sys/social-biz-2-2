@@ -21,6 +21,7 @@ const platformLabels: Record<Platform, string> = {
 };
 
 type Period = "day" | "month";
+type BranchOption = { id: string; name: string; is_default: boolean };
 type Conversation = { platform: Platform; status: string };
 type OrderRow = {
   id: string;
@@ -84,6 +85,18 @@ function getPeriodRange(period: Period) {
   };
 }
 
+const csvCell = (value: unknown) => `"${String(value ?? "").replace(/"/g, '""')}"`;
+function downloadCsv(filename: string, rows: unknown[][]) {
+  const csv = "\uFEFF" + rows.map((row) => row.map(csvCell).join(",")).join("\r\n");
+  const url = URL.createObjectURL(new Blob([csv], { type: "text/csv;charset=utf-8;" }));
+  const anchor = document.createElement("a");
+  anchor.href = url;
+  anchor.download = filename;
+  document.body.appendChild(anchor);
+  anchor.click();
+  anchor.remove();
+  window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+}
 const emptyMoney = () => ({ IQD: 0, USD: 0 });
 function sumMoney<T extends { amount: number; currency_code: string }>(rows: T[]) {
   const result = emptyMoney();
@@ -113,6 +126,8 @@ function ReportsPage() {
   const isManager = role === "manager";
   const [period, setPeriod] = useState<Period>("day");
   const [rows, setRows] = useState<Conversation[]>([]);
+  const [branches, setBranches] = useState<BranchOption[]>([]);
+  const [selectedBranchId, setSelectedBranchId] = useState("all");
   const [business, setBusiness] = useState<BusinessReport | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
@@ -123,7 +138,14 @@ function ReportsPage() {
     if (!membership) return;
     setLoading(true);
     setError("");
-    if (isManager) setBusiness(null);
+    if (isManager) {
+      setBusiness(null);
+      const { data: branchRows, error: branchError } = await supabase.from("company_branches")
+        .select("id,name,is_default").eq("company_id", membership.companyId).eq("is_active", true)
+        .order("is_default", { ascending: false }).order("name");
+      if (branchError) setError(getArabicErrorMessage(branchError));
+      else setBranches((branchRows ?? []) as BranchOption[]);
+    }
 
     const { data: conversationRows, error: conversationError } = await supabase
       .from("conversations")
@@ -138,27 +160,35 @@ function ReportsPage() {
     }
 
     if (isManager) {
+      let ordersQuery = supabase.from("orders")
+        .select("id,order_number,status,currency_code,total_amount,inventory_applied_at,created_at")
+        .eq("company_id", membership.companyId)
+        .gte("created_at", range.startAt).lt("created_at", range.endAt)
+        .order("created_at", { ascending: false }).limit(5000);
+      let paymentsQuery = supabase.from("company_order_payments")
+        .select("amount,currency_code,created_at")
+        .eq("company_id", membership.companyId)
+        .gte("created_at", range.startAt).lt("created_at", range.endAt).limit(5000);
+      let refundsQuery = supabase.from("company_order_payment_refunds")
+        .select("amount,currency_code,created_at")
+        .eq("company_id", membership.companyId)
+        .gte("created_at", range.startAt).lt("created_at", range.endAt).limit(5000);
+      let financeQuery = supabase.from("company_financial_transactions")
+        .select("amount,currency_code,kind,category,transaction_date")
+        .eq("company_id", membership.companyId)
+        .gte("transaction_date", range.startDate).lt("transaction_date", range.endDate).limit(5000);
+      let productsQuery = supabase.from("products")
+        .select("id,name,stock_quantity,low_stock_threshold")
+        .eq("company_id", membership.companyId).eq("is_active", true).order("name").limit(1000);
+      if (selectedBranchId !== "all") {
+        ordersQuery = ordersQuery.eq("branch_id", selectedBranchId);
+        paymentsQuery = paymentsQuery.eq("branch_id", selectedBranchId);
+        refundsQuery = refundsQuery.eq("branch_id", selectedBranchId);
+        financeQuery = financeQuery.eq("branch_id", selectedBranchId);
+        productsQuery = productsQuery.eq("branch_id", selectedBranchId);
+      }
       const [ordersResult, paymentsResult, refundsResult, financeResult, productsResult] = await Promise.all([
-        supabase.from("orders")
-          .select("id,order_number,status,currency_code,total_amount,inventory_applied_at,created_at")
-          .eq("company_id", membership.companyId)
-          .gte("created_at", range.startAt).lt("created_at", range.endAt)
-          .order("created_at", { ascending: false }).limit(5000),
-        supabase.from("company_order_payments")
-          .select("amount,currency_code,created_at")
-          .eq("company_id", membership.companyId)
-          .gte("created_at", range.startAt).lt("created_at", range.endAt).limit(5000),
-        supabase.from("company_order_payment_refunds")
-          .select("amount,currency_code,created_at")
-          .eq("company_id", membership.companyId)
-          .gte("created_at", range.startAt).lt("created_at", range.endAt).limit(5000),
-        supabase.from("company_financial_transactions")
-          .select("amount,currency_code,kind,category,transaction_date")
-          .eq("company_id", membership.companyId)
-          .gte("transaction_date", range.startDate).lt("transaction_date", range.endDate).limit(5000),
-        supabase.from("products")
-          .select("id,name,stock_quantity,low_stock_threshold")
-          .eq("company_id", membership.companyId).eq("is_active", true).order("name").limit(1000),
+        ordersQuery, paymentsQuery, refundsQuery, financeQuery, productsQuery,
       ]);
 
       const firstError = ordersResult.error || paymentsResult.error || refundsResult.error || financeResult.error || productsResult.error;
@@ -171,18 +201,26 @@ function ReportsPage() {
         let items: OrderItemRow[] = [];
         let itemsLoadFailed = false;
         if (orderIds.length) {
-          const { data: itemRows, error: itemsError } = await supabase.from("order_items")
+          let itemsQuery = supabase.from("order_items")
             .select("id,order_id,product_name,quantity,unit_price,line_total,unit_cost")
             .eq("company_id", membership.companyId).in("order_id", orderIds).limit(10000);
+          if (selectedBranchId !== "all") itemsQuery = itemsQuery.eq("branch_id", selectedBranchId);
+          const { data: itemRows, error: itemsError } = await itemsQuery;
           if (itemsError) {
             itemsLoadFailed = true;
             setError((previous) => previous || getArabicErrorMessage(itemsError));
           } else items = (itemRows ?? []) as OrderItemRow[];
         }
-        const { data: returnRows, error: returnsError } = orderIds.length
-          ? await supabase.from("company_order_item_returns").select("order_item_id,quantity")
-              .eq("company_id", membership.companyId).in("order_id", orderIds).limit(10000)
-          : { data: [], error: null };
+        let returnRows: ReturnRow[] = [];
+        let returnsError: { message: string } | null = null;
+        if (orderIds.length) {
+          let returnsQuery = supabase.from("company_order_item_returns").select("order_item_id,quantity")
+            .eq("company_id", membership.companyId).in("order_id", orderIds).limit(10000);
+          if (selectedBranchId !== "all") returnsQuery = returnsQuery.eq("branch_id", selectedBranchId);
+          const result = await returnsQuery;
+          returnRows = (result.data ?? []) as ReturnRow[];
+          returnsError = result.error;
+        }
         if (returnsError) setError((previous) => previous || getArabicErrorMessage(returnsError));
         if (itemsLoadFailed || returnsError) {
           setBusiness(null);
@@ -203,7 +241,7 @@ function ReportsPage() {
     }
 
     setLoading(false);
-  }, [membership, isManager, range]);
+  }, [membership, isManager, range, selectedBranchId]);
 
   useEffect(() => { void load(); }, [load]);
 
@@ -268,6 +306,23 @@ function ReportsPage() {
   }, [business]);
 
   const periodLabel = period === "day" ? "اليوم" : "هذا الشهر";
+  const selectedBranch = branches.find((branch) => branch.id === selectedBranchId) ?? null;
+
+  function exportSelectedBranchReport() {
+    if (!business || !selectedBranch) return;
+    const exportRows: unknown[][] = [
+      ["قسم", "رقم/اسم", "الحالة/التفاصيل", "التاريخ", "المبلغ", "العملة"],
+      ...business.orders.map((order) => ["الطلبات", order.order_number, order.status, order.created_at, order.total_amount, order.currency_code]),
+      ...business.payments.map((payment) => ["التحصيل", "دفعة", "مستلم", payment.created_at, payment.amount, payment.currency_code]),
+      ...business.refunds.map((refund) => ["الاسترجاعات", "استرجاع", "مسترجع", refund.created_at, refund.amount, refund.currency_code]),
+      ...business.finance.map((item) => ["الحركة المالية", item.category || item.kind, item.kind, item.transaction_date, item.amount, item.currency_code]),
+      ["", "", "", "", "", ""],
+      ["المخزون", "المنتج", "الكمية المتوفرة", "حد التنبيه", "", ""],
+      ...business.products.map((product) => ["المخزون", product.name, product.stock_quantity ?? "", product.low_stock_threshold ?? "", "", ""]),
+    ];
+    const safeName = selectedBranch.name.replace(/[\\/:*?"<>|]/g, "-");
+    downloadCsv(`مدارك-تقرير-${safeName}-${range.startDate}.csv`, exportRows);
+  }
 
   return (
     <Page>
@@ -302,18 +357,28 @@ function ReportsPage() {
         <section className="space-y-3">
           <div className="flex flex-wrap items-center justify-between gap-3">
             <SectionTitle title="التقرير التجاري" hint="الطلبات والتحصيل والمصروفات والمخزون" />
-            <div className="flex rounded-xl border bg-card p-1" role="group" aria-label="فترة التقرير">
-              <button type="button" onClick={() => setPeriod("day")} aria-pressed={period === "day"}
-                className={`rounded-lg px-4 py-2 text-xs font-semibold transition-colors ${period === "day" ? "bg-primary text-primary-foreground" : "text-muted-foreground"}`}>
-                اليوم
-              </button>
-              <button type="button" onClick={() => setPeriod("month")} aria-pressed={period === "month"}
-                className={`rounded-lg px-4 py-2 text-xs font-semibold transition-colors ${period === "month" ? "bg-primary text-primary-foreground" : "text-muted-foreground"}`}>
-                هذا الشهر
-              </button>
+            <div className="flex flex-wrap items-center gap-2">
+              <select aria-label="تقرير حسب الفرع" value={selectedBranchId} onChange={(event) => setSelectedBranchId(event.target.value)} className="rounded-xl border bg-card px-3 py-2 text-xs">
+                <option value="all">كل الفروع</option>
+                {branches.map((branch) => <option key={branch.id} value={branch.id}>{branch.name}</option>)}
+              </select>
+              <div className="flex rounded-xl border bg-card p-1" role="group" aria-label="فترة التقرير">
+                <button type="button" onClick={() => setPeriod("day")} aria-pressed={period === "day"}
+                  className={`rounded-lg px-4 py-2 text-xs font-semibold transition-colors ${period === "day" ? "bg-primary text-primary-foreground" : "text-muted-foreground"}`}>
+                  اليوم
+                </button>
+                <button type="button" onClick={() => setPeriod("month")} aria-pressed={period === "month"}
+                  className={`rounded-lg px-4 py-2 text-xs font-semibold transition-colors ${period === "month" ? "bg-primary text-primary-foreground" : "text-muted-foreground"}`}>
+                  هذا الشهر
+                </button>
+              </div>
             </div>
           </div>
-          <p className="text-xs text-muted-foreground">الفترة: {range.startDate} إلى {new Date(new Date(range.endAt).getTime() - 1).toLocaleDateString("en-CA", { timeZone: "Asia/Baghdad" })} · توقيت بغداد</p>
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <p className="text-xs text-muted-foreground">الفترة: {range.startDate} إلى {new Date(new Date(range.endAt).getTime() - 1).toLocaleDateString("en-CA", { timeZone: "Asia/Baghdad" })} · توقيت بغداد</p>
+            <button type="button" onClick={exportSelectedBranchReport} disabled={loading || !business || !selectedBranch} className="rounded-xl bg-primary px-3 py-2 text-xs font-bold text-primary-foreground disabled:opacity-40">تنزيل ملف الفرع لـ Excel</button>
+          </div>
+          {selectedBranchId === "all" && <p className="text-[11px] text-muted-foreground">اختَر فرعاً واحداً حتى تنزّل ملفاً مستقلاً له يفتح ببرنامج Excel.</p>}
 
           <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
             <Stat label="الطلبات المسجلة" value={loading ? "—" : orders.length} note={periodLabel} />
