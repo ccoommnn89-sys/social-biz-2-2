@@ -462,6 +462,11 @@ function InboxPage() {
                 <div className={"max-w-[88%] rounded-2xl px-3.5 py-2 text-[13px] leading-6 shadow-sm sm:max-w-[78%] " + (m.sender_type === "customer" ? "rounded-tr-sm border border-black/5 bg-white text-slate-800 dark:border-white/5 dark:bg-[#202c33] dark:text-slate-100" : m.sender_type === "ai" ? "rounded-tl-sm bg-secondary text-secondary-foreground" : "rounded-tl-sm bg-primary text-primary-foreground")}>
                   <p className="mb-0.5 text-[10px] font-semibold opacity-65">{m.sender_type === "customer" ? selected.customer_name : m.sender_type === "ai" ? "المساعد الذكي" : "الموظف"}</p>
                   <p dir="auto" className="whitespace-pre-wrap break-words">{m.body}</p>
+                  {m.attachment_url && m.attachment_kind === "image" && <a href={m.attachment_url} target="_blank" rel="noreferrer" className="mt-2 block"><img src={m.attachment_url} alt={m.attachment_name || "صورة مرفقة"} className="max-h-64 max-w-full rounded-xl object-contain" loading="lazy"/></a>}
+                  {m.attachment_url && m.attachment_kind === "video" && <video src={m.attachment_url} controls playsInline className="mt-2 max-h-64 w-full rounded-xl"/>}
+                  {m.attachment_url && m.attachment_kind === "audio" && <audio src={m.attachment_url} controls className="mt-2 max-w-full"/>}
+                  {m.attachment_url && m.attachment_kind === "file" && <a href={m.attachment_url} target="_blank" rel="noreferrer" className="mt-2 flex items-center gap-2 rounded-xl border border-current/15 bg-black/5 p-3 text-xs font-semibold underline-offset-2 hover:underline"><FileText className="size-5 shrink-0"/><span className="min-w-0 break-all">{m.attachment_name || "فتح الملف"}</span></a>}
+                  {m.attachment_path && !m.attachment_url && <p className="mt-1 text-xs opacity-70">تعذر تحميل معاينة المرفق. أعد فتح المحادثة.</p>}
                   <div className="mt-1 flex items-center justify-end gap-1 text-[9px] opacity-65"><span>{new Date(m.created_at).toLocaleTimeString("ar-IQ",{hour:"2-digit",minute:"2-digit"})}</span>{m.sender_type !== "customer" && <span aria-label="محفوظ داخل مدارك">✓</span>}</div>
                 </div>}
               </div>) : <p className="mx-auto mt-10 w-fit rounded-xl bg-card/85 px-4 py-3 text-center text-xs text-muted-foreground shadow-sm">لا توجد رسائل بعد. ابدأ المحادثة من هنا.</p>}
@@ -469,11 +474,19 @@ function InboxPage() {
             </div>
             {isRestaurant && <div className="border-t px-3 pt-3"><button type="button" onClick={() => setMenuOpen((open) => !open)} className={`flex w-full items-center justify-center gap-2 rounded-xl border px-3 py-2.5 text-sm font-semibold ${menuOpen ? "border-primary bg-primary/10 text-primary" : "bg-card hover:bg-muted"}`}><Utensils className="size-4"/>قائمة الطعام {cartCount > 0 && <span className="rounded-full bg-primary px-2 py-0.5 text-[10px] text-primary-foreground">{cartCount}</span>}</button></div>}
             <form onSubmit={(e) => { e.preventDefault(); void sendMessage(); }} className="sticky bottom-0 border-t bg-card/95 p-2.5 backdrop-blur sm:p-3">
+              <input ref={fileInputRef} type="file" accept="image/*,video/mp4,video/quicktime,video/webm,audio/*,.pdf,.doc,.docx,.xls,.xlsx,.txt,.zip" className="hidden" onChange={(event) => { const file = event.target.files?.[0]; if (file) void uploadAttachment(file); event.target.value = ""; }}/>
+              <div className="mb-2 flex items-center gap-2">
+                <button type="button" disabled={uploadingAttachment || recording} onClick={() => fileInputRef.current?.click()} aria-label="إرفاق صورة أو فيديو أو ملف" className="grid size-9 place-items-center rounded-full border text-muted-foreground hover:bg-muted disabled:opacity-40"><Paperclip className="size-4"/></button>
+                <button type="button" disabled={uploadingAttachment} onClick={() => void toggleVoiceRecording()} aria-label={recording ? "إيقاف التسجيل الصوتي" : "بدء تسجيل صوتي"} className={"grid size-9 place-items-center rounded-full border disabled:opacity-40 " + (recording ? "border-red-500 bg-red-500 text-white" : "text-muted-foreground hover:bg-muted")}>{recording ? <Square className="size-3.5"/> : <Mic className="size-4"/>}</button>
+                {recording && <span className="text-xs font-semibold text-red-600">جارٍ تسجيل الصوت...</span>}
+                {uploadingAttachment && <span className="flex items-center gap-1 text-xs text-muted-foreground"><LoaderCircle className="size-3.5 animate-spin"/> جارٍ رفع المرفق...</span>}
+                <span className="ms-auto text-[10px] text-muted-foreground">حتى 25 MB</span>
+              </div>
               <div className="flex items-end gap-2 rounded-2xl border bg-background px-3 py-2 shadow-sm">
                 <textarea value={draft} onChange={(e) => setDraft(e.target.value)} onKeyDown={(e) => { if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); void sendMessage(); } }} rows={1} placeholder="اكتب رسالة..." className="max-h-28 min-h-10 min-w-0 flex-1 resize-y bg-transparent py-2 text-base leading-6 outline-none sm:text-sm"/>
-                <button type="submit" disabled={sending || !draft.trim()} aria-label="إرسال الرسالة داخل مدارك" className="grid size-10 shrink-0 place-items-center rounded-full bg-primary text-primary-foreground shadow-sm transition hover:brightness-95 disabled:opacity-40"><Send className="size-4"/></button>
+                <button type="submit" disabled={sending || uploadingAttachment || !draft.trim()} aria-label="إرسال الرسالة داخل مدارك" className="grid size-10 shrink-0 place-items-center rounded-full bg-primary text-primary-foreground shadow-sm transition hover:brightness-95 disabled:opacity-40"><Send className="size-4"/></button>
               </div>
-              <p className="mt-1.5 text-center text-[10px] text-muted-foreground">الرسائل محفوظة داخل مدارك فقط — الإرسال الخارجي يحتاج ربط قناة المنصة</p>
+              <p className="mt-1.5 text-center text-[10px] text-muted-foreground">المرفقات والرسائل محفوظة داخل مدارك فقط — الإرسال الخارجي يحتاج ربط قناة المنصة</p>
             </form>
           </> : <div className="grid flex-1 place-items-center p-8 text-center text-sm text-muted-foreground"><div><UserRound className="mx-auto mb-2 size-8 opacity-40"/>اختر محادثة من القائمة</div></div>}
         </Card>
