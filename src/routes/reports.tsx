@@ -306,6 +306,34 @@ function ReportsPage() {
   }, [business]);
 
   const periodLabel = period === "day" ? "اليوم" : "هذا الشهر";
+  const cancelledOrdersCount = orders.filter((order) => order.status === "cancelled").length;
+  const pendingOrdersCount = orders.filter((order) => !["cancelled", "completed"].includes(order.status)).length;
+  const radarSignals = [
+    {
+      title: "طلبات ملغاة تحتاج مراجعة",
+      count: cancelledOrdersCount,
+      detail: "راجع أسباب الإلغاء وتكرارها قبل خسارة مبيعات مشابهة",
+      tone: "warning" as const,
+    },
+    {
+      title: "منتجات وصلت حد التنبيه",
+      count: lowStock.length,
+      detail: "احتمال ضياع مبيعات إذا نفد المخزون",
+      tone: "warning" as const,
+    },
+    {
+      title: "طلبات ما زالت قيد المتابعة",
+      count: pendingOrdersCount,
+      detail: "تابع الطلبات المفتوحة حتى لا تتعطل عملية البيع أو التسليم",
+      tone: "info" as const,
+    },
+    {
+      title: "أصناف بلا تكلفة شراء محفوظة",
+      count: missingCostItems,
+      detail: "لا يمكن اعتماد ربح دقيق قبل استكمال تكلفة هذه الأصناف",
+      tone: "danger" as const,
+    },
+  ];
   const selectedBranch = branches.find((branch) => branch.id === selectedBranchId) ?? null;
 
   function exportSelectedBranchReport() {
@@ -379,6 +407,32 @@ function ReportsPage() {
             <button type="button" onClick={exportSelectedBranchReport} disabled={loading || !business || !selectedBranch} className="rounded-xl bg-primary px-3 py-2 text-xs font-bold text-primary-foreground disabled:opacity-40">تنزيل ملف الفرع لـ Excel</button>
           </div>
           {selectedBranchId === "all" && <p className="text-[11px] text-muted-foreground">اختَر فرعاً واحداً حتى تنزّل ملفاً مستقلاً له يفتح ببرنامج Excel.</p>}
+
+          <Card className="space-y-3 border-primary/20">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div>
+                <p className="text-sm font-extrabold">رادار الأموال والفرص الضائعة</p>
+                <p className="mt-1 text-[11px] text-muted-foreground">مؤشرات أولية من سجلات الشركة للفترة المختارة، وليست اتهامات أو خسائر محاسبية مؤكدة.</p>
+              </div>
+              <Pill tone="info">MADARIK INTELLIGENCE</Pill>
+            </div>
+            {loading ? <p className="text-xs text-muted-foreground">جارٍ تحليل السجلات...</p> : (
+              <div className="grid gap-2 sm:grid-cols-2">
+                {radarSignals.map((signal) => (
+                  <div key={signal.title} className="flex items-start gap-3 rounded-xl border border-border p-3">
+                    <span className={`mt-0.5 grid size-9 shrink-0 place-items-center rounded-xl text-sm font-black tabular-nums ${signal.tone === "danger" ? "bg-destructive/10 text-destructive" : signal.tone === "warning" ? "bg-warning/10 text-warning" : "bg-primary/10 text-primary"}`}>
+                      {signal.count.toLocaleString("en-US")}
+                    </span>
+                    <div className="min-w-0">
+                      <p className="text-xs font-bold">{signal.title}</p>
+                      <p className="mt-1 text-[11px] leading-5 text-muted-foreground">{signal.detail}</p>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            )}
+            <p className="text-[10px] leading-5 text-muted-foreground">التنبيهات لا تنفذ أي تعديل على الطلبات أو المخزون. كل إجراء يبقى بيد المدير.</p>
+          </Card>
 
           <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
             <Stat label="الطلبات المسجلة" value={loading ? "—" : orders.length} note={periodLabel} />
