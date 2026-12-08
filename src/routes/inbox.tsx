@@ -189,7 +189,7 @@ function InboxPage() {
   }, [selectedId, membership, canCreateSalesOrder, role]);
 
   useEffect(() => {
-    if (!selectedId) { setMessages([]); setCart([]); setMenuOpen(false); return; }
+    if (!selectedId) { setMessages([]); setCart([]); setMenuOpen(false); setSalesOpen(false); setSalesLines([]); return; }
     void loadMessages(selectedId);
     const channel = supabase.channel("inbox-" + selectedId)
       .on("postgres_changes", { event: "*", schema: "public", table: "messages", filter: "conversation_id=eq." + selectedId }, () => { void loadMessages(selectedId); })
@@ -578,7 +578,7 @@ function InboxPage() {
       {error && <p role="alert" className="rounded-xl bg-destructive/10 px-3 py-2 text-xs text-destructive">{error}</p>}
       {notice && <p role="status" className="rounded-xl bg-success-soft px-3 py-2 text-xs leading-6 text-success">{notice}</p>}
       {selected && typeof document !== "undefined" ? createPortal(<div className="fixed inset-0 z-[100] grid min-h-0 w-screen grid-cols-1 gap-0 overflow-hidden overscroll-none bg-background" style={{ height: "100dvh", maxHeight: "100dvh" }}>
-        <Card className="flex h-full min-h-0 w-full max-w-none flex-col rounded-none border-0 p-0 shadow-none sm:p-0">
+        <Card className="relative flex h-full min-h-0 w-full max-w-none flex-col rounded-none border-0 p-0 shadow-none sm:p-0">
           {selected ? <>
             <div className="relative z-10 flex shrink-0 items-center gap-3 border-b border-[#202c33] bg-[#111b21] px-3 pt-[max(env(safe-area-inset-top),0.75rem)] pb-3 text-[#e9edef] shadow-sm sm:px-4">
               <button aria-label="رجوع" onClick={() => setSelectedId(null)} className="grid size-9 place-items-center rounded-full hover:bg-white/10"><ArrowRight className="size-5"/></button>
@@ -601,7 +601,7 @@ function InboxPage() {
                 <div className={"relative max-w-[88%] rounded-[8px] px-3 py-2 text-[14px] leading-[1.45rem] shadow-[0_1px_1px_rgba(0,0,0,.10)] sm:max-w-[72%] " + (m.sender_type === "customer" ? "rounded-tr-none bg-[#202c33] text-[#e9edef]" : m.sender_type === "ai" ? "rounded-tl-none bg-[#343044] text-[#eee8ff]" : "rounded-tl-none bg-[#005c4b] text-[#e9edef]")}>
                   <p className="mb-1 text-[10px] font-semibold opacity-60">{m.sender_type === "customer" ? selected.customer_name : m.sender_type === "ai" ? "المساعد الذكي" : "الموظف"}</p>
                   <p dir="auto" className="whitespace-pre-wrap break-words">{m.body}</p>
-                  {m.attachment_url && m.attachment_kind === "image" && <a href={m.attachment_url} target="_blank" rel="noreferrer" className="mt-2 block"><img src={m.attachment_url} alt={m.attachment_name || "صورة مرفقة"} className="max-h-64 max-w-full rounded-xl object-contain" loading="lazy"/></a>}
+                  {m.attachment_url && m.attachment_kind === "image" && <><a href={m.attachment_url} target="_blank" rel="noreferrer" className="mt-2 block"><img src={m.attachment_url} alt={m.attachment_name || "صورة مرفقة"} className="max-h-64 max-w-full rounded-xl object-contain" loading="lazy"/></a>{m.sender_type === "customer" && canCreateSalesOrder && <button type="button" onClick={() => { setSalesOpen(true); setSalesSearch(""); }} className="mt-2 flex w-full items-center justify-center gap-2 rounded-lg border border-[#00a884]/50 bg-[#00a884]/10 px-3 py-2 text-xs font-bold text-[#00d6a0]"><ShoppingBag className="size-4"/>إضافة منتج من صورة الزبون</button>}</> }
                   {m.attachment_url && m.attachment_kind === "video" && <video src={m.attachment_url} controls playsInline className="mt-2 max-h-64 w-full rounded-xl"/>}
                   {m.attachment_url && m.attachment_kind === "audio" && <audio src={m.attachment_url} controls className="mt-2 max-w-full"/>}
                   {m.attachment_url && m.attachment_kind === "file" && <a href={m.attachment_url} target="_blank" rel="noreferrer" className="mt-2 flex items-center gap-2 rounded-xl border border-current/15 bg-black/5 p-3 text-xs font-semibold underline-offset-2 hover:underline"><FileText className="size-5 shrink-0"/><span className="min-w-0 break-all">{m.attachment_name || "فتح الملف"}</span></a>}
@@ -613,12 +613,12 @@ function InboxPage() {
             </div>
             {isRestaurant && <div className="border-t px-3 pt-3"><button type="button" onClick={() => setMenuOpen((open) => !open)} className={`flex w-full items-center justify-center gap-2 rounded-xl border px-3 py-2.5 text-sm font-semibold ${menuOpen ? "border-primary bg-primary/10 text-primary" : "bg-card hover:bg-muted"}`}><Utensils className="size-4"/>قائمة الطعام {cartCount > 0 && <span className="rounded-full bg-primary px-2 py-0.5 text-[10px] text-primary-foreground">{cartCount}</span>}</button></div>}
 
-            {canCreateSalesOrder && <div className="shrink-0 border-t border-[#26343b] bg-[#101a20] px-3 py-2">
+            {canCreateSalesOrder && <div className="absolute bottom-[calc(4.8rem+env(safe-area-inset-bottom))] left-3 right-3 z-40 border border-[#34454d] rounded-2xl bg-[#101a20] p-2 shadow-2xl">
               <button type="button" onClick={() => setSalesOpen((open) => !open)} className="flex w-full items-center justify-center gap-2 rounded-xl border border-[#3a4b54] bg-[#202c33] px-3 py-2.5 text-sm font-bold text-[#e9edef]">
                 <ShoppingBag className="size-4"/> إنشاء طلب / إضافة منتجات
                 {salesLines.length > 0 && <span className="rounded-full bg-[#00a884] px-2 py-0.5 text-xs text-white">{salesLines.reduce((sum,line)=>sum+line.quantity,0)}</span>}
               </button>
-              {salesOpen && <div className="mt-2 max-h-[42dvh] space-y-3 overflow-y-auto rounded-xl border border-[#34454d] bg-[#17232a] p-3 text-[#e9edef]">
+              {salesOpen && <div className="mt-2 max-h-[48dvh] space-y-3 overflow-y-auto overscroll-contain rounded-xl border border-[#34454d] bg-[#17232a] p-3 text-[#e9edef]">
                 <div className="flex items-center gap-2"><Search className="size-4 text-[#aebac1]"/><input value={salesSearch} onChange={(e)=>setSalesSearch(e.target.value)} placeholder="ابحث عن منتج..." className="min-w-0 flex-1 rounded-lg border border-[#40515a] bg-[#202c33] px-3 py-2 text-sm outline-none"/></div>
                 <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
                   {salesProducts.filter((p)=>p.name.toLocaleLowerCase("ar").includes(salesSearch.trim().toLocaleLowerCase("ar"))).map((product)=>{
@@ -645,7 +645,7 @@ function InboxPage() {
               <div className="flex items-center gap-2">
                 <button type="button" disabled={uploadingAttachment || recording} onClick={() => fileInputRef.current?.click()} aria-label="إرفاق ملف أو صورة" className="grid size-10 shrink-0 place-items-center rounded-full text-white hover:bg-white/10 disabled:opacity-40"><Plus className="size-8 stroke-[1.8]"/></button>
                 <div className="flex min-h-12 min-w-0 flex-1 items-center rounded-full border border-[#39464d] bg-[#202c33] px-4">
-                  <textarea value={draft} onChange={(e) => setDraft(e.target.value)} onKeyDown={(e) => { if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); void sendMessage(); } }} rows={1} placeholder="اكتب رسالة..." className="max-h-28 min-h-8 min-w-0 flex-1 resize-y bg-transparent py-2 text-[15px] leading-6 text-[#e9edef] outline-none placeholder:text-[#8696a0] sm:text-sm"/>
+                  <textarea value={draft} onChange={(e) => setDraft(e.target.value)} onKeyDown={(e) => { if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); void sendMessage(); } }} rows={1} placeholder="اكتب رسالة..." className="max-h-28 min-h-8 min-w-0 flex-1 resize-none bg-transparent py-2 text-[15px] leading-6 text-[#e9edef] outline-none placeholder:text-[#8696a0] sm:text-sm"/>
                   {uploadingAttachment && <LoaderCircle className="size-4 animate-spin text-[#aebac1]"/>}
                 </div>
                 <button type="button" disabled={uploadingAttachment || recording} onClick={() => fileInputRef.current?.click()} aria-label="إضافة صورة من الكاميرا أو الصور" className="grid size-10 shrink-0 place-items-center rounded-full text-white hover:bg-white/10 disabled:opacity-40"><Camera className="size-7"/></button>
