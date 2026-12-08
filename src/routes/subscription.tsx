@@ -35,7 +35,7 @@ function SubscriptionPage() {
   const load = useCallback(async () => {
     if (!membership) return;
     setLoading(true);
-    const [subResult, requestResult, plansResult] = await Promise.all([
+    const [subResult, requestResult, plansResult, branchResult] = await Promise.all([
       supabase.from("company_subscriptions").select("plan_code,status,amount_iqd,starts_at,ends_at,trial_ends_at").eq("company_id", membership.companyId).maybeSingle(),
       supabase.from("subscription_payment_requests").select("id,plan_code,amount_iqd,payment_reference,status,created_at,admin_note").eq("company_id", membership.companyId).order("created_at", { ascending: false }).limit(5),
       supabase.from("subscription_plans").select("code,name,amount_iqd,max_channels,max_members,max_monthly_posts,description,features").order("sort_order"),
@@ -47,11 +47,9 @@ function SubscriptionPage() {
     else setRequests((requestResult.data ?? []) as PaymentRequest[]);
     if (plansResult.error) setError((current) => current || "تعذر تحميل الباقات: " + plansResult.error.message);
     else setPlans((plansResult.data ?? []) as Plan[]);
-    const { data: branchRows, error: branchError } = await supabase.from("company_branches")
-      .select("id,is_default,is_active,monthly_fee_iqd").eq("company_id", membership.companyId).eq("is_active", true);
-    if (branchError) setError((current) => current || "تعذر حساب رسوم الفروع: " + branchError.message);
+    if (branchResult.error) setError((current) => current || "تعذر حساب رسوم الفروع: " + branchResult.error.message);
     else {
-      const extraBranches = (branchRows ?? []).filter((branch) => !branch.is_default);
+      const extraBranches = (branchResult.data ?? []).filter((branch) => !branch.is_default);
       setAdditionalBranchCount(extraBranches.length);
       setBranchFeeTotal(extraBranches.reduce((sum, branch) => sum + Number(branch.monthly_fee_iqd || 0), 0));
     }
