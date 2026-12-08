@@ -108,7 +108,7 @@ function OrderTrackingPage() {
     setLoading(false);
   }, [membership, role, user]);
 
-  useEffect(() => { void load(); }, [load]);
+  useEffect(() => { void load(); }, [load]);\n\n  useEffect(() => {\n    if (!membership?.companyId) return;\n    const channel = supabase.channel("order-tracking-" + membership.companyId)\n      .on("postgres_changes", { event: "*", schema: "public", table: "orders", filter: "company_id=eq." + membership.companyId }, () => { void load(); })\n      .on("postgres_changes", { event: "*", schema: "public", table: "company_order_delivery_tracking", filter: "company_id=eq." + membership.companyId }, () => { void load(); })\n      .on("postgres_changes", { event: "INSERT", schema: "public", table: "company_order_delivery_events", filter: "company_id=eq." + membership.companyId }, () => { void load(); })\n      .subscribe();\n    return () => { void supabase.removeChannel(channel); };\n  }, [membership?.companyId, load]);
 
   const filteredOrders = useMemo(() => {
     const term = search.trim().toLocaleLowerCase();
@@ -121,7 +121,7 @@ function OrderTrackingPage() {
   const selectedOrder = orders.find((order) => order.id === selectedId) ?? null;
   const selectedTracking = tracking.find((row) => row.order_id === selectedId) ?? null;
   const selectedEvents = events.filter((row) => row.order_id === selectedId);
-  const canUpdateSelected = Boolean(selectedOrder && (canManage || selectedOrder.assigned_to === user?.id || selectedOrder.created_by === user?.id));
+  const canUpdateSelected = Boolean(selectedOrder && (canManage || selectedOrder.assigned_to === user?.id));
   const assignedEmployee = selectedOrder?.assigned_to ? profiles.find((profile) => profile.id === selectedOrder.assigned_to)?.display_name : null;
 
   useEffect(() => {
@@ -152,7 +152,7 @@ function OrderTrackingPage() {
       provider_name: providerName.trim() || null, tracking_number: trackingNumber.trim() || null,
       courier_name: courierName.trim() || null, courier_phone: courierPhone.trim() || null,
       estimated_delivery_at: etaIso, last_location_text: locationText.trim() || null,
-      latitude: lat, longitude: lon, last_location_at: locationText.trim() || lat !== null ? new Date().toISOString() : null,
+      latitude: lat, longitude: lon, last_location_at: locationText.trim() || lat !== null ? new Date().toISOString() : null, updated_at: new Date().toISOString(),
       created_by: selectedTracking?.created_by ?? user.id, updated_by: user.id,
     };
     const { error: saveError } = await supabase.from("company_order_delivery_tracking").upsert(payload, { onConflict: "order_id" });
