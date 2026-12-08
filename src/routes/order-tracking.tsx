@@ -68,7 +68,7 @@ function OrderTrackingPage() {
   const [locationText, setLocationText] = useState("");
   const [latitude, setLatitude] = useState("");
   const [longitude, setLongitude] = useState("");
-  const [eventNote, setEventNote] = useState("");
+  const [eventNote, setEventNote] = useState("");\n  const [locationLoading, setLocationLoading] = useState(false);
 
   const load = useCallback(async () => {
     if (!membership) return;
@@ -147,6 +147,21 @@ function OrderTrackingPage() {
     setEventNote("");
   }, [selectedId, selectedTracking?.id, selectedTracking?.updated_at]);
 
+  function captureCurrentLocation() {
+    if (!navigator.geolocation) { setError("المتصفح لا يدعم تحديد الموقع."); return; }
+    setLocationLoading(true); setError(""); setNotice("");
+    navigator.geolocation.getCurrentPosition((position) => {
+      setLatitude(String(position.coords.latitude));
+      setLongitude(String(position.coords.longitude));
+      setLocationText("موقع جهاز الموظف الذي حدّث الطلب");
+      setLocationLoading(false);
+      setNotice("تم تحديد موقع جهازك. اضغط حفظ بيانات التوصيل لإرساله إلى سجل الطلب.");
+    }, (geoError) => {
+      setLocationLoading(false);
+      setError(geoError.code === 1 ? "اسمح للمتصفح بالوصول إلى الموقع حتى نحدد موقع الجهاز." : "تعذر تحديد الموقع حالياً. تأكد من تشغيل GPS وحاول مجدداً.");
+    }, { enableHighAccuracy: true, timeout: 15000, maximumAge: 0 });
+  }
+
   async function saveTrackingDetails(event: React.FormEvent) {
     event.preventDefault();
     if (!membership || !user || !selectedOrder || !canUpdateSelected) return;
@@ -165,8 +180,20 @@ function OrderTrackingPage() {
       latitude: lat, longitude: lon, last_location_at: locationText.trim() || lat !== null ? new Date().toISOString() : null, updated_at: new Date().toISOString(),
       created_by: selectedTracking?.created_by ?? user.id, updated_by: user.id,
     };
-    const { error: saveError } = await supabase.from("company_order_delivery_tracking").upsert(payload, { onConflict: "order_id" });
-    if (saveError) setError(getArabicErrorMessage(saveError));
+    const trackingFields = {
+      provider_type: providerType, provider_name: providerName.trim() || null,
+      tracking_number: trackingNumber.trim() || null, courier_name: courierName.trim() || null,
+      courier_phone: courierPhone.trim() || null, estimated_delivery_at: etaIso,
+      last_location_text: locationText.trim() || null, latitude: lat, longitude: lon,
+      last_location_at: locationText.trim() || lat !== null ? new Date().toISOString() : null,
+      updated_by: user.id, updated_at: new Date().toISOString(),
+    };
+    const saveResult = selectedTracking
+      ? await supabase.from("company_order_delivery_tracking").update(trackingFields).eq("id", selectedTracking.id).eq("company_id", membership.companyId)
+      : await supabase.from("company_order_delivery_tracking").insert({
+          ...trackingFields, company_id: membership.companyId, order_id: selectedOrder.id, created_by: user.id,
+        });
+    if (saveResult.error) setError(getArabicErrorMessage(saveResult.error));
     else {
       await recordAudit(membership.companyId, "تحديث بيانات متابعة التوصيل", "order", selectedOrder.id, { provider_type: providerType, provider_name: providerName.trim() || null, tracking_number: trackingNumber.trim() || null });
       setNotice("تم حفظ بيانات جهة التوصيل والمتابعة.");
@@ -263,7 +290,7 @@ function OrderTrackingPage() {
                   <input value={courierPhone} onChange={(event) => setCourierPhone(event.target.value)} maxLength={40} placeholder="هاتف المندوب" className="min-w-0 rounded-lg border bg-background px-3 py-2.5 text-sm" />
                 </div>
                 <div><label className="mb-1 block text-xs font-semibold">موعد التسليم المتوقع</label><input type="datetime-local" value={eta} onChange={(event) => setEta(event.target.value)} className="w-full rounded-lg border bg-background px-3 py-2.5 text-sm" /></div>
-                <div><label className="mb-1 block text-xs font-semibold">آخر موقع معروف / المنطقة</label><input value={locationText} onChange={(event) => setLocationText(event.target.value)} maxLength={500} placeholder="مثلاً: الكرادة - قرب..." className="w-full rounded-lg border bg-background px-3 py-2.5 text-sm" /></div>
+                <div><label className="mb-1 block text-xs font-semibold">آخر موقع معروف / المنطقة</label><input value={locationText} onChange={(event) => setLocationText(event.target.value)} maxLength={500} placeholder="مثلاً: الكرادة - قرب..." className="w-full rounded-lg border bg-background px-3 py-2.5 text-sm" /></div>\n                <button type="button" onClick={captureCurrentLocation} disabled={locationLoading} className="w-full rounded-lg border px-3 py-2 text-xs font-semibold text-primary disabled:opacity-50">{locationLoading ? "جارٍ تحديد الموقع..." : "التقاط موقع جهاز الموظف الآن"}</button>\n                <p className="text-[11px] text-muted-foreground">يُرسل موقع الجهاز عند الضغط والحفظ فقط، ولا يعمل كتتبع خلفي مستمر.</p>
                 <div className="grid grid-cols-2 gap-2">
                   <input type="number" step="any" min="-90" max="90" value={latitude} onChange={(event) => setLatitude(event.target.value)} placeholder="خط العرض Latitude" className="min-w-0 rounded-lg border bg-background px-3 py-2.5 text-sm" />
                   <input type="number" step="any" min="-180" max="180" value={longitude} onChange={(event) => setLongitude(event.target.value)} placeholder="خط الطول Longitude" className="min-w-0 rounded-lg border bg-background px-3 py-2.5 text-sm" />
