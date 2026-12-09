@@ -93,7 +93,7 @@ function Dashboard(){
    supabase.from("attendance_records").select("user_id,late_minutes,check_in_at").eq("company_id",companyId).eq("work_date",baghdadDate()),
    supabase.from("employee_compensation").select("user_id,late_grace_minutes").eq("company_id",companyId)
   ]);
-  const errors=[orderResult.error,taskResult.error,memberResult.error,scheduleResult.error,attendanceResult.error,compensationResult.error].filter(Boolean);
+  const errors=[orderResult.error,taskResult.error,memberResult.error,scheduleResult.error,attendanceResult.error,compensationResult.error].filter((error):error is NonNullable<typeof error>=>error!==null);
   const activeTasks=(taskResult.data??[]).filter(task=>task.status!=="cancelled");
   const completedTasks=activeTasks.filter(task=>task.status==="done").length;
   const taskProgress=activeTasks.length?Math.round(completedTasks/activeTasks.length*100):null;
