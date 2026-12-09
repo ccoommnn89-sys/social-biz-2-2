@@ -152,12 +152,41 @@ async function expectNoHorizontalOverflow(page: Page) {
 
 test("splash and login remain centered and usable across target viewport sizes", async ({ page }) => {
   mkdirSync("test-results/screenshots", { recursive: true });
-  await page.setViewportSize({ width: 390, height: 844 });
-  await page.goto("/");
-  await expect(page.locator('img[src="/madarik-logo.svg"]').first()).toBeVisible();
-  await page.screenshot({ path: "test-results/screenshots/splash-390x844.png" });
-  await expect(page.getByRole("heading", { name: "تسجيل الدخول" })).toBeVisible();
 
+  for (let index = 0; index < widths.length; index += 1) {
+    const width = widths[index];
+    const height = heights[index];
+    await page.setViewportSize({ width, height });
+    await page.goto("/");
+    const logo = page.locator('img[src="/madarik-logo.svg"]').first();
+    await expect(logo).toBeVisible();
+    await expectNoHorizontalOverflow(page);
+
+    const splashContent = page.locator("main > div.relative").first();
+    const contentBox = await splashContent.boundingBox();
+    const logoBox = await logo.locator("xpath=..").boundingBox();
+    expect(contentBox, "splash content should have a rendered box").not.toBeNull();
+    expect(logoBox, "logo frame should have a rendered box").not.toBeNull();
+    expect(Math.abs(contentBox!.x + contentBox!.width / 2 - width / 2)).toBeLessThanOrEqual(1);
+    expect(Math.abs(contentBox!.y + contentBox!.height / 2 - height / 2)).toBeLessThanOrEqual(2);
+    expect(logoBox!.x).toBeGreaterThanOrEqual(-1);
+    expect(logoBox!.x + logoBox!.width).toBeLessThanOrEqual(width + 1);
+
+    const initialLogoBox = logoBox!;
+    await page.waitForTimeout(120);
+    const animatedLogoBox = await logo.locator("xpath=..").boundingBox();
+    expect(animatedLogoBox).not.toBeNull();
+    expect(Math.abs(animatedLogoBox!.x - initialLogoBox.x)).toBeLessThanOrEqual(0.5);
+    expect(Math.abs(animatedLogoBox!.y - initialLogoBox.y)).toBeLessThanOrEqual(0.5);
+    expect(Math.abs(animatedLogoBox!.width - initialLogoBox.width)).toBeLessThanOrEqual(0.5);
+    expect(Math.abs(animatedLogoBox!.height - initialLogoBox.height)).toBeLessThanOrEqual(0.5);
+
+    if ([320, 390, 768, 1440].includes(width)) {
+      await page.screenshot({ path: `test-results/screenshots/splash-${width}x${height}.png` });
+    }
+  }
+
+  await expect(page.getByRole("heading", { name: "تسجيل الدخول" })).toBeVisible();
   for (let index = 0; index < widths.length; index += 1) {
     const width = widths[index];
     const height = heights[index];
@@ -170,6 +199,8 @@ test("splash and login remain centered and usable across target viewport sizes",
     expect(box, "login panel should have a rendered box").not.toBeNull();
     expect(box!.x).toBeGreaterThanOrEqual(-1);
     expect(box!.x + box!.width).toBeLessThanOrEqual(width + 1);
+    expect(box!.y).toBeGreaterThanOrEqual(-1);
+    expect(box!.y + box!.height).toBeLessThanOrEqual(height + 1);
 
     if ([320, 390, 768, 1440].includes(width)) {
       await page.screenshot({ path: `test-results/screenshots/login-${width}x${height}.png` });
