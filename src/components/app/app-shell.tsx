@@ -37,6 +37,7 @@ const groups: { label: string; items: NavEntry[] }[] = [
     { to: "/tasks", label: "إدارة المهام", icon: ClipboardList, moduleKey: "tasks" },
     { to: "/team-chat", label: "دردشة الفريق", icon: MessageCircle, moduleKey: "team_chat" },
     { to: "/notifications", label: "التنبيهات", icon: Bell },
+    { to: "/attendance", label: "الحضور والانصراف", icon: MapPinCheck },
     { to: "/employee-account", label: "كشف راتبي", icon: WalletCards, employeeAccountOnly: true },
   ]},
   { label: "إدارة النشاط والمحتوى", items: [
@@ -154,7 +155,7 @@ function Sidebar({ onNavigate, logoUrl, mobile = false, isPlatformAdmin = false 
       <ul className={mobile ? "grid grid-cols-2 gap-2" : "space-y-1"}>{g.items.map((it) => {
         const locked = it.managerOnly && role === "agent";
         return <li key={it.to}><Link to={it.to} onClick={onNavigate} activeOptions={{ exact: it.to === "/" }} className={mobile ? "group flex min-h-[4.5rem] items-center gap-3 rounded-2xl border border-sidebar-border/70 bg-background/65 px-3 py-3 text-sm font-semibold text-sidebar-foreground shadow-sm transition-all hover:border-sidebar-primary/35 hover:bg-sidebar-accent/70" : "group flex items-center gap-3 rounded-2xl px-3 py-3 text-sm font-semibold text-sidebar-foreground/90 transition-colors hover:bg-sidebar-accent"} activeProps={{ className: "bg-sidebar-accent font-extrabold text-sidebar-accent-foreground shadow-sm" }}>
-          <span className={mobile ? "grid size-10 shrink-0 place-items-center rounded-xl bg-sidebar-accent text-sidebar-primary transition-colors group-hover:bg-sidebar-primary group-hover:text-sidebar-primary-foreground" : "grid size-9 shrink-0 place-items-center rounded-xl bg-sidebar-accent/70 text-sidebar-primary transition-colors group-hover:bg-sidebar-primary group-hover:text-sidebar-primary-foreground"}><it.icon className={mobile ? "size-5 opacity-95 transition-transform group-hover:scale-110" : "size-[18px] opacity-90 transition-transform group-hover:scale-110"}/></span><span className="min-w-0 flex-1 truncate">{t(activityLabels[primaryCategory]?.[it.to] ?? it.label)}</span>{locked&&<span className="text-[10px] text-muted-foreground">للمدير</span>}
+          <span className={mobile ? "grid size-10 shrink-0 place-items-center rounded-xl bg-sidebar-accent text-sidebar-primary transition-colors group-hover:bg-sidebar-primary group-hover:text-sidebar-primary-foreground" : "grid size-9 shrink-0 place-items-center rounded-xl bg-sidebar-accent/70 text-sidebar-primary transition-colors group-hover:bg-sidebar-primary group-hover:text-sidebar-primary-foreground"}><it.icon className={mobile ? "size-5 opacity-95 transition-transform group-hover:scale-110" : "size-[18px] opacity-90 transition-transform group-hover:scale-110"}/></span><span className={`min-w-0 flex-1 text-right leading-snug whitespace-normal break-words ${mobile ? "text-[13px]" : "text-sm"}`}>{t(activityLabels[primaryCategory]?.[it.to] ?? it.label)}</span>{locked&&<span className="text-[10px] text-muted-foreground">للمدير</span>}
         </Link>{it.to === "/settings" && <div className="px-3 py-1"><LanguageSwitcher /></div>}</li>;
       })}</ul>
     </section>)}</nav>
