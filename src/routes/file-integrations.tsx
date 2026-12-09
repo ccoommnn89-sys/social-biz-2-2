@@ -11,8 +11,8 @@ export const Route = createFileRoute("/file-integrations")({
 
 function FileIntegrationsPage() {
   const { role } = useRole();
-  if (role !== "manager" && role !== "supervisor") {
-    return <Page><PageHeader title="ربط الملفات" subtitle="هذه الصفحة متاحة للمدير والمشرف فقط." /><Card><p className="text-sm text-muted-foreground">لا تملك صلاحية إدارة ربط الملفات.</p></Card></Page>;
+  if (role !== "manager") {
+    return <Page><PageHeader title="ربط الملفات" subtitle="هذه الصفحة متاحة للمدير فقط." /><Card><p className="text-sm text-muted-foreground">لا تملك صلاحية إدارة ربط الملفات.</p></Card></Page>;
   }
 
   return (
@@ -22,7 +22,7 @@ function FileIntegrationsPage() {
         <div className="flex items-start gap-3">
           <div className="grid size-11 shrink-0 place-items-center rounded-2xl bg-primary/10 text-primary"><ShieldCheck className="size-6" /></div>
           <div className="min-w-0">
-            <p className="font-bold">التحكم بيد المدير والمشرف</p>
+            <p className="font-bold">التحكم بيد المدير فقط</p>
             <p className="mt-1 text-sm leading-6 text-muted-foreground">إذا ما تريد تربط أي حساب، اترك الإعدادات مثل ما هي. الطلبات تبقى داخل مدارك، وما تنتقل إلى Excel إلا بعد تأكيد الموظف تسليم الطلب واستلام المبلغ.</p>
           </div>
         </div>
