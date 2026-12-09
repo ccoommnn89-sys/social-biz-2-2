@@ -23,6 +23,7 @@ type Conversation = { id: string; status: string; platform: string; last_message
 type LoyaltyAccount = { id: string; customer_id: string; points_balance: number; lifetime_points: number; tier: string; updated_at: string };
 type FinanceRow = { id: string; kind: string; amount: number; currency_code: string; category: string; description: string | null; transaction_date: string };
 type ProductStock = { id: string; name: string; stock_quantity: number; low_stock_threshold: number | null };
+type GrowthReadiness = { products: number | null; orders: number | null; orderItems: number | null; purchases: number | null; purchaseItems: number | null; inventoryMovements: number | null; returns: number | null; payments: number | null; refunds: number | null; finance: number | null; missingCosts: number | null };
 
 const money = (value: number, currency: string) => `${Number(value || 0).toLocaleString("en-US")} ${currency === "USD" ? "$" : "د.ع"}`;
 const tierName: Record<string, string> = { standard: "عادي", silver: "فضي", gold: "ذهبي", platinum: "بلاتيني" };
@@ -41,6 +42,7 @@ function CommandCenterPage() {
   const [loyalty, setLoyalty] = useState<LoyaltyAccount[]>([]);
   const [finance, setFinance] = useState<FinanceRow[]>([]);
   const [products, setProducts] = useState<ProductStock[]>([]);
+  const [growthReadiness, setGrowthReadiness] = useState<GrowthReadiness | null>(null);
   const [assistantQuestion, setAssistantQuestion] = useState("");
   const [assistantAnswer, setAssistantAnswer] = useState("");
   const [listening, setListening] = useState(false);
@@ -66,6 +68,7 @@ function CommandCenterPage() {
     setLoading(true);
     setError("");
     const companyId = membership.companyId;
+    setGrowthReadiness(null);
     const [memberRes, customerRes, orderRes, taskRes, attendanceRes, conversationRes, loyaltyRes, financeRes, productRes] = await Promise.all([
       supabase.from("company_members").select("user_id,role").eq("company_id", companyId),
       supabase.from("customers").select("id,full_name,phone").eq("company_id", companyId).order("created_at", { ascending: false }).limit(300),
@@ -92,6 +95,31 @@ function CommandCenterPage() {
     setLoyalty((loyaltyRes.data ?? []) as LoyaltyAccount[]);
     setFinance((financeRes.data ?? []) as FinanceRow[]);
     setProducts((productRes.data ?? []) as ProductStock[]);
+
+    if (manager) {
+      const countRequests = await Promise.all([
+        supabase.from("products").select("id", { count: "exact", head: true }).eq("company_id", companyId),
+        supabase.from("orders").select("id", { count: "exact", head: true }).eq("company_id", companyId),
+        supabase.from("order_items").select("id", { count: "exact", head: true }).eq("company_id", companyId),
+        supabase.from("company_purchase_receipts").select("id", { count: "exact", head: true }).eq("company_id", companyId),
+        supabase.from("company_purchase_items").select("id", { count: "exact", head: true }).eq("company_id", companyId),
+        supabase.from("inventory_movements").select("id", { count: "exact", head: true }).eq("company_id", companyId),
+        supabase.from("company_order_item_returns").select("id", { count: "exact", head: true }).eq("company_id", companyId),
+        supabase.from("company_order_payments").select("id", { count: "exact", head: true }).eq("company_id", companyId),
+        supabase.from("company_order_payment_refunds").select("id", { count: "exact", head: true }).eq("company_id", companyId),
+        supabase.from("company_financial_transactions").select("id", { count: "exact", head: true }).eq("company_id", companyId),
+        supabase.from("order_items").select("id", { count: "exact", head: true }).eq("company_id", companyId).is("unit_cost", null),
+      ]);
+      const countValue = (index: number) => countRequests[index].error ? null : (countRequests[index].count ?? 0);
+      setGrowthReadiness({
+        products: countValue(0), orders: countValue(1), orderItems: countValue(2),
+        purchases: countValue(3), purchaseItems: countValue(4), inventoryMovements: countValue(5),
+        returns: countValue(6), payments: countValue(7), refunds: countValue(8),
+        finance: countValue(9), missingCosts: countValue(10),
+      });
+    } else {
+      setGrowthReadiness(null);
+    }
     setLoading(false);
   }, [membership, manager]);
 
@@ -237,6 +265,43 @@ function CommandCenterPage() {
     </div>
     {error && <p role="alert" className="rounded-xl bg-destructive/10 p-3 text-sm text-destructive">{error}</p>}
     {notice && <p role="status" className="rounded-xl bg-success-soft p-3 text-sm text-success">{notice}</p>}
+
+    {manager && <Card>
+      <div className="flex flex-wrap items-start justify-between gap-3">
+        <div>
+          <p dir="ltr" className="text-xs font-extrabold tracking-[0.18em] text-primary">MADARIK GROWTH</p>
+          <SectionTitle title="مركز جاهزية بيانات النمو" hint="فحص مصادر البيانات قبل تفعيل تحليلات المبيعات والأرباح" />
+        </div>
+        <Pill tone={growthReadiness ? "info" : "warning"}>{growthReadiness ? "تم فحص المصادر" : "جارٍ فحص المصادر"}</Pill>
+      </div>
+      {!growthReadiness ? <p className="text-sm text-muted-foreground">جارٍ قراءة أعداد السجلات من قاعدة بيانات الشركة حسب صلاحيات المدير…</p> : <>
+        <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+          {[
+            { label: "المنتجات", value: growthReadiness.products },
+            { label: "الطلبات", value: growthReadiness.orders },
+            { label: "تفاصيل الطلبات", value: growthReadiness.orderItems },
+            { label: "سندات الشراء", value: growthReadiness.purchases },
+          ].map((item) => <div key={item.label} className="rounded-xl border bg-muted/20 p-3">
+            <p className="text-xs text-muted-foreground">{item.label}</p>
+            <p className="mt-1 text-2xl font-extrabold tabular-nums">{item.value === null ? "—" : item.value.toLocaleString("en-US")}</p>
+          </div>)}
+        </div>
+        <div className="mt-4 space-y-2">
+          {[
+            { label: "المبيعات وتفاصيلها", detail: `الطلبات: ${growthReadiness.orders ?? "غير متاح"} · تفاصيل الأصناف: ${growthReadiness.orderItems ?? "غير متاح"}`, ready: growthReadiness.orders !== null && growthReadiness.orderItems !== null && growthReadiness.orders > 0 && growthReadiness.orderItems > 0 },
+            { label: "المشتريات", detail: `السندات: ${growthReadiness.purchases ?? "غير متاح"} · تفاصيل الشراء: ${growthReadiness.purchaseItems ?? "غير متاح"}`, ready: growthReadiness.purchases !== null && growthReadiness.purchaseItems !== null && growthReadiness.purchases > 0 && growthReadiness.purchaseItems > 0 },
+            { label: "تتبع حركة المخزون", detail: `حركات مسجلة: ${growthReadiness.inventoryMovements ?? "غير متاح"}`, ready: growthReadiness.inventoryMovements !== null && growthReadiness.inventoryMovements > 0 },
+            { label: "تكلفة الأصناف المباعة", detail: growthReadiness.missingCosts === null ? "تعذر فحص تكلفة الأصناف" : growthReadiness.orderItems === 0 ? "لا توجد تفاصيل مبيعات لاختبار التكلفة" : growthReadiness.missingCosts === 0 ? "كل تفاصيل الطلبات تحتوي تكلفة محفوظة" : `تفاصيل بلا تكلفة محفوظة: ${growthReadiness.missingCosts}`, ready: growthReadiness.missingCosts === 0 && (growthReadiness.orderItems ?? 0) > 0 },
+            { label: "التحصيل والاسترجاع", detail: `دفعات: ${growthReadiness.payments ?? "غير متاح"} · استرجاعات: ${growthReadiness.refunds ?? "غير متاح"} · مرتجعات أصناف: ${growthReadiness.returns ?? "غير متاح"}`, ready: growthReadiness.payments !== null && growthReadiness.payments > 0 },
+            { label: "الحركات المالية", detail: `سجلات مالية: ${growthReadiness.finance ?? "غير متاح"}`, ready: growthReadiness.finance !== null && growthReadiness.finance > 0 },
+          ].map((item) => <div key={item.label} className="flex flex-col gap-2 rounded-xl border px-3 py-3 sm:flex-row sm:items-center sm:justify-between">
+            <div className="min-w-0"><p className="text-sm font-semibold">{item.label}</p><p className="mt-1 text-xs leading-5 text-muted-foreground">{item.detail}</p></div>
+            <Pill tone={item.ready ? "success" : "warning"}>{item.ready ? "بيانات موجودة" : "بيانات غير كافية"}</Pill>
+          </div>)}
+        </div>
+      </>}
+      <p className="mt-3 text-[11px] leading-5 text-muted-foreground">الأعداد دقيقة حسب السجلات التي تسمح صلاحيات المدير بقراءتها. وجود سجلات لا يعني اكتمالها المحاسبي؛ لا تُعرض أرباح أو توقعات حتى تتوفر بيانات كافية وتُراجع قواعد الحساب. هذا الفحص لا يغيّر أي طلب أو مخزون أو حركة مالية.</p>
+    </Card>}
     <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
       <Card><div className="flex items-center justify-between"><p className="text-xs text-muted-foreground">الطلبات المفتوحة</p><ShoppingCart className="size-4 text-muted-foreground"/></div><p className="mt-2 text-2xl font-bold">{activeOrders.length}</p><Link to="/orders" className="mt-2 inline-block text-xs font-semibold text-primary">إدارة الطلبات ←</Link></Card>
       <Card><div className="flex items-center justify-between"><p className="text-xs text-muted-foreground">رسائل تنتظر الرد</p><Inbox className="size-4 text-muted-foreground"/></div><p className="mt-2 text-2xl font-bold">{waitingConversations.length}</p><Link to="/inbox" className="mt-2 inline-block text-xs font-semibold text-primary">فتح الصندوق ←</Link></Card>
