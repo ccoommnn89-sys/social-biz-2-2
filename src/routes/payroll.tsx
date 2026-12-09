@@ -6,7 +6,7 @@ import { useRole } from "@/lib/role";
 import { getArabicErrorMessage } from "@/lib/error-messages";
 import { pageHead } from "@/lib/seo";
 import { supabase } from "@/lib/supabase";
-import { BadgeDollarSign, CalendarDays, Download, FileSpreadsheet, Search, ShieldCheck, UserRound, WalletCards } from "lucide-react";
+import { BadgeDollarSign, CalendarDays, FileSpreadsheet, Search, ShieldCheck, UserRound, WalletCards } from "lucide-react";
 
 type PayrollEmployee = {
   user_id: string; role: "agent" | "supervisor"; employee_type: "electronic" | "onsite";
@@ -71,7 +71,7 @@ function PayrollPage() {
       setError(getArabicErrorMessage(memberError || branchError, "تعذر تحميل قائمة الموظفين."));
       setLoading(false); return;
     }
-    const rows = memberRows ?? [];
+    const accessibleBranchIds = new Set((branchRows ?? []).map((branch) => branch.id));\n    const rows = (memberRows ?? []).filter((row) => accessibleBranchIds.has(row.branch_id));
     if (!rows.length) { setEmployees([]); setLoading(false); return; }
     const ids = rows.map((row) => row.user_id);
     const [{ data: profiles, error: profileError }, { data: hrRows, error: hrError }] = await Promise.all([
@@ -104,9 +104,9 @@ function PayrollPage() {
 
   async function loadLedger(employee: PayrollEmployee) {
     if (!membership) return;
-    setSelected(employee); setLedgerLoading(true); setError("");
+    setSelected(employee); setRecords([]); setLedgerLoading(true); setError("");
     const { data, error: loadError } = await supabase.from("employee_financial_records")
-      .select("id,record_type,title,amount,currency_code,period_month,paid_at,notes,created_at,settled_in_payroll_id,settled_at")
+      .select("id,record_type,title,amount,currency_code,period_month,paid_at,notes,created_at,settled_in_payroll_id,settled_at,deleted_at")
       .eq("company_id", membership.companyId).eq("employee_user_id", employee.user_id)
       .order("created_at", { ascending: false });
     if (loadError) setError(getArabicErrorMessage(loadError, "تعذر تحميل سجل الرواتب."));
