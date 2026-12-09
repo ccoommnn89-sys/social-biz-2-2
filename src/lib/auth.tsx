@@ -93,6 +93,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         }
       } finally {
         syncing = false;
+        if (active) setLoading(false);
       }
     };
 
