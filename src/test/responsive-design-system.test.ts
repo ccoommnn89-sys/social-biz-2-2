@@ -79,7 +79,7 @@ describe("MADARIK adaptive responsive design system", () => {
   it("guards content against horizontal overflow and keeps dialogs within the viewport", () => {
     expect(styles).toContain("overflow-x: clip");
     expect(styles).toContain("min-inline-size: 0");
-    expect(styles).toContain("max-inline-size: calc(100vw - 2 * var(--madarik-modal-gutter))");
+    expect(styles).toContain("max-inline-size: calc(100vw - var(--madarik-modal-gutter) - var(--madarik-modal-gutter))");
     expect(styles).toContain("repeat(auto-fit, minmax(min(100%, var(--madarik-grid-min)), 1fr))");
   });
 });
