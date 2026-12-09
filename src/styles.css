@@ -241,9 +241,22 @@
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { scroll-behavior: auto !important; animation-duration: 0.01ms !important; animation-iteration-count: 1 !important; transition-duration: 0.01ms !important; }
 }
-/* MADARIK global typography: clearer, stronger text throughout the app. */
+/* MADARIK refinement: balanced typography and quiet treatment for icon-only controls. */
 @layer base {
   body {
-    font-weight: 600;
+    font-weight: 500;
+  }
+}
+
+/* Icon buttons keep their original glyph, silhouette and semantic surface. */
+@layer utilities {
+  button:has(> svg:only-child),
+  button[aria-label] {
+    box-shadow: none !important;
+  }
+
+  button:has(> svg:only-child):hover:not(:disabled),
+  button[aria-label]:hover:not(:disabled) {
+    transform: none !important;
   }
 }
