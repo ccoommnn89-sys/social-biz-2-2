@@ -161,7 +161,7 @@ function Sidebar({ onNavigate, logoUrl, mobile = false, isPlatformAdmin = false 
     <div className="mt-auto pt-6">
       <div className="flex items-center justify-between rounded-2xl border border-sidebar-border bg-sidebar-accent/50 px-3 py-3">
         <span className="text-xs font-bold text-sidebar-foreground">الإصدار</span>
-        <span dir="ltr" className="rounded-full bg-primary/10 px-3 py-1.5 text-[11px] font-extrabold text-primary">V3.32</span>
+        <span dir="ltr" className="rounded-full bg-primary/10 px-3 py-1.5 text-[11px] font-extrabold text-primary">V3.33</span>
       </div>
     </div>
   </div>;
