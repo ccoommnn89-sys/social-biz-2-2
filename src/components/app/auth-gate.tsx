@@ -46,8 +46,8 @@ export function AuthGate({children}:{children:ReactNode}){
    if(event==="PASSWORD_RECOVERY"){setRecoveryMode(true);setError("");setNotice("");}
    if(event==="SIGNED_IN"&&session?.user?.id){
     const introKey=`madarik.intro.shown.${session.user.id}`;
-    if(!window.sessionStorage.getItem(introKey)){
-     window.sessionStorage.setItem(introKey,"1");setIntroStage(0);setIntroVisible(true);
+    if(!window.localStorage.getItem(introKey)){
+     window.localStorage.setItem(introKey,"1");setIntroStage(0);setIntroVisible(true);
     }
    }
   });
