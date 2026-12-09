@@ -244,7 +244,7 @@ function BottomNavigation({ path, onMenuClick }: { path: string; onMenuClick: ()
           return (
             <Link key={item.to} to={item.to} aria-current={item.active ? "page" : undefined}
               className={`relative flex min-h-[3.65rem] flex-col items-center justify-center gap-1 rounded-xl px-1 text-[11px] font-bold transition-colors duration-200 ${item.active ? "bg-primary/10 text-primary" : "text-muted-foreground hover:bg-muted/70"}`}>
-              <Icon className="size-[21px]" strokeWidth={item.active ? 2.4 : 1.9} />
+              <Icon className={`size-[21px] ${navIconColors[item.to] ?? "text-sidebar-primary"}`} strokeWidth={item.active ? 2.4 : 1.9} />
               <span>{item.label}</span>
               {item.active && <span aria-hidden="true" className="absolute inset-x-5 bottom-0 h-0.5 rounded-full bg-primary" />}
             </Link>
