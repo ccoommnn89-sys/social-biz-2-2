@@ -156,7 +156,7 @@ function Sidebar({ onNavigate, logoUrl, mobile = false }: { onNavigate?: () => v
     <div className="mt-auto pt-6">
       <div className="flex items-center justify-between rounded-2xl border border-sidebar-border bg-sidebar-accent/50 px-3 py-3">
         <span className="text-xs font-bold text-sidebar-foreground">الإصدار</span>
-        <span dir="ltr" className="rounded-full bg-primary/10 px-3 py-1.5 text-[11px] font-extrabold text-primary">V3.17</span>
+        <span dir="ltr" className="rounded-full bg-primary/10 px-3 py-1.5 text-[11px] font-extrabold text-primary">V3.18</span>
       </div>
     </div>
   </div>;
@@ -212,7 +212,7 @@ function BottomNavigation({ path, onMenuClick }: { path: string; onMenuClick: ()
   ] as const;
 
   return (
-    <nav aria-label="التنقل الرئيسي" className="fixed inset-x-2 bottom-[calc(env(safe-area-inset-bottom)+8.5px)] z-30 rounded-2xl border border-border bg-background/95 px-2 pt-2 pb-2 shadow-[0_-8px_24px_-18px_rgba(0,0,0,0.25)] backdrop-blur-lg lg:hidden">
+    <nav aria-label="التنقل الرئيسي" className="fixed inset-x-2 bottom-[calc(env(safe-area-inset-bottom)-10px)] z-30 rounded-2xl border border-border bg-background/95 px-2 pt-2 pb-2 shadow-[0_-8px_24px_-18px_rgba(0,0,0,0.25)] backdrop-blur-lg lg:hidden">
       <div className={`mx-auto grid max-w-xl ${role === "agent" || role === "supervisor" ? "grid-cols-8" : "grid-cols-7"} items-end gap-0.5`}>
         <button type="button" onClick={onMenuClick} aria-label="فتح القائمة" className="flex min-h-[3.5rem] flex-col items-center justify-center gap-1 rounded-xl text-xs font-bold text-muted-foreground transition-colors hover:text-primary">
           <Menu className="size-5" strokeWidth={2.2} />
