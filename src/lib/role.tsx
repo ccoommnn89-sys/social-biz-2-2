@@ -5,7 +5,7 @@ export type Role = "manager" | "supervisor" | "agent";
 export const roleLabels: Record<Role, string> = {
   manager: "مدير",
   supervisor: "مشرف",
-  agent: "موظف خدمة",
+  agent: "موظف حضوري",
 };
 const RoleContext = createContext<{ role: Role | null; setRole: (r: Role) => void }>({ role: null, setRole: () => {} });
 
