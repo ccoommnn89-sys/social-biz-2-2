@@ -143,6 +143,38 @@ function Sidebar({ onNavigate, logoUrl, mobile = false, isPlatformAdmin = false 
   const activeGroup = (entry: NavEntry) => entry.to === currentPath;
   const sectionIsActive = (section: typeof visibleGroups[number]) =>
     section.items.some((entry) => activeGroup(entry));
+  const navIconColors: Partial<Record<NavPath, string>> = {
+    "/": "text-sky-600 dark:text-sky-400",
+    "/inbox": "text-blue-600 dark:text-blue-400",
+    "/handoff": "text-violet-600 dark:text-violet-400",
+    "/tasks": "text-lime-700 dark:text-lime-400",
+    "/attendance": "text-orange-600 dark:text-orange-400",
+    "/notifications": "text-rose-600 dark:text-rose-400",
+    "/tickets": "text-red-600 dark:text-red-400",
+    "/subscription": "text-emerald-600 dark:text-emerald-400",
+    "/team-management": "text-amber-700 dark:text-amber-400",
+    "/team-chat": "text-cyan-600 dark:text-cyan-400",
+    "/leave": "text-teal-600 dark:text-teal-400",
+    "/shifts": "text-indigo-600 dark:text-indigo-400",
+    "/orders": "text-emerald-600 dark:text-emerald-400",
+    "/daily-orders": "text-teal-600 dark:text-teal-400",
+    "/order-tracking": "text-sky-600 dark:text-sky-400",
+    "/invoices": "text-cyan-700 dark:text-cyan-400",
+    "/sales": "text-pink-600 dark:text-pink-400",
+    "/customers": "text-blue-600 dark:text-blue-400",
+    "/knowledge": "text-violet-600 dark:text-violet-400",
+    "/content": "text-fuchsia-600 dark:text-fuchsia-400",
+    "/moderation": "text-rose-600 dark:text-rose-400",
+    "/reports": "text-indigo-600 dark:text-indigo-400",
+    "/business-tools": "text-pink-600 dark:text-pink-400",
+    "/settings": "text-slate-600 dark:text-slate-400",
+    "/integrations": "text-sky-700 dark:text-sky-400",
+    "/branches": "text-amber-700 dark:text-amber-400",
+    "/purchases": "text-yellow-700 dark:text-yellow-400",
+    "/command-center": "text-emerald-700 dark:text-emerald-400",
+    "/employee-account": "text-green-600 dark:text-green-400",
+    "/platform-admin": "text-purple-600 dark:text-purple-400",
+  };
   return <div className={`flex ${mobile ? "h-auto min-h-full flex-col overflow-visible rounded-none bg-sidebar px-4 pt-5 pb-[calc(env(safe-area-inset-bottom)+1.5rem)]" : "h-full min-h-0 flex-col overflow-y-auto overscroll-contain rounded-3xl bg-sidebar px-3 py-6"}`} style={mobile ? undefined : { WebkitOverflowScrolling: "touch" }}>
     <div className="flex items-center justify-between gap-2 px-2">
       <div className="flex min-w-0 items-center gap-3">
@@ -156,7 +188,7 @@ function Sidebar({ onNavigate, logoUrl, mobile = false, isPlatformAdmin = false 
       <ul className={mobile ? "grid grid-cols-2 gap-2" : "space-y-1"}>{g.items.map((it) => {
         const locked = it.managerOnly && role === "agent";
         return <li key={it.to}><Link to={it.to} onClick={onNavigate} activeOptions={{ exact: it.to === "/" }} className={mobile ? "group flex min-h-[4.5rem] items-center gap-3 rounded-2xl border border-sidebar-border/70 bg-background/65 px-3 py-3 text-sm font-semibold text-sidebar-foreground shadow-sm transition-all hover:border-sidebar-primary/35 hover:bg-sidebar-accent/70" : "group flex items-center gap-3 rounded-2xl px-3 py-3 text-sm font-semibold text-sidebar-foreground/90 transition-colors hover:bg-sidebar-accent"} activeProps={{ className: "bg-sidebar-accent font-extrabold text-sidebar-accent-foreground shadow-sm" }}>
-          <span className={mobile ? "grid size-10 shrink-0 place-items-center rounded-xl bg-sidebar-accent text-sidebar-primary transition-colors group-hover:bg-sidebar-primary group-hover:text-sidebar-primary-foreground" : "grid size-9 shrink-0 place-items-center rounded-xl bg-sidebar-accent/70 text-sidebar-primary transition-colors group-hover:bg-sidebar-primary group-hover:text-sidebar-primary-foreground"}><it.icon className={mobile ? "size-5 opacity-95 transition-transform group-hover:scale-110" : "size-[18px] opacity-90 transition-transform group-hover:scale-110"}/></span><span className={`min-w-0 flex-1 text-right leading-snug whitespace-normal break-words ${mobile ? "text-[13px]" : "text-sm"}`}>{t(activityLabels[primaryCategory]?.[it.to] ?? it.label)}</span>{locked&&<span className="text-[10px] text-muted-foreground">للمدير</span>}
+          <span className={mobile ? "grid size-10 shrink-0 place-items-center rounded-xl bg-sidebar-accent text-sidebar-primary transition-colors group-hover:bg-sidebar-primary group-hover:text-sidebar-primary-foreground" : "grid size-9 shrink-0 place-items-center rounded-xl bg-sidebar-accent/70 text-sidebar-primary transition-colors group-hover:bg-sidebar-primary group-hover:text-sidebar-primary-foreground"}><it.icon className={`${mobile ? "size-5 opacity-95 transition-transform group-hover:scale-110" : "size-[18px] opacity-90 transition-transform group-hover:scale-110"} ${navIconColors[it.to] ?? "text-sidebar-primary"}`}/></span><span className={`min-w-0 flex-1 text-right leading-snug whitespace-normal break-words ${mobile ? "text-[13px]" : "text-sm"}`}>{t(activityLabels[primaryCategory]?.[it.to] ?? it.label)}</span>{locked&&<span className="text-[10px] text-muted-foreground">للمدير</span>}
         </Link>{it.to === "/settings" && <div className="px-3 py-1"><LanguageSwitcher /></div>}</li>;
       })}</ul>
     </section>)}</nav>
@@ -212,7 +244,7 @@ function BottomNavigation({ path, onMenuClick }: { path: string; onMenuClick: ()
           return (
             <Link key={item.to} to={item.to} aria-current={item.active ? "page" : undefined}
               className={`relative flex min-h-[3.65rem] flex-col items-center justify-center gap-1 rounded-xl px-1 text-[11px] font-bold transition-colors duration-200 ${item.active ? "bg-primary/10 text-primary" : "text-muted-foreground hover:bg-muted/70"}`}>
-              <Icon className="size-[21px]" strokeWidth={item.active ? 2.4 : 1.9} />
+              <Icon className={`size-[21px] ${navIconColors[item.to] ?? "text-sidebar-primary"}`} strokeWidth={item.active ? 2.4 : 1.9} />
               <span>{item.label}</span>
               {item.active && <span aria-hidden="true" className="absolute inset-x-5 bottom-0 h-0.5 rounded-full bg-primary" />}
             </Link>
