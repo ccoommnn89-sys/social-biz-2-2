@@ -83,8 +83,6 @@ function Dashboard(){
   const companyId=membership.companyId;const {from,to}=baghdadDayRange();const weekday=baghdadWeekday();
   let ordersQuery=supabase.from("orders").select("id",{count:"exact",head:true}).eq("company_id",companyId).gte("created_at",from).lt("created_at",to);
   if(role==="agent")ordersQuery=ordersQuery.eq(membership.employeeType==="electronic"?"created_by":"assigned_to",user.id);
-  let tasksQuery=supabase.from("company_tasks").select("id,status,created_at,due_at,assigned_to").eq("company_id",companyId).or("and(created_at.gte."+from+",created_at.lt."+to+"),and(due_at.gte."+from+",due_at.lt."+to+")");
-  if(role==="agent")tasksQuery=tasksQuery.eq("assigned_to",user.id);
   let membersQuery=supabase.from("company_members").select("user_id,role").eq("company_id",companyId).in("role",["agent","supervisor"]);
   if(role!=="manager")membersQuery=membersQuery.eq("user_id",user.id);
   const [orderResult,memberResult,scheduleResult,attendanceResult,compensationResult,leaveResult]=await Promise.all([
@@ -97,7 +95,8 @@ function Dashboard(){
   const taskRows:{id:string;status:string;created_at:string;due_at:string|null;assigned_to:string|null}[]=[];
   let taskError:{message:string}|null=null;
   for(let offset=0;;offset+=500){
-   const pageQuery=tasksQuery.order("created_at",{ascending:false}).range(offset,offset+499);
+   let pageQuery=supabase.from("company_tasks").select("id,status,created_at,due_at,assigned_to").eq("company_id",companyId).or("and(created_at.gte."+from+",created_at.lt."+to+"),and(due_at.gte."+from+",due_at.lt."+to+")").order("created_at",{ascending:false}).range(offset,offset+499);
+   if(role==="agent")pageQuery=pageQuery.eq("assigned_to",user.id);
    const result=await pageQuery;
    if(result.error){taskError=result.error;break;}
    const page=(result.data??[]) as typeof taskRows;
