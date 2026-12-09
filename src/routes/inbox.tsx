@@ -2,7 +2,7 @@ import { createFileRoute } from "@tanstack/react-router";
 import { createPortal } from "react-dom";
 import { getArabicErrorMessage } from "@/lib/error-messages";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { ArrowRight, RefreshCw, Send, UserRound, Utensils, Plus, Minus, Search, ShoppingBasket, X, Paperclip, Mic, Square, FileText, LoaderCircle, Camera, ShoppingBag, ReceiptText, Ruler, Truck, Headset, ClipboardList, Phone, Video, MoreVertical, CheckCheck, Smile, Crown } from "lucide-react";
+import { ArrowRight, RefreshCw, Send, UserRound, Utensils, Plus, Minus, Search, ShoppingBasket, X, Paperclip, Mic, Square, FileText, LoaderCircle, Camera, ShoppingBag, ReceiptText, Ruler, Truck, Headset, ClipboardList, Phone, Video, MoreVertical, CheckCheck, Smile, Crown, ShoppingCart } from "lucide-react";
 import { Card, Page, PageHeader, PlatformBadge, Pill } from "@/components/app/ui";
 import { platformLabels, type Platform } from "@/lib/demo-data";
 import { useAuth } from "@/lib/auth";
@@ -100,6 +100,7 @@ function InboxContent() {
   const [salesCustomerPhone, setSalesCustomerPhone] = useState("");
   const [salesAddress, setSalesAddress] = useState("");
   const [salesBusy, setSalesBusy] = useState(false);
+  const [salesShippingOpen, setSalesShippingOpen] = useState(false);
 
 
   const loadConversations = useCallback(async () => {
@@ -676,13 +677,18 @@ function InboxContent() {
                   })}
                 </div>
                 {salesProducts.length===0 && <p className="text-center text-xs text-[#aebac1]">لا توجد منتجات فعالة في كتالوج الشركة. أضف المنتجات أولاً من قسم المنتجات.</p>}
-                {salesLines.length>0 && <div className="space-y-2 rounded-xl border border-[#3a4b54] p-3">
-                  <p className="flex items-center gap-2 text-sm font-bold"><ReceiptText className="size-4"/>ملخص الفاتورة</p>
-                  {salesLines.map((line)=><div key={line.product.id+":"+(line.variant?.id??"base")} className="flex items-center justify-between gap-2 text-xs"><div className="min-w-0 flex-1"><p className="truncate font-semibold">{line.product.name}{line.variant ? " — "+[line.variant.size_label,line.variant.color_label].filter(Boolean).join(" / ") : ""}</p><p className="text-[#aebac1]">{(line.unit_price*line.quantity).toLocaleString("en-US")} {line.product.currency_code}</p></div><div className="flex items-center gap-2"><button type="button" onClick={()=>setSalesLines((old)=>old.map((x)=>x===line?{...x,quantity:x.quantity-1}:x).filter((x)=>x.quantity>0))} className="grid size-7 place-items-center rounded-lg border border-[#40515a]">−</button><span>{line.quantity}</span><button type="button" onClick={()=>setSalesLines((old)=>old.map((x)=>x===line?{...x,quantity:x.quantity+1}:x))} className="grid size-7 place-items-center rounded-lg border border-[#40515a]">+</button></div></div>)}
-                  <div className="flex justify-between border-t border-[#40515a] pt-2 text-sm font-extrabold"><span>الإجمالي</span><span>{salesLines.reduce((sum,line)=>sum+line.unit_price*line.quantity,0).toLocaleString("en-US")} {salesLines[0].product.currency_code}</span></div>
-                  <input value={salesCustomerName} onChange={(e)=>setSalesCustomerName(e.target.value)} placeholder="اسم الزبون" className="w-full rounded-lg border border-[#40515a] bg-[#202c33] px-3 py-2 text-sm"/><input value={salesCustomerPhone} onChange={(e)=>setSalesCustomerPhone(e.target.value)} placeholder="رقم هاتف الزبون" inputMode="tel" className="w-full rounded-lg border border-[#40515a] bg-[#202c33] px-3 py-2 text-sm"/>{role==="agent" && <select value={salesAssignedTo} onChange={(e)=>setSalesAssignedTo(e.target.value)} className="w-full rounded-lg border border-[#40515a] bg-[#202c33] px-3 py-2 text-sm"><option value="">اختيار موظف حضوري للتجهيز/التوصيل</option>{salesAssignees.map((m)=><option key={m.user_id} value={m.user_id}>{m.display_name}</option>)}</select>}
-                  <div className="flex items-center gap-2"><Truck className="size-4 shrink-0"/><input value={salesAddress} onChange={(e)=>setSalesAddress(e.target.value)} placeholder="عنوان التوصيل (اختياري)" className="min-w-0 flex-1 rounded-lg border border-[#40515a] bg-[#202c33] px-3 py-2 text-sm"/></div>
-                  <button type="button" disabled={salesBusy} onClick={()=>void createOrderFromChat()} className="w-full rounded-xl bg-[#00a884] px-4 py-3 text-sm font-extrabold text-white disabled:opacity-50">{salesBusy?"جارٍ إنشاء الطلب وحفظ الفاتورة...":"تأكيد الطلب وإنشاء الفاتورة"}</button>
+                {salesLines.length>0 && <div className="space-y-3 rounded-[18px] border border-[#343a40] bg-[#202124] p-3 shadow-lg">
+                  <p className="flex items-center gap-2 text-[17px] font-extrabold text-white"><ReceiptText className="size-5"/>تفاصيل الطلب</p>
+                  <div className="space-y-2">
+                    {salesLines.map((line)=><div key={line.product.id+":"+(line.variant?.id??"base")} className="flex items-center justify-between gap-2 border-b border-white/10 pb-2 text-[13px] text-white"><div className="min-w-0 flex-1"><p className="truncate font-bold">{line.product.name}{line.variant ? " ("+[line.variant.size_label,line.variant.color_label].filter(Boolean).join(" - ")+")" : ""}</p><p className="mt-0.5 text-[#b9c0c5]">{(line.unit_price*line.quantity).toLocaleString("en-US")} {line.product.currency_code}</p></div><div className="flex items-center gap-2"><button type="button" onClick={()=>setSalesLines(old=>old.map(x=>x===line?{...x,quantity:x.quantity-1}:x).filter(x=>x.quantity>0))} className="grid size-8 place-items-center rounded-lg bg-[#1769cf] text-white">−</button><span className="w-4 text-center font-bold">{line.quantity}</span><button type="button" onClick={()=>setSalesLines(old=>old.map(x=>x===line?{...x,quantity:x.quantity+1}:x))} className="grid size-8 place-items-center rounded-lg bg-[#1769cf] text-white">+</button></div></div>)}
+                  </div>
+                  <div className="rounded-xl bg-gradient-to-r from-[#087e50] to-[#11945e] px-3 py-3 text-center text-[17px] font-extrabold text-white">🛍️ الإجمالي: {salesLines.reduce((sum,line)=>sum+line.unit_price*line.quantity,0).toLocaleString("en-US")} {salesLines[0].product.currency_code}</div>
+                  <input value={salesCustomerName} onChange={(e)=>setSalesCustomerName(e.target.value)} placeholder="اسم الزبون" className="w-full rounded-xl border border-[#48515a] bg-[#292d31] px-3 py-2.5 text-sm text-white placeholder:text-[#b0b7bd]"/><input value={salesCustomerPhone} onChange={(e)=>setSalesCustomerPhone(e.target.value)} placeholder="رقم هاتف الزبون" inputMode="tel" className="w-full rounded-xl border border-[#48515a] bg-[#292d31] px-3 py-2.5 text-sm text-white placeholder:text-[#b0b7bd]"/>{role==="agent" && <select value={salesAssignedTo} onChange={(e)=>setSalesAssignedTo(e.target.value)} className="w-full rounded-xl border border-[#48515a] bg-[#292d31] px-3 py-2.5 text-sm text-white"><option value="">اختيار موظف حضوري للتجهيز/التوصيل</option>{salesAssignees.map((m)=><option key={m.user_id} value={m.user_id}>{m.display_name}</option>)}</select>}
+                  {salesShippingOpen&&<div className="flex items-center gap-2"><Truck className="size-5 shrink-0 text-[#60a5fa]"/><input value={salesAddress} onChange={(e)=>setSalesAddress(e.target.value)} placeholder="عنوان التوصيل" className="min-w-0 flex-1 rounded-xl border border-[#48515a] bg-[#292d31] px-3 py-2.5 text-sm text-white placeholder:text-[#b0b7bd]"/></div>}
+                  <div className="grid grid-cols-2 gap-2">
+                    <button type="button" onClick={()=>setSalesShippingOpen(open=>!open)} className="flex items-center justify-center gap-1.5 rounded-xl bg-[#1769cf] px-2 py-3 text-[12px] font-bold text-white"><Truck className="size-4"/>معلومات التوصيل</button>
+                    <button type="button" disabled={salesBusy} onClick={()=>void createOrderFromChat()} className="flex items-center justify-center gap-1.5 rounded-xl bg-[#6425a5] px-2 py-3 text-[12px] font-bold text-white disabled:opacity-50"><CheckCheck className="size-4"/>{salesBusy?"جارٍ الإتمام...":"إتمام الطلب"}</button>
+                  </div>
                 </div>}
               </div>}
             </div>}
