@@ -1,4 +1,5 @@
 import { createFileRoute,Link } from "@tanstack/react-router";
+import { Command, CommandEmpty, CommandGroup, CommandInput, CommandItem, CommandList } from "@/components/ui/command";
 import { getArabicErrorMessage } from "@/lib/error-messages";
 import { useCallback,useEffect,useState } from "react";
 import { Card,Page,PageHeader,PlatformBadge,Pill,SectionTitle,Stat } from "@/components/app/ui";
@@ -15,6 +16,35 @@ type AttendanceRow={user_id:string;check_in_at:string;check_out_at:string|null};
 type TeamAttendance={user_id:string;display_name:string;check_in_at:string|null;check_out_at:string|null};
 const tone={ai:"primary",human:"success",waiting:"warning",closed:"muted"} as const;
 const labels={ai:"المساعد الذكي",human:"موظف بشري",waiting:"بانتظار موظف",closed:"مغلقة"};
+const quickCommands = [
+ {to:"/inbox",label:"صندوق الرسائل",hint:"المحادثات والرسائل الواردة",keywords:["رسائل","محادثات","انستغرام","فيسبوك","واتساب"],moduleKey:"inbox",agentAllowed:true},
+ {to:"/handoff",label:"طلبات التحويل",hint:"المحادثات المحوّلة للمراجعة",keywords:["تحويل","مساعد ذكي","موظف"],moduleKey:"inbox",agentAllowed:true},
+ {to:"/tasks",label:"المهام",hint:"متابعة المهام المسندة",keywords:["مهامي","واجبات","عمل"],moduleKey:"tasks",agentAllowed:true},
+ {to:"/attendance",label:"الحضور والانصراف",hint:"متابعة الدوام",keywords:["دوام","بصمة","حضور","انصراف"],agentAllowed:true},
+ {to:"/notifications",label:"التنبيهات",hint:"الإشعارات والمتابعات",keywords:["إشعارات","تنبيه"],agentAllowed:true},
+ {to:"/tickets",label:"الشكاوى والتذاكر",hint:"متابعة الشكاوى",keywords:["شكوى","تذكرة","دعم"],agentAllowed:true},
+ {to:"/subscription",label:"اشتراك الشركة",hint:"الباقة والاشتراك",keywords:["اشتراك","باقة"],agentAllowed:true},
+ {to:"/team-management",label:"إدارة الموظفين",hint:"إضافة وإدارة الفريق",keywords:["موظفين","فريق","عاملين"],agentAllowed:true},
+ {to:"/team-chat",label:"دردشة الفريق",hint:"المحادثات الداخلية",keywords:["دردشة","فريق","محادثة"],moduleKey:"team_chat",agentAllowed:true},
+ {to:"/leave",label:"طلبات الإجازة",hint:"متابعة الإجازات",keywords:["إجازة","عطلة"],agentAllowed:true},
+ {to:"/shifts",label:"الورديات",hint:"تنظيم أوقات العمل",keywords:["شفت","مناوبة","ورديات"],agentAllowed:true},
+ {to:"/orders",label:"الطلبات",hint:"إدارة ومتابعة الطلبات",keywords:["طلب","طلبات","مبيعات"],moduleKey:"orders",agentAllowed:true},
+ {to:"/daily-orders",label:"طلبات اليوم",hint:"متابعة الطلبات اليومية",keywords:["اليوم","طلبات"],moduleKey:"orders",agentAllowed:true},
+ {to:"/order-tracking",label:"متابعة استفسارات الزبائن",hint:"متابعة استفسارات الطلبات",keywords:["استفسارات","تتبع","متابعة"],moduleKey:"orders",agentAllowed:true},
+ {to:"/invoices",label:"الفواتير",hint:"فواتير الطلبات",keywords:["فاتورة","فواتير"],moduleKey:"orders",agentAllowed:true},
+ {to:"/sales",label:"مسار المبيعات",hint:"متابعة فرص البيع",keywords:["بيع","مبيعات"],moduleKey:"sales",agentAllowed:true},
+ {to:"/customers",label:"إدارة الزبائن",hint:"ملفات العملاء",keywords:["عميل","زبون","عملاء"],moduleKey:"customers",agentAllowed:false},
+ {to:"/knowledge",label:"المنتجات والأسعار",hint:"قاعدة المنتجات والخدمات",keywords:["منتجات","أسعار","خدمات"],moduleKey:"products",agentAllowed:false},
+ {to:"/content",label:"المحتوى والجدولة",hint:"إدارة المنشورات ومواعيدها",keywords:["منشورات","جدولة","محتوى"],moduleKey:"content",agentAllowed:false},
+ {to:"/moderation",label:"مراجعة التعليقات",hint:"مراجعة التعليقات",keywords:["تعليقات","مراجعة"],moduleKey:"content",agentAllowed:false},
+ {to:"/reports",label:"التقارير",hint:"نتائج وتحليلات العمل",keywords:["تقرير","تحليل","أداء"],moduleKey:"reports",agentAllowed:false},
+ {to:"/business-tools",label:"أدوات الأعمال",hint:"أدوات إدارة نشاط الشركة",keywords:["أعمال","نشاط","حملات"],agentAllowed:false},
+ {to:"/settings",label:"الإعدادات",hint:"إعدادات النظام",keywords:["ضبط","تفضيلات"],agentAllowed:false},
+ {to:"/integrations",label:"ربط المنصات",hint:"ربط حسابات التواصل",keywords:["انستغرام","فيسبوك","واتساب","تيك توك","ربط"],moduleKey:"social",managerOnly:true,agentAllowed:false},
+ {to:"/branches",label:"الفروع",hint:"إدارة فروع الشركة",keywords:["فرع","فروع"],managerOnly:true,agentAllowed:false},
+ {to:"/purchases",label:"المشتريات والمخزون",hint:"الكميات والتوريد",keywords:["مخزون","شراء","مشتريات"],managerOnly:true,agentAllowed:false},
+ {to:"/command-center",label:"ذكاء مدارك",hint:"مركز السيطرة",keywords:["ذكاء","سيطرة","تحكم"],moduleKey:"dashboard",managerOnly:true,agentAllowed:false}
+] as const;
 const baghdadDate=()=>new Intl.DateTimeFormat("en-CA",{timeZone:"Asia/Baghdad",year:"numeric",month:"2-digit",day:"2-digit"}).format(new Date());
 const baghdadDayRange=()=>{
  const [year,month,day]=baghdadDate().split("-").map(Number);
@@ -47,6 +77,7 @@ function MetricCircle({label,value,progress,note,icon:Icon,to}:MetricCircleProps
 }
 function Dashboard(){
  const {role}=useRole();const {membership,user}=useAuth();
+ const [commandQuery,setCommandQuery]=useState("");
  const [items,setItems]=useState<Conversation[]>([]);const [activityRows,setActivityRows]=useState<Conversation[]>([]);const [counts,setCounts]=useState({open:0,ai:0,waiting:0,closed:0});const [loading,setLoading]=useState(true);const [error,setError]=useState("");
  const [teamAttendance,setTeamAttendance]=useState<TeamAttendance[]>([]);const [attendanceLoading,setAttendanceLoading]=useState(false);const [attendanceError,setAttendanceError]=useState("");const [enabledModules,setEnabledModules]=useState<string[]|null>(null);
  const [metrics,setMetrics]=useState<{tasks:number|null;attendance:number|null;orders:number|null;messages:number|null;tasksNote:string;attendanceNote:string}>({tasks:null,attendance:null,orders:null,messages:null,tasksNote:"جارٍ التحميل...",attendanceNote:"جارٍ التحميل..."});
@@ -163,8 +194,36 @@ function Dashboard(){
   return {key,label:new Intl.DateTimeFormat("ar-IQ",{timeZone:"Asia/Baghdad",weekday:"short"}).format(date),count};
  });
  const activityMax=Math.max(1,...activityDays.map(day=>day.count));
+ const visibleQuickCommands=role?quickCommands.filter(item=>
+  (!item.managerOnly||role==="manager")&&
+  (role!=="agent"||item.agentAllowed)&&
+  (!item.moduleKey||(enabledModules!==null&&enabledModules.includes(item.moduleKey)))
+ ):[];
  return <Page>
   <PageHeader title="لوحة التحكم 👋" subtitle={`أنت تتصفح كـ ${roleLabels[role]} · ${membership?.companyName??""}`}/>
+  <section aria-label="شريط الأوامر السريع" className="space-y-1.5">
+   <Command dir="rtl" className="overflow-hidden rounded-2xl border border-border/70 bg-card shadow-card">
+    <CommandInput
+     value={commandQuery}
+     onValueChange={setCommandQuery}
+     placeholder="ابحث عن صفحة أو وظيفة داخل مدارك..."
+     aria-label="البحث السريع عن صفحات ووظائف مدارك"
+     className="h-12 text-sm"
+    />
+    {commandQuery.trim()&&<CommandList className="max-h-64 border-t border-border/70 px-2 py-1">
+     <CommandEmpty>ما لقينا نتيجة مطابقة. جرّب كلمة ثانية.</CommandEmpty>
+     <CommandGroup heading="الوصول السريع">
+      {visibleQuickCommands.map(item=><CommandItem key={item.to} value={item.label} keywords={[...item.keywords]} asChild>
+       <Link to={item.to} onClick={()=>setCommandQuery("")} className="flex w-full items-center justify-between gap-3 py-2.5 text-right">
+        <span className="min-w-0"><span className="block text-sm font-semibold">{item.label}</span><span className="mt-0.5 block text-[11px] text-muted-foreground">{item.hint}</span></span>
+        <span className="shrink-0 text-xs text-muted-foreground">فتح</span>
+       </Link>
+      </CommandItem>)}
+     </CommandGroup>
+    </CommandList>}
+   </Command>
+   <p className="px-1 text-[10px] text-muted-foreground">اكتب اسم القسم أو كلمة تدل على الوظيفة، واختر النتيجة للانتقال مباشرة.</p>
+  </section>
   <div className="mb-1 flex flex-wrap items-center gap-2 text-[11px] text-muted-foreground"><span className="inline-flex items-center gap-1.5 rounded-full border border-primary/15 bg-primary/5 px-3 py-1.5 font-semibold text-primary"><span className="size-1.5 rounded-full bg-primary"/> مساحة العمل نشطة</span><span>ملخص مباشر لعمليات الشركة</span></div>
   <section className="space-y-3">
    <div className="flex flex-wrap items-end justify-between gap-2"><SectionTitle title="مؤشرات العمل اليوم" hint={baghdadDate()}/><span className="text-[10px] text-muted-foreground">تتحدث من بيانات الشركة الفعلية</span></div>
