@@ -49,12 +49,12 @@ export function SubscriptionGate({ children }: { children: ReactNode }) {
 
   if (pathname === "/subscription" || pathname === "/platform-admin") return <>{children}</>;
   if (state === "checking") {
-    return <div className="grid min-h-screen place-items-center text-sm text-muted-foreground">جارٍ التحقق من الاشتراك...</div>;
+    return <div className="grid min-h-[100dvh] place-items-center px-4 pt-[calc(env(safe-area-inset-top)+0.75rem)] pb-[calc(env(safe-area-inset-bottom)+0.75rem)] text-sm text-muted-foreground">جارٍ التحقق من الاشتراك...</div>;
   }
   if (state === "blocked") {
     return (
-      <main dir="rtl" className="grid min-h-screen place-items-center bg-background px-4 py-10">
-        <section className="w-full max-w-md rounded-3xl border bg-card p-6 text-center shadow-card">
+      <main dir="rtl" className="grid min-h-[100dvh] place-items-center bg-background px-4 pt-[calc(env(safe-area-inset-top)+1rem)] pb-[calc(env(safe-area-inset-bottom)+1rem)]">
+        <section className="w-full max-w-md max-h-[calc(100dvh-env(safe-area-inset-top)-env(safe-area-inset-bottom)-2rem)] overflow-y-auto overscroll-contain rounded-3xl border bg-card p-6 text-center shadow-card">
           <div className="mx-auto grid size-14 place-items-center rounded-2xl bg-warning-soft text-2xl">⌛</div>
           <h1 className="mt-4 text-xl font-bold">انتهت الفترة التجريبية أو الاشتراك</h1>
           <p className="mt-2 text-sm leading-7 text-muted-foreground">مساحة الشركة متوقفة مؤقتاً. افتح صفحة الاشتراك لمعرفة الحالة وإرسال طلب التجديد. لن يتم خصم أي مبلغ تلقائياً.</p>
