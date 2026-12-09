@@ -226,7 +226,7 @@ test("inbox list, conversation, composer and scrolling fit target widths and sho
   }
 
   await page.getByRole("link", { name: /صندوق الرسائل/ }).first().click();
-  await expect(page.getByRole("heading", { name: "المحادثات" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "المحادثات", exact: true })).toBeVisible();
   await page.screenshot({ path: "test-results/screenshots/inbox-list-390x844.png" });
 
   const conversationRow = page.locator("button").filter({ hasText: "اسم عميل طويل جداً" }).first();
@@ -300,6 +300,6 @@ test("inbox list, conversation, composer and scrolling fit target widths and sho
   await page.goBack();
   await expect(page.getByRole("heading", { name: /لوحة التحكم/ })).toBeVisible();
   await page.goForward();
-  await expect(page.getByRole("heading", { name: "المحادثات" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "المحادثات", exact: true })).toBeVisible();
   await expect(conversationRow).toBeVisible();
 });
