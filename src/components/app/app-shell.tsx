@@ -176,7 +176,7 @@ function RoleSwitcher() {
   if (!role) return null;
   return <div className="flex items-center gap-2">
     {workspaces.length > 1 ? <select aria-label={t("تبديل الشركة")} value={membership?.companyId ?? ""} onChange={(e) => switchWorkspace(e.target.value)} className="max-w-36 rounded-xl bg-secondary px-2 py-2 text-xs font-semibold text-secondary-foreground">{workspaces.map((item) => <option key={item.companyId} value={item.companyId}>{item.companyName}</option>)}</select> : <span className="hidden max-w-36 truncate rounded-xl bg-secondary px-3 py-2 text-xs font-semibold text-secondary-foreground sm:inline">{membership?.companyName ?? ""}</span>}
-    <span className="rounded-xl bg-secondary px-3 py-2 text-xs font-semibold text-secondary-foreground">{t(roleLabels[role])}</span>
+    <span className="rounded-xl bg-secondary px-3 py-2 text-xs font-semibold text-secondary-foreground">{t(role === "agent" ? membership?.employeeType === "electronic" ? "موظف أونلاين" : "موظف حضوري" : roleLabels[role])}</span>
     <button onClick={() => void signOut()} className="rounded-xl border px-3 py-2 text-xs font-semibold hover:bg-muted">{t("خروج")}</button>
   </div>;
 }
