@@ -2,14 +2,14 @@ import { Link, useRouterState } from "@tanstack/react-router";
 import { useEffect, useState, type ReactNode } from "react";
 import {
   LayoutDashboard, Inbox, Bot, CalendarClock, ShieldCheck, MessageSquareWarning, Building2, Users, UserPlus, ShoppingCart, ClipboardList, Printer, Bell, FileText, MapPinCheck, MessageCircle, Activity, GitBranch,
-  BookOpen, BarChart3, Settings, Plug, CreditCard, Menu, X, Home, Ticket, Package, PackageCheck, FolderSync, UserRound, WalletCards, ArrowRight,
+  BookOpen, BarChart3, Settings, Plug, CreditCard, Menu, X, Home, Ticket, Package, PackageCheck, FolderSync, UserRound, WalletCards, ArrowRight, Banknote,
 } from "lucide-react";
 import { roleLabels, useRole } from "@/lib/role";
 import { useAuth } from "@/lib/auth";
 import { supabase } from "@/lib/supabase";
 import { LanguageSwitcher, useLanguage } from "@/lib/i18n";
 
-type NavPath = "/employee-account" | "/branches" | "/team-management" | "/" | "/customers" | "/sales" | "/orders" | "/daily-orders" | "/invoices" | "/tasks" | "/notifications" | "/tickets" | "/content" | "/inbox" | "/handoff" | "/shifts" | "/attendance" | "/audit" | "/moderation" | "/companies" | "/employees" | "/team-chat" | "/command-center" | "/business-tools" | "/knowledge" | "/reports" | "/integrations" | "/settings" | "/leave" | "/subscription" | "/platform-admin" | "/debts" | "/purchases" | "/order-tracking" | "/file-integrations";
+type NavPath = "/employee-account" | "/branches" | "/team-management" | "/" | "/customers" | "/sales" | "/orders" | "/daily-orders" | "/invoices" | "/tasks" | "/notifications" | "/tickets" | "/content" | "/inbox" | "/handoff" | "/shifts" | "/attendance" | "/audit" | "/moderation" | "/companies" | "/employees" | "/team-chat" | "/command-center" | "/business-tools" | "/knowledge" | "/reports" | "/integrations" | "/settings" | "/leave" | "/subscription" | "/platform-admin" | "/debts" | "/purchases" | "/order-tracking" | "/file-integrations" | "/payroll";
 
 type NavItem = { to: NavPath; label: string; icon: typeof Inbox; managerOnly?: boolean; managerOrSupervisorOnly?: boolean; platformAdminOnly?: boolean; employeeAccountOnly?: boolean; moduleKey?: string };
 type NavEntry = NavItem;
@@ -43,6 +43,7 @@ type NavEntry = NavItem;
     "/purchases": "text-yellow-700 dark:text-yellow-400",
     "/command-center": "text-emerald-700 dark:text-emerald-400",
     "/employee-account": "text-green-600 dark:text-green-400",
+    "/payroll": "text-emerald-700 dark:text-emerald-400",
     "/platform-admin": "text-purple-600 dark:text-purple-400",
   };
 const groups: { label: string; items: NavEntry[] }[] = [
@@ -64,7 +65,8 @@ const groups: { label: string; items: NavEntry[] }[] = [
   ]},
   { label: "إدارة الفريق والعمل اليومي", items: [
     { to: "/team-management", label: "إضافة وإدارة الموظفين", icon: Users },
-    { to: "/employees", label: "الرواتب", icon: WalletCards, managerOnly: true },
+    { to: "/employees", label: "ملفات الموظفين", icon: Users, managerOnly: true },
+    { to: "/payroll", label: "إدارة الرواتب", icon: Banknote, managerOnly: true },
     { to: "/branches", label: "فروع الشركة", icon: GitBranch, managerOnly: true },
     { to: "/tasks", label: "إدارة المهام", icon: ClipboardList, moduleKey: "tasks" },
     { to: "/team-chat", label: "دردشة الفريق", icon: MessageCircle, moduleKey: "team_chat" },
@@ -195,7 +197,7 @@ function Sidebar({ onNavigate, logoUrl, mobile = false, isPlatformAdmin = false 
     <div className="mt-auto pt-6">
       <div className="flex items-center justify-between rounded-2xl border border-sidebar-border bg-sidebar-accent/50 px-3 py-3">
         <span className="text-xs font-bold text-sidebar-foreground">الإصدار</span>
-        <span dir="ltr" className="rounded-full bg-primary/10 px-3 py-1.5 text-[11px] font-extrabold text-primary">V3.33</span>
+        <span dir="ltr" className="rounded-full bg-primary/10 px-3 py-1.5 text-[11px] font-extrabold text-primary">V3.34</span>
       </div>
     </div>
   </div>;
