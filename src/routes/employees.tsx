@@ -223,7 +223,7 @@ export function AddEmployeePage() {
     setFinanceRecords((records??[]) as FinanceRecord[]);setFinanceLoans((loans??[]) as LoanRequest[]);setFinanceAttendance((attendanceRows??[]) as PayrollAttendance[]);
   }
 
-  const financeMonth = financePeriod.slice(0,7);
+  const financePeriod = today.slice(0,7) + "-01";\n  const financeMonth = financePeriod.slice(0,7);
   const monthAttendance = financeAttendance.filter((r) => r.work_date.startsWith(financeMonth));
   const attendancePayroll = monthAttendance.reduce((sum,r)=>sum+(r.check_out_at && r.earned_amount != null ? Number(r.earned_amount) : 0),0);
   const attendanceDeductions = monthAttendance.reduce((sum,r)=>sum+Number(r.late_deduction_amount||0),0);
