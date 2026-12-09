@@ -42,17 +42,16 @@ export function AuthGate({children}:{children:ReactNode}){
  const [recoveryMode,setRecoveryMode]=useState(()=>typeof window!=="undefined"&&window.location.hash.includes("type=recovery"));
  const [newPassword,setNewPassword]=useState("");const [confirmNewPassword,setConfirmNewPassword]=useState("");
  useEffect(()=>{
-  const {data:{subscription}}=supabase.auth.onAuthStateChange((event,session)=>{
+  const {data:{subscription}}=supabase.auth.onAuthStateChange((event)=>{
    if(event==="PASSWORD_RECOVERY"){setRecoveryMode(true);setError("");setNotice("");}
-   if(event==="SIGNED_IN"&&session?.user?.id){
-    const introKey=`madarik.intro.shown.${session.user.id}`;
-    if(!window.localStorage.getItem(introKey)){
-     window.localStorage.setItem(introKey,"1");setIntroStage(0);setIntroVisible(true);
-    }
-   }
   });
   return ()=>subscription.unsubscribe();
  },[]);
+ useEffect(()=>{
+  if(loading||!user||!membership||recoveryMode)return;
+  setIntroStage(0);
+  setIntroVisible(true);
+ },[loading,user?.id,membership?.companyId,recoveryMode]);
  useEffect(()=>{
   if(!introVisible||!user||!membership)return;
   const timers=[
