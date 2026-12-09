@@ -1,4 +1,4 @@
-import { Link, useNavigate, useRouterState } from "@tanstack/react-router";
+import { Link, useRouterState } from "@tanstack/react-router";
 import { useEffect, useState, type ReactNode } from "react";
 import {
   LayoutDashboard, Inbox, Bot, CalendarClock, ShieldCheck, MessageSquareWarning, Building2, Users, UserPlus, ShoppingCart, ClipboardList, Printer, Bell, FileText, MapPinCheck, MessageCircle, Activity, GitBranch,
@@ -257,10 +257,9 @@ export function AppShell({ children }: { children: ReactNode }) {
     return () => window.removeEventListener("socialbiz-appearance-change", loadAppearance);
   }, [user?.id]);
   const path = useRouterState({ select: (s) => s.location.pathname });
-  const navigate = useNavigate();
   const handleBack = () => {
     if (window.history.length > 1) window.history.back();
-    else void navigate({ to: "/" });
+    else window.location.assign("/");
   };
   useEffect(() => setOpen(false), [path]);
   if (!role && !isPlatformAdmin) return null;
