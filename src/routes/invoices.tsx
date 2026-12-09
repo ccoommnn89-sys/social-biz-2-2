@@ -130,7 +130,7 @@ function InvoicesPage() {
       <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
         <SectionTitle title="سجل الفواتير" hint={loading ? "جارٍ التحديث..." : visibleOrders.length + " فاتورة"} />
         <button type="button" onClick={() => void load()} disabled={loading} className="inline-flex items-center gap-2 rounded-xl border px-3 py-2 text-sm font-bold disabled:opacity-50">
-          <RefreshCw className={"size-4 " + (loading ? "animate-spin" : "")} /> تحديث
+          <RefreshCw className={"size-4 text-sky-500 " + (loading ? "animate-spin" : "")} /> تحديث
         </button>
       </div>
       <div className="relative mb-3">
@@ -142,7 +142,7 @@ function InvoicesPage() {
       {loading && <Card><p className="py-5 text-center text-sm text-muted-foreground">جارٍ تحميل الفواتير...</p></Card>}
       {!loading && !error && visibleOrders.length === 0 && <Card>
         <div className="flex flex-col items-center py-8 text-center">
-          <FileText className="size-9 text-muted-foreground" />
+          <FileText className="size-9 text-sky-500" />
           <p className="mt-3 font-bold">{orders.length ? "ما لقينا فاتورة تطابق البحث" : "ماكو فواتير محفوظة حالياً"}</p>
           <p className="mt-1 text-xs text-muted-foreground">الفاتورة تظهر هنا بعد إنشاء الطلب وحفظ نص الفاتورة بنجاح.</p>
         </div>
@@ -170,8 +170,8 @@ function InvoicesPage() {
               {order.delivery_address && <p className="mb-2 text-xs text-muted-foreground">العنوان: {order.delivery_address}</p>}
               <p className="mb-3 text-[11px] text-muted-foreground">تاريخ الفاتورة: {new Date(order.invoice_prepared_at ?? order.created_at).toLocaleString("ar-IQ", { timeZone: "Asia/Baghdad" })}</p>
               <div className="flex flex-wrap gap-2">
-                <button type="button" onClick={() => void copyInvoice(order)} className="inline-flex items-center gap-2 rounded-xl bg-primary px-3 py-2 text-sm font-bold text-primary-foreground"><Copy className="size-4" /> نسخ الفاتورة</button>
-                <button type="button" onClick={() => void shareInvoice(order)} className="inline-flex items-center gap-2 rounded-xl border px-3 py-2 text-sm font-bold"><Share2 className="size-4" /> مشاركة</button>
+                <button type="button" onClick={() => void copyInvoice(order)} className="inline-flex items-center gap-2 rounded-xl bg-primary px-3 py-2 text-sm font-bold text-primary-foreground"><Copy className="size-4 text-white" /> نسخ الفاتورة</button>
+                <button type="button" onClick={() => void shareInvoice(order)} className="inline-flex items-center gap-2 rounded-xl border px-3 py-2 text-sm font-bold"><Share2 className="size-4 text-violet-500" /> مشاركة</button>
               </div>
             </>}
           </Card>;

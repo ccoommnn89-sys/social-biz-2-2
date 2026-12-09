@@ -110,7 +110,7 @@ function DailyOrdersPage() {
     <section>
       <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
         <SectionTitle title="قائمة طلبات اليوم" hint={loading ? "جارٍ التحديث..." : `${visibleOrders.length} طلب`} />
-        <button type="button" onClick={() => void load()} disabled={loading} className="inline-flex items-center gap-2 rounded-xl border px-3 py-2 text-sm font-bold disabled:opacity-50"><RefreshCw className={`size-4 ${loading ? "animate-spin" : ""}`} /> تحديث</button>
+        <button type="button" onClick={() => void load()} disabled={loading} className="inline-flex items-center gap-2 rounded-xl border px-3 py-2 text-sm font-bold disabled:opacity-50"><RefreshCw className={`size-4 text-sky-500 ${loading ? "animate-spin" : ""}`} /> تحديث</button>
       </div>
       <div className="relative mb-3">
         <Search className="absolute right-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
@@ -118,7 +118,7 @@ function DailyOrdersPage() {
       </div>
       {error && <Card><p className="text-sm text-destructive">{error}</p></Card>}
       {loading && <Card><p className="py-5 text-center text-sm text-muted-foreground">جارٍ تحميل طلبات اليوم...</p></Card>}
-      {!loading && !error && visibleOrders.length === 0 && <Card><div className="flex flex-col items-center py-8 text-center"><CalendarDays className="size-9 text-muted-foreground" /><p className="mt-3 font-bold">ماكو طلبات لليوم</p><p className="mt-1 text-xs text-muted-foreground">أي طلب جديد ينضاف اليوم راح يظهر هنا.</p></div></Card>}
+      {!loading && !error && visibleOrders.length === 0 && <Card><div className="flex flex-col items-center py-8 text-center"><CalendarDays className="size-9 text-sky-500" /><p className="mt-3 font-bold">ماكو طلبات لليوم</p><p className="mt-1 text-xs text-muted-foreground">أي طلب جديد ينضاف اليوم راح يظهر هنا.</p></div></Card>}
       <div className="grid gap-3 md:grid-cols-2">
         {visibleOrders.map((order) => {
           const lines = items.filter((item) => item.order_id === order.id);

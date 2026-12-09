@@ -358,7 +358,7 @@ export function AttendancePage() {
       <div className="relative mt-6 grid gap-4 lg:grid-cols-[minmax(0,1fr)_minmax(250px,0.8fr)] lg:items-center">
         <div className="flex flex-col items-center gap-4 rounded-2xl border border-white/10 bg-white/[0.07] p-5 text-center backdrop-blur-sm sm:p-6">
           <div className="grid size-16 place-items-center rounded-2xl border border-emerald-200/20 bg-emerald-300/10 text-emerald-100 shadow-inner">
-            <Fingerprint className="size-9" strokeWidth={1.6} />
+            <Fingerprint className="size-9 text-emerald-100" strokeWidth={1.6} />
           </div>
           <div>
             <p className="text-lg font-extrabold">{todayRecord?.check_out_at ? "اكتمل دوام اليوم" : openRecord ? "أنت على رأس العمل" : "جاهز لتسجيل الحضور؟"}</p>
@@ -367,11 +367,11 @@ export function AttendancePage() {
           <button type="button" disabled={busy || loading || Boolean(todayRecord?.check_out_at) || (!isElectronic && !openRecord && !activeSites.length) || (!isElectronic && !openRecord && !selectedSite)}
             onClick={() => void punch(openRecord ? "out" : "in")}
             className="inline-flex min-h-14 w-full max-w-xs items-center justify-center gap-3 rounded-2xl bg-white px-6 py-4 text-sm font-black text-emerald-900 shadow-lg shadow-black/15 transition hover:-translate-y-0.5 hover:bg-emerald-50 active:translate-y-0 disabled:cursor-not-allowed disabled:opacity-50">
-            {busy ? <span className="size-5 animate-spin rounded-full border-2 border-emerald-900/25 border-t-emerald-900" /> : <Fingerprint className="size-6" />}
+            {busy ? <span className="size-5 animate-spin rounded-full border-2 border-emerald-900/25 border-t-emerald-900" /> : <Fingerprint className="size-6 text-emerald-700" />}
             {busy ? "جارٍ التسجيل" : openRecord ? "تسجيل بصمة الخروج" : todayRecord?.check_out_at ? "تم إكمال البصمة" : "تسجيل بصمة الدخول"}
           </button>
           <div className="flex items-center gap-2 text-[11px] text-emerald-100/75">
-            {todayRecord?.check_out_at ? <CheckCircle2 className="size-4" /> : <Clock3 className="size-4" />}
+            {todayRecord?.check_out_at ? <CheckCircle2 className="size-4 text-emerald-300" /> : <Clock3 className="size-4 text-amber-300" />}
             <span>{statusLabel}</span>
           </div>
         </div>
@@ -394,7 +394,7 @@ export function AttendancePage() {
             <p className="mt-1 text-[11px] text-emerald-50/60">{todayRecord?.check_out_at ? "تم حفظ وقت الانصراف" : "بانتظار تسجيل الخروج"}</p>
           </div>
           <div className="hidden items-center justify-between rounded-2xl border border-white/10 bg-white/[0.07] px-4 py-3 text-xs sm:flex">
-            <span className="flex items-center gap-2 text-emerald-50/75"><MapPin className="size-4" /> طريقة التحقق</span>
+            <span className="flex items-center gap-2 text-emerald-50/75"><MapPin className="size-4 text-sky-200" /> طريقة التحقق</span>
             <strong className="text-emerald-100">{isElectronic ? "تسجيل إلكتروني" : "موقع العمل و GPS"}</strong>
           </div>
         </div>
