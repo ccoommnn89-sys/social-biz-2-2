@@ -271,7 +271,16 @@ test("inbox list, conversation, composer and scrolling fit target widths and sho
     scrollTop: element.scrollTop,
   }));
   expect(scrollMetrics.scrollHeight).toBeGreaterThan(scrollMetrics.clientHeight);
-  expect(scrollMetrics.scrollTop + scrollMetrics.clientHeight).toBeGreaterThanOrEqual(scrollMetrics.scrollHeight - 8);
+  await expect.poll(async () => messagePane.evaluate((element) =>
+    element.scrollTop + element.clientHeight >= element.scrollHeight - 8
+  ), { timeout: 5_000 }).toBe(true);
+
+  await messagePane.evaluate((element) => { element.scrollTop = 0; });
+  await expect.poll(() => messagePane.evaluate((element) => element.scrollTop), { timeout: 2_000 }).toBe(0);
+  await messagePane.evaluate((element) => { element.scrollTop = element.scrollHeight; });
+  await expect.poll(async () => messagePane.evaluate((element) =>
+    element.scrollTop + element.clientHeight >= element.scrollHeight - 8
+  ), { timeout: 2_000 }).toBe(true);
 
   const input = overlay.locator('textarea[placeholder="اكتب رسالة..."]');
   await input.fill("اختبار إرسال رسالة من المتصفح");
