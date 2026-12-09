@@ -32,7 +32,7 @@ type Message = { id: string; sender_type: "customer" | "agent" | "ai" | "system"
 type MenuItem = { id: string; name: string; description: string; price: number; currency_code: string; category_id: string | null; is_available: boolean };
 type CartLine = { item: MenuItem; quantity: number };
 type RestaurantQuote = { id: string; status: "pending_customer" | "confirmed" | "sent_to_kitchen" | "cancelled" | "expired"; order_id: string | null; total_amount: number; currency_code: string; created_at: string };
-type SalesProduct = { id: string; name: string; description?: string | null; price: number; currency_code: string; is_active: boolean };
+type SalesProduct = { id: string; name: string; description?: string | null; price: number; currency_code: string; is_active: boolean; image_path?: string | null };
 type SalesVariant = { id: string; product_id: string; sku: string | null; size_label: string | null; color_label: string | null; price: number; stock_quantity: number; is_active: boolean };
 type SalesLine = { product: SalesProduct; variant: SalesVariant | null; quantity: number; unit_price: number };
 type SalesAssignee = { user_id: string; display_name: string };
@@ -181,7 +181,7 @@ function InboxContent() {
     }
     let active = true;
     Promise.all([
-      supabase.from("products").select("id,name,description,price,currency_code,is_active").eq("company_id", membership.companyId).eq("is_active", true).order("name"),
+      supabase.from("products").select("id,name,description,price,currency_code,is_active,image_path").eq("company_id", membership.companyId).eq("is_active", true).order("name"),
       supabase.from("product_variants").select("id,product_id,sku,size_label,color_label,price,stock_quantity,is_active").eq("company_id", membership.companyId).eq("is_active", true),
       role === "agent" ? supabase.from("company_members").select("user_id,role,employee_type").eq("company_id", membership.companyId).eq("employee_type", "onsite") : Promise.resolve({ data: [], error: null }),
     ]).then(async ([p, v, m]) => {
@@ -658,7 +658,7 @@ function InboxContent() {
                     const swatch=(label:string)=>/أبيض|white/i.test(label)?"#f8fafc":/أسود|black/i.test(label)?"#080808":/رمادي|gray|grey/i.test(label)?"#92979d":/أزرق|blue/i.test(label)?"#2675e8":/أحمر|red/i.test(label)?"#e34242":/أخضر|green/i.test(label)?"#15965d":"#b6a17a";
                     return <div key={product.id} className="rounded-[18px] border border-[#3a3a3a] bg-[#242629] p-2.5 shadow-[0_4px_14px_rgba(0,0,0,.2)]">
                       <div className="flex items-center gap-3">
-                        <div className="grid size-[82px] shrink-0 place-items-center overflow-hidden rounded-xl border border-white/10 bg-gradient-to-br from-[#51545a] to-[#242629] text-white"><ShoppingBag className="size-9 opacity-75"/></div>
+                        <div className="grid size-[82px] shrink-0 place-items-center overflow-hidden rounded-xl border border-white/10 bg-gradient-to-br from-[#51545a] to-[#242629] text-white">{product.image_path ? <img src={supabase.storage.from("product-images").getPublicUrl(product.image_path).data.publicUrl} alt={product.name} className="h-full w-full object-cover"/> : <ShoppingBag className="size-9 opacity-75"/>}</div>
                         <div className="min-w-0 flex-1">
                           <p className="line-clamp-2 text-[14px] font-extrabold text-white">{product.name}</p>
                           <p className="mt-1 text-[12px] font-semibold text-[#c7c7c7]">{Number(chosen?.price??product.price).toLocaleString("en-US")} {product.currency_code}</p>
