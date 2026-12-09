@@ -27,8 +27,7 @@ const money = (amount: number | null | undefined, currency: string) =>
   amount == null ? "غير محدد" : `${Number(amount).toLocaleString("en-US")} ${currency}`;
 const csvCell = (value: unknown) => { const raw = String(value ?? ""); const safe = /^[=+@-]/.test(raw) ? "'" + raw : raw; return `"${safe.replace(/"/g, '""')}"`; };
 function downloadCsv(filename: string, rows: unknown[][]) {
-  const csv = "\uFEFF" + rows.map((row) => row.map(csvCell).join(",")).join("\r
-");
+  const csv = "\uFEFF" + rows.map((row) => row.map(csvCell).join(",")).join("\r\n");
   const url = URL.createObjectURL(new Blob([csv], { type: "text/csv;charset=utf-8;" }));
   const anchor = document.createElement("a");
   anchor.href = url; anchor.download = filename;
