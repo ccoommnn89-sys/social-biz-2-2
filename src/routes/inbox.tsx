@@ -55,6 +55,8 @@ function InboxContent() {
   const { status: initialStatus } = Route.useSearch();
   const [statusFilter, setStatusFilter] = useState<"all" | "open" | "ai" | "waiting" | "closed">(initialStatus);
   const [filter, setFilter] = useState<"all" | Platform>("all");
+  const [inboxTab, setInboxTab] = useState<"all" | "unread" | "groups">("all");
+  const [inboxSearch, setInboxSearch] = useState("");
   const [branchFilter, setBranchFilter] = useState("all");
   const [branches, setBranches] = useState<BranchOption[]>([]);
   const [items, setItems] = useState<Conversation[]>([]);
@@ -292,9 +294,13 @@ function InboxContent() {
       (statusFilter === "open" ? c.status !== "closed" : c.status === statusFilter))
   ), [items, filter, statusFilter, branchFilter, role]);
   const selected = items.find((c) => c.id === selectedId);
+  const normalizedInboxSearch = inboxSearch.trim().toLocaleLowerCase("ar");
   const demoVisible = demoConversations.filter((c) =>
     (filter === "all" || c.platform === filter) &&
-    (statusFilter === "all" || (statusFilter === "open" ? c.status !== "closed" : c.status === statusFilter))
+    (statusFilter === "all" || (statusFilter === "open" ? c.status !== "closed" : c.status === statusFilter)) &&
+    (inboxTab !== "unread" || c.unread > 0) &&
+    (inboxTab !== "groups" || true) &&
+    (!normalizedInboxSearch || [c.customer, c.company, c.preview].some((value) => value.toLocaleLowerCase("ar").includes(normalizedInboxSearch)))
   );
   const selectedDemo = demoConversations.find((c) => c.id === demoSelectedId);
   const filteredMenu = menuItems.filter((item) => item.name.toLocaleLowerCase("ar").includes(menuSearch.trim().toLocaleLowerCase("ar")));
@@ -627,27 +633,40 @@ function InboxContent() {
 
   return (
     <Page>
-      <div className="flex items-center justify-between gap-3">
-        <PageHeader title="صندوق الرسائل الموحّد" subtitle={membership ? "المحادثات المحفوظة لشركة " + membership.companyName : "قاعدة البيانات"} />
-        <button onClick={() => void loadConversations()} className="rounded-xl border p-2 hover:bg-muted" aria-label="تحديث"><RefreshCw className="size-4"/></button>
-      </div>
-      <div className="space-y-2">
-        <div className="flex gap-2 overflow-x-auto pb-1">
-          {([
-            ["all", "كل الحالات"],
-            ["open", "مفتوحة"],
-            ["ai", "يتولاها المساعد"],
-            ["waiting", "بانتظار موظف"],
-            ["closed", "مغلقة"],
-          ] as const).map(([value, label]) => <button key={value} onClick={() => setStatusFilter(value)} className={`shrink-0 rounded-full px-3.5 py-1.5 text-xs font-semibold ${statusFilter === value ? "bg-primary text-primary-foreground" : "border bg-card text-muted-foreground"}`}>{label}</button>)}
+      <section dir="rtl" className="-mx-4 -mt-4 min-h-[calc(100dvh-4rem)] bg-[#0b141a] text-[#e9edef] sm:mx-0 sm:mt-0 sm:min-h-0 sm:rounded-2xl sm:border sm:border-[#26343b]">
+        <header className="flex min-h-[88px] items-center justify-between border-b border-white/10 bg-[#0b141a] px-6 pt-[env(safe-area-inset-top)]">
+          <div className="flex items-center gap-4"><span className="text-3xl text-[#e9edef]">›</span><h1 className="text-[27px] font-extrabold tracking-tight text-[#20c875]">المحادثات</h1></div>
+          <button onClick={() => void loadConversations()} className="grid size-10 place-items-center rounded-full text-[#d7e0e4] hover:bg-white/10" aria-label="تحديث المحادثات"><RefreshCw className="size-5"/></button>
+        </header>
+        <div className="space-y-5 px-6 pb-5 pt-4">
+          <label className="flex h-[80px] items-center gap-3 rounded-full bg-[#202d34] px-6 text-[#8fa0a8]">
+            <Search className="size-7 shrink-0"/><input value={inboxSearch} onChange={(event)=>setInboxSearch(event.target.value)} placeholder="بحث" aria-label="بحث في المحادثات" className="min-w-0 flex-1 bg-transparent text-right text-[19px] font-semibold text-white outline-none placeholder:text-[#8fa0a8]"/>
+          </label>
+          <div className="flex items-center gap-3 overflow-x-auto pb-1">
+            {([["all","الكل"],["unread","غير مقروءة"],["groups","المجموعات"]] as const).map(([value,label])=><button key={value} onClick={()=>setInboxTab(value)} className={"shrink-0 rounded-full px-6 py-3 text-[16px] font-bold transition-colors "+(inboxTab===value?"bg-[#073f2c] text-[#c4f4d5]":"bg-[#202d34] text-[#91a1a9]")}>{label}</button>)}
+          </div>
+          <div className="flex gap-2 overflow-x-auto pb-1">
+            {filters.map((f) => <button key={f} onClick={() => setFilter(f)} className={"shrink-0 rounded-full px-3.5 py-1.5 text-xs font-semibold "+(filter===f?"bg-[#0b8055] text-white":"bg-[#202d34] text-[#91a1a9]")}>{f === "all" ? "كل المنصات" : platformLabels[f]}</button>)}
+          </div>
+          {role === "manager" && <div className="flex items-center gap-2 text-[#dce5e9]"><label htmlFor="inbox-branch-filter" className="text-xs font-semibold">الفرع</label><select id="inbox-branch-filter" value={branchFilter} onChange={e=>setBranchFilter(e.target.value)} className="min-w-36 rounded-lg border border-[#3a4a52] bg-[#202d34] px-3 py-2 text-xs text-white"><option value="all">كل الفروع</option>{branches.map(b=><option key={b.id} value={b.id}>{b.name}</option>)}</select></div>}
         </div>
-        <div className="flex gap-2 overflow-x-auto pb-1">
-          {filters.map((f) => <button key={f} onClick={() => setFilter(f)} className={`shrink-0 rounded-full px-3.5 py-1.5 text-xs font-semibold ${filter === f ? "bg-primary text-primary-foreground" : "border bg-card text-muted-foreground"}`}>{f === "all" ? "كل المنصات" : platformLabels[f]}</button>)}
-        </div>
-        {role === "manager" && <div className="flex items-center gap-2"><label htmlFor="inbox-branch-filter" className="text-xs font-semibold">الفرع</label><select id="inbox-branch-filter" value={branchFilter} onChange={e=>setBranchFilter(e.target.value)} className="min-w-36 rounded-lg border bg-background px-3 py-2 text-xs"><option value="all">كل الفروع</option>{branches.map(b=><option key={b.id} value={b.id}>{b.name}</option>)}</select></div>}
-      </div>
       {error && <p role="alert" className="rounded-xl bg-destructive/10 px-3 py-2 text-xs text-destructive">{error}</p>}
       {notice && <p role="status" className="rounded-xl bg-success-soft px-3 py-2 text-xs leading-6 text-success">{notice}</p>}
+      <div className="relative min-h-[48vh]">
+        {error && <p role="alert" className="mx-4 mb-3 rounded-xl bg-red-950/50 px-3 py-2 text-xs text-red-200">{error}</p>}
+        {notice && <p role="status" className="mx-4 mb-3 rounded-xl bg-[#123b2e] px-3 py-2 text-xs leading-6 text-[#b8f0d0]">{notice}</p>}
+        {loading && visible.length===0 && demoVisible.length===0 ? <p className="py-10 text-center text-sm text-[#91a1a9]">جارٍ تحميل المحادثات...</p> : (visible.length || demoVisible.length) ? <ul className="divide-y divide-white/5">
+          {visible.map((c)=><li key={c.id}><button onClick={()=>{setDemoSelectedId(null);setSelectedId(c.id);}} className="flex min-h-[112px] w-full items-center gap-4 px-6 py-4 text-right hover:bg-white/[0.035]">
+            <div className="grid size-[78px] shrink-0 place-items-center rounded-full bg-[#7968ad] text-white"><UserRound className="size-10"/></div>
+            <div className="min-w-0 flex-1"><div className="flex items-center justify-between gap-3"><p className="truncate text-[21px] font-extrabold text-[#e9edef]">{c.customer_name}</p><span className="shrink-0 text-[15px] font-semibold text-[#91a1a9]">{new Date(c.last_message_at).toLocaleDateString("ar-IQ",{day:"numeric",month:"numeric"})}</span></div><p className="mt-2 truncate text-[17px] text-[#91a1a9]">{platformLabels[c.platform]} · محادثة محفوظة</p><p className="mt-1 truncate text-[12px] text-[#70828b]">{statusLabels[c.status]}</p></div>
+          </button></li>)}
+          {demoVisible.map((c)=><li key={c.id}><button onClick={()=>{setSelectedId(null);setDemoSelectedId(c.id);}} className="flex min-h-[112px] w-full items-center gap-4 px-6 py-4 text-right hover:bg-white/[0.035]">
+            <div className="grid size-[78px] shrink-0 place-items-center rounded-full bg-[#7968ad] text-white"><UserRound className="size-10"/></div>
+            <div className="min-w-0 flex-1"><div className="flex items-center justify-between gap-3"><p className="truncate text-[21px] font-extrabold text-[#e9edef]">{c.customer}</p><span className="shrink-0 text-[15px] font-semibold text-[#91a1a9]">{c.time}</span></div><p className="mt-2 flex items-center gap-1.5 truncate text-[17px] text-[#91a1a9]"><span className="truncate">{c.preview}</span>{c.unread>0&&<span className="grid size-5 shrink-0 place-items-center rounded-full bg-[#20c875] text-[10px] font-bold text-[#062015]">{c.unread}</span>}</p><p className="mt-1 truncate text-[11px] text-[#657780]">{c.company} · {platformLabels[c.platform]} · اختبار</p></div>
+          </button></li>)}
+        </ul> : <p className="px-6 py-12 text-center text-sm text-[#91a1a9]">ماكو محادثات مطابقة للبحث.</p>}
+        <button type="button" onClick={()=>setNotice("إنشاء محادثة جديدة غير متاح في وضع الاختبار الحالي. ستظهر المحادثات عند وصولها عبر القنوات الرسمية بعد ربطها.")} aria-label="محادثة جديدة" className="fixed bottom-8 left-8 z-30 grid size-28 place-items-center rounded-[30px] bg-[#20c875] text-[#071b16] shadow-xl hover:bg-[#18b969]"><span className="relative grid size-12 place-items-center rounded-xl bg-[#06251b] text-[#20c875]"><Plus className="size-8"/><span className="absolute -bottom-1 -right-1 text-sm">●</span></span></button>
+      </div>
       {selectedDemo && typeof document !== "undefined" ? createPortal(<div dir="rtl" className="fixed inset-0 z-[2147483001] flex h-[100dvh] w-screen flex-col overflow-hidden bg-[#0b141a] text-[#e9edef]" style={{paddingTop:"env(safe-area-inset-top)",paddingBottom:"env(safe-area-inset-bottom)"}}><header className="flex min-h-[76px] shrink-0 items-center gap-3 border-b border-white/10 bg-[#111b21] px-3"><button onClick={()=>setDemoSelectedId(null)} aria-label="رجوع" className="grid size-10 place-items-center rounded-full hover:bg-white/10"><ArrowRight className="size-5"/></button><div className="grid size-10 shrink-0 place-items-center rounded-full bg-[#263b43] text-lg font-bold">{selectedDemo.customer.slice(0,1)}</div><div className="min-w-0 flex-1"><p className="truncate font-bold">{selectedDemo.customer}</p><p className="text-xs text-[#aebac1]">{platformLabels[selectedDemo.platform]} · {selectedDemo.company}</p></div><span className="rounded-full bg-[#183b32] px-2 py-1 text-[10px] text-[#69d9a8]">تجريبي</span></header><div className="flex-1 space-y-3 overflow-y-auto bg-[#0b141a] px-3 py-5">{selectedDemo.messages.map((m,i)=><div key={selectedDemo.id+"-"+i} className={"flex "+(m.from==="customer"?"justify-start":"justify-end")}><div className={"max-w-[86%] rounded-2xl px-3 py-2.5 text-sm leading-7 shadow "+(m.from==="customer"?"rounded-tr-sm bg-[#202c33] text-[#e9edef]":"rounded-tl-sm bg-[#005c4b] text-white")}><p>{m.text}</p><p className="mt-1 text-[9px] text-white/55">{m.from==="customer"?"الزبون":m.from==="system"?"النظام":m.from==="ai"?"المساعد الذكي":"الموظف"} · رسالة اختبار</p></div></div>)}</div><div className="shrink-0 border-t border-white/10 bg-[#111b21] px-3 py-3"><div className="rounded-xl border border-[#39464d] bg-[#202c33] px-3 py-3 text-center text-xs leading-6 text-[#b7c5cc]">هذه محادثة تجريبية للعرض فقط. لن تُرسل رسائل ولن تُحفظ أي تغييرات.</div></div></div>, document.body) : null}{selected && typeof document !== "undefined" ? createPortal(<div dir="rtl" className="fixed inset-0 z-[2147483000] flex h-[100dvh] min-h-0 w-screen flex-col overflow-hidden overscroll-none bg-[#0b141a] text-[#e9edef]" style={{ position: "fixed", top: chatViewport.top, left: 0, right: 0, bottom: "auto", width: "100vw", height: chatViewport.height ? chatViewport.height + "px" : "100dvh", minHeight: 0, maxHeight: chatViewport.height ? chatViewport.height + "px" : "100dvh", paddingTop: "env(safe-area-inset-top)", paddingBottom: "env(safe-area-inset-bottom)", backgroundColor: "#0b141a", isolation: "isolate" }}>
           {selected ? <>
             <div className="relative z-10 flex min-h-[82px] shrink-0 items-center gap-2 border-b border-[#262626] bg-[#111111] px-3 py-2 text-white shadow-lg sm:px-4">
