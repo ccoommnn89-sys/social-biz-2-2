@@ -87,11 +87,12 @@ function Dashboard(){
   if(role==="agent")tasksQuery=tasksQuery.eq("assigned_to",user.id);
   let membersQuery=supabase.from("company_members").select("user_id,role").eq("company_id",companyId).in("role",["agent","supervisor"]);
   if(role!=="manager")membersQuery=membersQuery.eq("user_id",user.id);
-  const [orderResult,memberResult,scheduleResult,attendanceResult,compensationResult]=await Promise.all([
+  const [orderResult,memberResult,scheduleResult,attendanceResult,compensationResult,leaveResult]=await Promise.all([
    ordersQuery,membersQuery,
    supabase.from("employee_shift_schedules").select("user_id,day_of_week,is_working_day,start_time").eq("company_id",companyId).eq("day_of_week",weekday),
    supabase.from("attendance_records").select("user_id,late_minutes,check_in_at").eq("company_id",companyId).eq("work_date",baghdadDate()),
-   supabase.from("employee_compensation").select("user_id,late_grace_minutes").eq("company_id",companyId)
+   supabase.from("employee_compensation").select("user_id,late_grace_minutes").eq("company_id",companyId),
+   supabase.from("leave_requests").select("user_id").eq("company_id",companyId).eq("status","approved").lte("start_date",baghdadDate()).gte("end_date",baghdadDate())
   ]);
   const taskRows:{id:string;status:string;created_at:string;due_at:string|null;assigned_to:string|null}[]=[];
   let taskError:{message:string}|null=null;
@@ -103,7 +104,7 @@ function Dashboard(){
    taskRows.push(...page);
    if(page.length<500)break;
   }
-  const errors=[orderResult.error,taskError,memberResult.error,scheduleResult.error,attendanceResult.error,compensationResult.error].filter((error):error is NonNullable<typeof error>=>error!==null);
+  const errors=[orderResult.error,taskError,memberResult.error,scheduleResult.error,attendanceResult.error,compensationResult.error,leaveResult.error].filter((error):error is NonNullable<typeof error>=>error!==null);
   const activeTasks=taskRows.filter(task=>task.status!=="cancelled");
   const completedTasks=activeTasks.filter(task=>task.status==="done").length;
   const taskProgress=activeTasks.length?Math.round(completedTasks/activeTasks.length*100):null;
@@ -111,7 +112,9 @@ function Dashboard(){
   const currentTime=new Intl.DateTimeFormat("en-GB",{timeZone:"Asia/Baghdad",hour:"2-digit",minute:"2-digit",hourCycle:"h23"}).format(new Date());
   const minutesOf=(value:string)=>{const [hours,minutes]=value.slice(0,5).split(":").map(Number);return hours*60+minutes;};
   const workingSchedules=(scheduleResult.data??[]).filter(item=>item.is_working_day&&item.start_time&&memberIds.has(item.user_id));
-  const scheduled=workingSchedules.filter(item=>minutesOf(item.start_time)<=minutesOf(currentTime));
+  const onLeaveIds=new Set((leaveResult.data??[]).map(item=>item.user_id));
+  const expectedSchedules=workingSchedules.filter(item=>!onLeaveIds.has(item.user_id));
+  const scheduled=expectedSchedules.filter(item=>minutesOf(item.start_time)<=minutesOf(currentTime));
   const attendanceByUser=new Map((attendanceResult.data??[]).map(record=>[record.user_id,record]));
   const graceByUser=new Map((compensationResult.data??[]).map(item=>[item.user_id,Number(item.late_grace_minutes??0)]));
   const onTime=scheduled.filter(item=>{
@@ -123,7 +126,7 @@ function Dashboard(){
   const attendanceProgress=scheduled.length?Math.round(onTime/scheduled.length*100):null;
   const notes={
    tasksNote:taskError?"تعذر تحميل المهام":activeTasks.length?completedTasks+" من "+activeTasks.length+" مهمة اليوم":"لا توجد مهام مجدولة اليوم",
-   attendanceNote:memberResult.error||scheduleResult.error||attendanceResult.error||compensationResult.error?"تعذر تحميل بيانات الدوام":!workingSchedules.length?"لا يوجد جدول دوام محدد اليوم":scheduled.length?onTime+" من "+scheduled.length+" موظف ملتزم":"لم يبدأ وقت الدوام المجدول بعد"
+   attendanceNote:memberResult.error||scheduleResult.error||attendanceResult.error||compensationResult.error||leaveResult.error?"تعذر تحميل بيانات الدوام":!workingSchedules.length?"لا يوجد جدول دوام محدد اليوم":!expectedSchedules.length?"كل الموظفين المجدولين بإجازة معتمدة اليوم":scheduled.length?onTime+" من "+scheduled.length+" موظف ملتزم":"لم يبدأ وقت الدوام المجدول بعد"
   };
   const conversationIds:string[]=[];let conversationError:string|null=null;
   for(let offset=0;;offset+=500){
