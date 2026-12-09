@@ -607,7 +607,7 @@ function InboxContent() {
               <div className="grid size-[54px] shrink-0 place-items-center rounded-full border border-[#b89542] bg-black text-[#e8c66d] shadow-[0_0_0_2px_rgba(184,149,66,.12)]"><Crown className="size-5"/><span className="text-[8px] font-bold tracking-widest">MADARIK</span></div>
               <div className="min-w-0 flex-1">
                 <div className="flex min-w-0 items-center gap-1.5"><p className="truncate text-[16px] font-extrabold tracking-tight">{membership?.companyName || "متجر الأناقة"}</p><span className="grid size-[18px] shrink-0 place-items-center rounded-full bg-[#16c784] text-[#071b14]"><CheckCheck className="size-3"/></span></div>
-                <p className="mt-0.5 flex items-center gap-1.5 text-[12px] text-[#c7c7c7]"><span className="size-2 rounded-full bg-[#18c879]"/>محادثة داخل مدارك · {platformLabels[selected.platform]}</p>
+                
                 {canManage && <select aria-label="ربط المحادثة بملف زبون" value={selected.customer_id ?? ""} onChange={(event) => void linkCustomer(event.target.value)} className="mt-1 max-w-full rounded-lg border border-[#454545] bg-[#202020] px-2 py-1 text-[10px] text-white outline-none"><option value="">بدون ملف زبون مرتبط</option>{customerOptions.map((customer) => <option key={customer.id} value={customer.id}>{customer.full_name}{customer.phone ? " — " + customer.phone : ""}</option>)}</select>}
               </div>
               <button type="button" aria-label="اتصال" onClick={() => setNotice("الاتصال المباشر يحتاج ربط رقم الهاتف أو قناة الاتصال الرسمية.")} className="grid size-10 shrink-0 place-items-center rounded-full hover:bg-white/10"><Phone className="size-6"/></button>
@@ -642,11 +642,7 @@ function InboxContent() {
             </div>
             {isRestaurant && <div className="border-t px-3 pt-3"><button type="button" onClick={() => setMenuOpen((open) => !open)} className={`flex w-full items-center justify-center gap-2 rounded-xl border px-3 py-2.5 text-sm font-semibold ${menuOpen ? "border-primary bg-primary/10 text-primary" : "bg-card hover:bg-muted"}`}><Utensils className="size-4"/>قائمة الطعام {cartCount > 0 && <span className="rounded-full bg-primary px-2 py-0.5 text-[10px] text-primary-foreground">{cartCount}</span>}</button></div>}
 
-            {canCreateSalesOrder && <div className="absolute bottom-[calc(9.2rem+env(safe-area-inset-bottom))] left-3 right-3 z-40 border border-[#34454d] rounded-2xl bg-[#101a20] p-2 shadow-2xl">
-              <button type="button" onClick={() => setSalesOpen((open) => !open)} className="flex w-full items-center justify-center gap-2 rounded-xl border border-[#3a4b54] bg-[#202c33] px-3 py-2.5 text-sm font-bold text-[#e9edef]">
-                <ShoppingBag className="size-4"/> إنشاء طلب / إضافة منتجات
-                {salesLines.length > 0 && <span className="rounded-full bg-[#00a884] px-2 py-0.5 text-xs text-white">{salesLines.reduce((sum,line)=>sum+line.quantity,0)}</span>}
-              </button>
+            {canCreateSalesOrder && salesOpen && <div className="absolute bottom-[calc(9.2rem+env(safe-area-inset-bottom))] left-3 right-3 z-40 border border-[#34454d] rounded-2xl bg-[#101a20] p-2 shadow-2xl">
               {salesOpen && <div className="mt-2 max-h-[48dvh] space-y-3 overflow-y-auto overscroll-contain rounded-xl border border-[#34454d] bg-[#17232a] p-3 text-[#e9edef]">
                 <div className="flex items-center gap-2"><Search className="size-4 text-[#aebac1]"/><input value={salesSearch} onChange={(e)=>setSalesSearch(e.target.value)} placeholder="ابحث عن منتج..." className="min-w-0 flex-1 rounded-lg border border-[#40515a] bg-[#202c33] px-3 py-2 text-sm outline-none"/></div>
                 <div className="space-y-2">
