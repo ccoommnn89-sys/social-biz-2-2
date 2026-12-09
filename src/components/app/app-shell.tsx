@@ -239,6 +239,11 @@ function BottomNavigation({ path, onMenuClick }: { path: string; onMenuClick: ()
   return (
     <nav aria-label="التنقل الرئيسي" className="fixed inset-x-3 bottom-[calc(env(safe-area-inset-bottom)+0.5rem)] z-30 rounded-2xl border border-border/80 bg-background/95 px-2 py-2 shadow-[0_12px_36px_-18px_rgba(15,60,40,0.28)] backdrop-blur-xl lg:hidden">
       <div className="mx-auto grid max-w-xl items-center gap-1" style={{ gridTemplateColumns: `repeat(${items.length + 1}, minmax(0, 1fr))` }}>
+        <button type="button" onClick={onMenuClick} aria-label="المزيد وفتح القائمة"
+          className="flex min-h-[3.65rem] flex-col items-center justify-center gap-1 rounded-xl px-1 text-[11px] font-bold text-muted-foreground transition-colors hover:bg-muted/70 hover:text-primary">
+          <Menu className="size-[21px]" strokeWidth={2} />
+          <span>المزيد</span>
+        </button>
         {items.map((item) => {
           const Icon = item.icon;
           return (
@@ -250,11 +255,6 @@ function BottomNavigation({ path, onMenuClick }: { path: string; onMenuClick: ()
             </Link>
           );
         })}
-        <button type="button" onClick={onMenuClick} aria-label="المزيد وفتح القائمة"
-          className="flex min-h-[3.65rem] flex-col items-center justify-center gap-1 rounded-xl px-1 text-[11px] font-bold text-muted-foreground transition-colors hover:bg-muted/70 hover:text-primary">
-          <Menu className="size-[21px]" strokeWidth={2} />
-          <span>المزيد</span>
-        </button>
       </div>
     </nav>
   );
