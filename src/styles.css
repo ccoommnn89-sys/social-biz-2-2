@@ -457,3 +457,8 @@ body {
     scroll-behavior: auto;
   }
 }
+
+.madarik-main-content.madarik-main-content-full-bleed {
+  max-width: none;
+  padding-inline: 0;
+}
