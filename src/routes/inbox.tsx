@@ -306,10 +306,11 @@ function InboxContent() {
 
   function toggleSalesPanel(panel: "invoice" | "sizes" | "products") {
     setMenuOpen(false);
-    setSalesPanelKey((current) => {
-      setSalesOpen((open) => current === panel ? !open : true);
-      return panel;
-    });
+    if (salesPanelKey === panel) setSalesOpen((open) => !open);
+    else {
+      setSalesPanelKey(panel);
+      setSalesOpen(true);
+    }
   }
 
   function toggleQuickDraft(message: string) {
