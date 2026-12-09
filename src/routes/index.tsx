@@ -7,7 +7,7 @@ import { useAuth } from "@/lib/auth";
 import { supabase } from "@/lib/supabase";
 import { pageHead } from "@/lib/seo";
 import type { Platform } from "@/lib/demo-data";
-import { MessageSquare, Bot, Clock3, CheckCircle2, UsersRound, Inbox, ArrowLeft, ShieldCheck, Package, Plug } from "lucide-react";
+import { MessageSquare, Bot, Clock3, CheckCircle2, UsersRound, Inbox, ArrowLeft, ShieldCheck, Package, Plug, ShoppingCart, Users, Warehouse, Wallet, ReceiptText, Truck, MessagesSquare, ChartNoAxesCombined, UserRoundCog, Megaphone, BrainCircuit, Bell, CalendarDays, ClipboardList, GitBranch, Settings, Activity } from "lucide-react";
 
 export const Route=createFileRoute("/")({head:()=>pageHead("لوحة التحكم","نظرة عامة على خدمة العملاء والمبيعات."),component:Dashboard});
 type Conversation={id:string;customer_name:string;platform:Platform;status:"ai"|"human"|"waiting"|"closed";last_message_at:string};
@@ -19,7 +19,7 @@ const baghdadDate=()=>new Intl.DateTimeFormat("en-CA",{timeZone:"Asia/Baghdad",y
 function Dashboard(){
  const {role}=useRole();const {membership}=useAuth();
  const [items,setItems]=useState<Conversation[]>([]);const [activityRows,setActivityRows]=useState<Conversation[]>([]);const [counts,setCounts]=useState({open:0,ai:0,waiting:0,closed:0});const [loading,setLoading]=useState(true);const [error,setError]=useState("");
- const [teamAttendance,setTeamAttendance]=useState<TeamAttendance[]>([]);const [attendanceLoading,setAttendanceLoading]=useState(false);const [attendanceError,setAttendanceError]=useState("");
+ const [teamAttendance,setTeamAttendance]=useState<TeamAttendance[]>([]);const [attendanceLoading,setAttendanceLoading]=useState(false);const [attendanceError,setAttendanceError]=useState("");const [enabledModules,setEnabledModules]=useState<string[]|null>(null);
  const load=useCallback(async()=>{
   if(!membership)return;
   const {data,error:err}=await supabase.from("conversations").select("id,customer_name,platform,status,last_message_at").eq("company_id",membership.companyId).order("last_message_at",{ascending:false}).limit(500);
@@ -47,6 +47,7 @@ function Dashboard(){
   setAttendanceLoading(false);
  },[membership,role]);
  useEffect(()=>{void load()},[load]);
+ useEffect(()=>{let active=true;if(!membership?.companyId){setEnabledModules(null);return()=>{active=false;};}void supabase.from("company_module_settings").select("module_key").eq("company_id",membership.companyId).eq("enabled",true).then(({data,error})=>{if(active)setEnabledModules(error?[]:(data??[]).map(item=>item.module_key));});return()=>{active=false;};},[membership?.companyId]);
  useEffect(()=>{void loadAttendance()},[loadAttendance]);
  const presentCount=teamAttendance.filter(item=>item.check_in_at&&!item.check_out_at).length;
  const finishedCount=teamAttendance.filter(item=>item.check_in_at&&item.check_out_at).length;
@@ -62,6 +63,35 @@ function Dashboard(){
   <PageHeader title="لوحة التحكم 👋" subtitle={`أنت تتصفح كـ ${roleLabels[role]} · ${membership?.companyName??""}`}/>
   <div className="mb-1 flex flex-wrap items-center gap-2 text-[11px] text-muted-foreground"><span className="inline-flex items-center gap-1.5 rounded-full border border-primary/15 bg-primary/5 px-3 py-1.5 font-semibold text-primary"><span className="size-1.5 rounded-full bg-primary"/> مساحة العمل نشطة</span><span>ملخص مباشر لعمليات الشركة</span></div>
   <Hero kicker="مساحة خدمة العملاء الموحّدة" title="ردّ على عملائك وبِع أكثر باحتراف" text="إدارة محادثات الشركة والمنتجات والفريق من مكان واحد."/>
+
+  <section className="space-y-3">
+   <SectionTitle title="الوصول السريع للأقسام" hint="كل أدوات مدارك بأيقونات واضحة وأسماء مباشرة"/>
+   <div className="grid grid-cols-3 gap-2.5 sm:grid-cols-4 sm:gap-3 lg:grid-cols-5 xl:grid-cols-6">
+    {([
+     {to:"/orders",label:"الطلبات",hint:"إدارة ومتابعة",icon:ShoppingCart,moduleKey:"orders",tone:"bg-emerald-50 text-emerald-700"},
+     {to:"/daily-orders",label:"طلبات اليوم",hint:"متابعة يومية",icon:CalendarDays,moduleKey:"orders",tone:"bg-teal-50 text-teal-700"},
+     {to:"/customers",label:"الزبائن",hint:"ملفات العملاء",icon:Users,moduleKey:"customers",tone:"bg-sky-50 text-sky-700"},
+     {to:"/knowledge",label:"المنتجات",hint:"المنتجات والأسعار",icon:Package,moduleKey:"products",tone:"bg-violet-50 text-violet-700"},
+     {to:"/purchases",label:"المخزون والمشتريات",hint:"الكميات والتوريد",icon:Warehouse,managerOnly:true,tone:"bg-amber-50 text-amber-700"},
+     {to:"/invoices",label:"الفواتير",hint:"فواتير الطلبات",icon:ReceiptText,moduleKey:"orders",tone:"bg-cyan-50 text-cyan-700"},
+     {to:"/inbox",label:"الرسائل",hint:"صندوق المحادثات",icon:MessagesSquare,moduleKey:"inbox",tone:"bg-blue-50 text-blue-700"},
+     {to:"/reports",label:"التقارير",hint:"نتائج النشاط",icon:ChartNoAxesCombined,moduleKey:"reports",tone:"bg-indigo-50 text-indigo-700"},
+     {to:"/team-management",label:"الموظفون",hint:"إدارة الفريق",icon:UserRoundCog,tone:"bg-orange-50 text-orange-700"},
+     {to:"/tasks",label:"المهام",hint:"متابعة العمل",icon:ClipboardList,moduleKey:"tasks",tone:"bg-lime-50 text-lime-700"},
+     {to:"/business-tools",label:"أدوات الأعمال",hint:"الحملات والخدمات",icon:Megaphone,tone:"bg-pink-50 text-pink-700"},
+     {to:"/command-center",label:"ذكاء مدارك",hint:"مركز السيطرة",icon:BrainCircuit,managerOnly:true,moduleKey:"dashboard",tone:"bg-emerald-100 text-emerald-800"},
+     {to:"/branches",label:"الفروع",hint:"إدارة المواقع",icon:GitBranch,managerOnly:true,tone:"bg-slate-100 text-slate-700"},
+     {to:"/notifications",label:"التنبيهات",hint:"آخر المستجدات",icon:Bell,tone:"bg-rose-50 text-rose-700"},
+     {to:"/settings",label:"الإعدادات",hint:"تفضيلات النظام",icon:Settings,tone:"bg-stone-100 text-stone-700"}
+    ] as const).filter(item => (!item.managerOnly || role === "manager") && (!item.moduleKey || enabledModules === null || enabledModules.includes(item.moduleKey)) && (role !== "agent" || ["/orders","/daily-orders","/customers","/knowledge","/invoices","/inbox","/tasks","/notifications","/settings"].includes(item.to))).map(item => (
+     <Link key={item.to} to={item.to} className="group flex min-h-[118px] flex-col items-center justify-center gap-2 rounded-2xl border border-border/70 bg-card px-2 py-3 text-center shadow-sm transition-all duration-200 hover:-translate-y-0.5 hover:border-primary/35 hover:shadow-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary">
+      <span className={`grid size-12 place-items-center rounded-2xl ${item.tone} transition-transform duration-200 group-hover:scale-105`}><item.icon className="size-6" strokeWidth={1.9}/></span>
+      <span className="text-xs font-extrabold leading-5 text-foreground">{item.label}</span>
+      <span className="text-[10px] leading-4 text-muted-foreground">{item.hint}</span>
+     </Link>
+    ))}
+   </div>
+  </section>
   {error&&<p className="rounded-xl bg-destructive/10 p-3 text-xs text-destructive">{error}</p>}
   <section><SectionTitle title="نظرة عامة" hint="بيانات محفوظة في قاعدة شركتك"/>
    <div className="grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-4">
