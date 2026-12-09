@@ -4,7 +4,7 @@ import {
   LayoutDashboard, Inbox, Bot, CalendarClock, ShieldCheck, MessageSquareWarning, Building2, Users, UserPlus, ShoppingCart, ClipboardList, Printer, Bell, FileText, MapPinCheck, MessageCircle, Activity, GitBranch,
   BookOpen, BarChart3, Settings, Plug, CreditCard, Menu, X, Home, Ticket, Package, PackageCheck, FolderSync, UserRound, WalletCards,
 } from "lucide-react";
-import { roleLabels, useRole } from "@/lib/role";
+import { getRoleLabel, useRole } from "@/lib/role";
 import { useAuth } from "@/lib/auth";
 import { supabase } from "@/lib/supabase";
 import { LanguageSwitcher, useLanguage } from "@/lib/i18n";
@@ -176,7 +176,7 @@ function RoleSwitcher() {
   if (!role) return null;
   return <div className="flex items-center gap-2">
     {workspaces.length > 1 ? <select aria-label={t("تبديل الشركة")} value={membership?.companyId ?? ""} onChange={(e) => switchWorkspace(e.target.value)} className="max-w-36 rounded-xl bg-secondary px-2 py-2 text-xs font-semibold text-secondary-foreground">{workspaces.map((item) => <option key={item.companyId} value={item.companyId}>{item.companyName}</option>)}</select> : <span className="hidden max-w-36 truncate rounded-xl bg-secondary px-3 py-2 text-xs font-semibold text-secondary-foreground sm:inline">{membership?.companyName ?? ""}</span>}
-    <span className="rounded-xl bg-secondary px-3 py-2 text-xs font-semibold text-secondary-foreground">{t(role === "agent" ? membership?.employeeType === "electronic" ? "موظف أونلاين" : "موظف حضوري" : roleLabels[role])}</span>
+    <span className="rounded-xl bg-secondary px-3 py-2 text-xs font-semibold text-secondary-foreground">{t(getRoleLabel(role, membership?.employeeType))}</span>
     <button onClick={() => void signOut()} className="rounded-xl border px-3 py-2 text-xs font-semibold hover:bg-muted">{t("خروج")}</button>
   </div>;
 }
