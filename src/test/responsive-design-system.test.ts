@@ -1,10 +1,11 @@
 import { readFileSync } from "node:fs";
+import { resolve } from "node:path";
 import { describe, expect, it } from "vitest";
 
-const styles = readFileSync(new URL("../styles.css", import.meta.url), "utf8");
-const shell = readFileSync(new URL("../components/app/app-shell.tsx", import.meta.url), "utf8");
-const sharedUi = readFileSync(new URL("../components/app/ui.tsx", import.meta.url), "utf8");
-const rootRoute = readFileSync(new URL("../routes/__root.tsx", import.meta.url), "utf8");
+const styles = readFileSync(resolve(process.cwd(), "src/styles.css"), "utf8");
+const shell = readFileSync(resolve(process.cwd(), "src/components/app/app-shell.tsx"), "utf8");
+const sharedUi = readFileSync(resolve(process.cwd(), "src/components/app/ui.tsx"), "utf8");
+const rootRoute = readFileSync(resolve(process.cwd(), "src/routes/__root.tsx"), "utf8");
 
 const viewportWidths = [320, 360, 375, 390, 414, 430, 768, 1024, 1280, 1440] as const;
 
