@@ -4,6 +4,7 @@ import { describe, expect, it } from "vitest";
 const styles = readFileSync(new URL("../styles.css", import.meta.url), "utf8");
 const shell = readFileSync(new URL("../components/app/app-shell.tsx", import.meta.url), "utf8");
 const sharedUi = readFileSync(new URL("../components/app/ui.tsx", import.meta.url), "utf8");
+const rootRoute = readFileSync(new URL("../routes/__root.tsx", import.meta.url), "utf8");
 
 const viewportWidths = [320, 360, 375, 390, 414, 430, 768, 1024, 1280, 1440] as const;
 
@@ -52,9 +53,16 @@ describe("MADARIK adaptive responsive design system", () => {
 
   it.each(viewportWidths)("covers the %ipx viewport in the responsive breakpoint matrix", (width) => {
     const tier = layoutTier(width);
+    const activeRule = width < 640 ? "@media (max-width: 39.999rem)"
+      : width < 768 ? "@media (min-width: 40rem)"
+      : width < 1024 ? "@media (min-width: 48rem)"
+      : width < 1280 ? "@media (min-width: 64rem)"
+      : width < 1440 ? "@media (min-width: 80rem)"
+      : "@media (min-width: 90rem)";
     expect(width).toBeGreaterThanOrEqual(320);
     expect(width).toBeLessThanOrEqual(1440);
     expect(["compact-mobile", "mobile", "tablet", "desktop", "wide-desktop", "large-desktop"]).toContain(tier);
+    expect(styles).toContain(activeRule);
   });
 
   it("applies the shared responsive shell to every routed page", () => {
@@ -62,6 +70,7 @@ describe("MADARIK adaptive responsive design system", () => {
     expect(shell).toContain("madarik-main-content");
     expect(shell).toContain("var(--madarik-sidebar-width)");
     expect(shell).toContain("var(--madarik-sidebar-offset)");
+    expect(rootRoute).toContain("<AppShell>");
     expect(sharedUi).toContain("madarik-page-flow");
     expect(sharedUi).toContain("madarik-card");
   });
