@@ -10,6 +10,17 @@ alter table public.employee_financial_records
   add constraint employee_financial_records_record_type_check
   check (record_type = any (array['salary'::text, 'penalty'::text, 'deduction'::text, 'reward'::text]));
 
+-- All salary payments must pass through the atomic payroll RPC; direct salary inserts are blocked.
+drop policy if exists employee_financial_records_manager_insert on public.employee_financial_records;
+create policy employee_financial_records_manager_insert
+on public.employee_financial_records for insert to authenticated
+with check (
+  private.has_company_role(company_id, array['manager']::text[])
+  and private.can_access_company_branch(company_id, branch_id)
+  and created_by = (select auth.uid())
+  and record_type in ('penalty','deduction','reward')
+);
+
 create index if not exists employee_financial_records_pending_deductions_idx
   on public.employee_financial_records(company_id, employee_user_id, created_at desc)
   where record_type in ('penalty','deduction')
