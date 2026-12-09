@@ -181,30 +181,6 @@ function RoleSwitcher() {
   </div>;
 }
 
-function EmployeeAccountShortcut() {
-  const { membership, user } = useAuth();
-  const { role } = useRole();
-  const [avatarUrl, setAvatarUrl] = useState("");
-  useEffect(() => {
-    let active = true;
-    if (!membership || !user || (role !== "agent" && role !== "supervisor")) { setAvatarUrl(""); return; }
-    void supabase.from("profiles").select("avatar_path").eq("id", user.id).maybeSingle()
-      .then(async ({ data, error }) => {
-        if (!active || error) return;
-        if (data?.avatar_path) {
-          const { data: signed } = await supabase.storage.from("employee-photos").createSignedUrl(data.avatar_path, 3600);
-          if (active) setAvatarUrl(signed?.signedUrl || "");
-        } else setAvatarUrl("");
-      });
-    return () => { active = false; };
-  }, [membership?.companyId, user?.id, role]);
-  if (role !== "agent" && role !== "supervisor") return null;
-  return <Link to="/employee-account" className="flex min-w-0 items-center gap-2 rounded-xl border border-primary/20 bg-primary/5 px-3 py-2 text-xs font-bold text-primary transition-colors hover:bg-primary/10">
-    {avatarUrl ? <img src={avatarUrl} alt="" className="size-6 shrink-0 rounded-full object-cover"/> : <WalletCards className="size-4 shrink-0"/>}
-    <span className="max-w-28 truncate">كشف راتبي</span>
-  </Link>;
-}
-
 export function getMobileNavigation(role: "manager" | "supervisor" | "agent", employeeType: "electronic" | "onsite" = "electronic") {
   const isEmployee = role === "agent";
   return [
@@ -286,5 +262,5 @@ export function AppShell({ children }: { children: ReactNode }) {
   return <div dir={direction} className="flex h-[100dvh] min-h-0 flex-col overflow-hidden overscroll-none bg-background font-sans text-foreground" style={{ overscrollBehavior: "none" }}>
     <aside className="fixed inset-y-3 start-3 z-30 hidden w-[15rem] overflow-hidden rounded-3xl border border-sidebar-border bg-sidebar shadow-xl lg:block"><Sidebar logoUrl={logoUrl} isPlatformAdmin={isPlatformAdmin}/></aside>
     {open&&<div className="fixed inset-0 z-40 lg:hidden"><button aria-label="إغلاق القائمة" className="absolute inset-0 bg-foreground/35 backdrop-blur-[2px]" onClick={()=>setOpen(false)}/><section role="dialog" aria-modal="true" aria-label="قائمة المزيد" className="absolute inset-x-0 bottom-0 flex max-h-[88dvh] flex-col overflow-hidden rounded-t-[2rem] border border-border/70 bg-sidebar shadow-[0_-18px_60px_-24px_rgba(0,0,0,0.35)] animate-in slide-in-from-bottom-6 duration-200"><div className="shrink-0 px-5 pt-3 pb-2"><div className="mx-auto mb-3 h-1.5 w-12 rounded-full bg-muted-foreground/25"/><div className="flex items-center justify-between gap-3"><div><p className="text-base font-extrabold text-sidebar-foreground">كل أقسام مدارك</p><p className="mt-0.5 text-xs font-medium text-muted-foreground">اختصارات مرتبة حسب مهامك وصلاحياتك</p></div><button type="button" aria-label="إغلاق القائمة" onClick={()=>setOpen(false)} className="grid size-10 shrink-0 place-items-center rounded-xl border border-sidebar-border bg-background text-muted-foreground transition-colors hover:bg-muted"><X className="size-5"/></button></div></div><div className="min-h-0 flex-1 overflow-y-auto overscroll-contain touch-pan-y [-webkit-overflow-scrolling:touch]"><Sidebar mobile onNavigate={()=>setOpen(false)} logoUrl={logoUrl} isPlatformAdmin={isPlatformAdmin}/></div></section></div>}
-    <div className="flex h-full min-h-0 min-w-0 flex-1 flex-col overflow-hidden lg:ps-64"><header className="z-20 shrink-0 border-b bg-background/85 backdrop-blur-md lg:border-0 lg:bg-transparent lg:backdrop-blur-none"><div className="mx-auto flex min-h-[4.5rem] max-w-6xl translate-y-[5mm] items-center lg:translate-y-0 justify-between gap-3 px-4 py-4 sm:px-6 lg:px-8 lg:pt-6"><div className="flex min-w-0 items-center gap-3"><div className="flex min-w-0 items-center gap-2 lg:hidden"><img src="/madarik-logo.svg" alt="مدارك" className="size-7 shrink-0 object-contain"/><div className="min-w-0 leading-tight"><p className="truncate text-xs font-extrabold">مدارك</p><p dir="ltr" className="text-[9px] font-bold tracking-wider text-muted-foreground">MADARIK</p></div></div><EmployeeAccountShortcut/></div><div className="flex shrink-0 items-center gap-2"><RoleSwitcher/></div></div></header><main className="mx-auto min-h-0 w-full max-w-6xl flex-1 overflow-y-auto overscroll-contain px-4 pb-[calc(11rem+env(safe-area-inset-bottom))] pt-4 sm:px-6 lg:px-8 lg:pb-16" style={{ WebkitOverflowScrolling: "touch", overscrollBehaviorY: "contain" }}>{children}</main></div><BottomNavigation path={path} onMenuClick={()=>setOpen(true)}/></div>;
+    <div className="flex h-full min-h-0 min-w-0 flex-1 flex-col overflow-hidden lg:ps-64"><header className="z-20 shrink-0 border-b bg-background/85 backdrop-blur-md lg:border-0 lg:bg-transparent lg:backdrop-blur-none"><div className="mx-auto flex min-h-[4.5rem] max-w-6xl translate-y-[5mm] items-center lg:translate-y-0 justify-between gap-3 px-4 py-4 sm:px-6 lg:px-8 lg:pt-6"><div className="flex min-w-0 items-center gap-3"><div className="flex min-w-0 items-center gap-2 lg:hidden"><img src="/madarik-logo.svg" alt="مدارك" className="size-7 shrink-0 object-contain"/><div className="min-w-0 leading-tight"><p className="truncate text-xs font-extrabold">مدارك</p><p dir="ltr" className="text-[9px] font-bold tracking-wider text-muted-foreground">MADARIK</p></div></div></div><div className="flex shrink-0 items-center gap-2"><RoleSwitcher/></div></div></header><main className="mx-auto min-h-0 w-full max-w-6xl flex-1 overflow-y-auto overscroll-contain px-4 pb-[calc(11rem+env(safe-area-inset-bottom))] pt-4 sm:px-6 lg:px-8 lg:pb-16" style={{ WebkitOverflowScrolling: "touch", overscrollBehaviorY: "contain" }}>{children}</main></div><BottomNavigation path={path} onMenuClick={()=>setOpen(true)}/></div>;
 }
