@@ -646,12 +646,32 @@ function InboxContent() {
               </button>
               {salesOpen && <div className="mt-2 max-h-[48dvh] space-y-3 overflow-y-auto overscroll-contain rounded-xl border border-[#34454d] bg-[#17232a] p-3 text-[#e9edef]">
                 <div className="flex items-center gap-2"><Search className="size-4 text-[#aebac1]"/><input value={salesSearch} onChange={(e)=>setSalesSearch(e.target.value)} placeholder="ابحث عن منتج..." className="min-w-0 flex-1 rounded-lg border border-[#40515a] bg-[#202c33] px-3 py-2 text-sm outline-none"/></div>
-                <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+                <div className="space-y-2">
                   {salesProducts.filter((p)=>p.name.toLocaleLowerCase("ar").includes(salesSearch.trim().toLocaleLowerCase("ar"))).map((product)=>{
                     const variants=salesVariants.filter((v)=>v.product_id===product.id);
-                    return <div key={product.id} className="rounded-xl border border-[#3a4b54] bg-[#202c33] p-3">
-                      <div className="flex items-start justify-between gap-2"><div className="min-w-0"><p className="truncate text-sm font-bold">{product.name}</p>{product.description && <p className="mt-1 line-clamp-1 text-[11px] text-[#aebac1]">{product.description}</p>}<p className="mt-1 text-xs font-bold text-[#00d6a0]">{Number(variants.find(v=>v.id===salesVariantChoice[product.id])?.price ?? product.price).toLocaleString("en-US")} {product.currency_code}</p></div><button type="button" onClick={()=>addSalesProduct(product)} className="grid size-9 shrink-0 place-items-center rounded-lg bg-[#00a884] text-white" aria-label={"إضافة "+product.name}><Plus className="size-5"/></button></div>
-                      {variants.length>0 && <label className="mt-2 block"><span className="mb-1 flex items-center gap-1 text-[11px] text-[#c5d1d8]"><Ruler className="size-3"/>المقاس / اللون</span><select value={salesVariantChoice[product.id]??""} onChange={(e)=>setSalesVariantChoice((old)=>({...old,[product.id]:e.target.value}))} className="w-full rounded-lg border border-[#40515a] bg-[#111b21] px-2 py-2 text-xs"><option value="">اختر المقاس أو اللون</option>{variants.map((v)=><option key={v.id} value={v.id} disabled={v.stock_quantity<=0}>{[v.size_label,v.color_label].filter(Boolean).join(" / ") || v.sku || "متغير"} — مخزون {v.stock_quantity}</option>)}</select></label>}
+                    const chosen=variants.find(v=>v.id===salesVariantChoice[product.id])??null;
+                    const colors=[...new Set(variants.map(v=>v.color_label).filter((v):v is string=>Boolean(v)))];
+                    const sizes=[...new Set(variants.map(v=>v.size_label).filter((v):v is string=>Boolean(v)))];
+                    const selectedLine=salesLines.find(line=>line.product.id===product.id&&line.variant?.id===(chosen?.id??null));
+                    const swatch=(label:string)=>/أبيض|white/i.test(label)?"#f8fafc":/أسود|black/i.test(label)?"#080808":/رمادي|gray|grey/i.test(label)?"#92979d":/أزرق|blue/i.test(label)?"#2675e8":/أحمر|red/i.test(label)?"#e34242":/أخضر|green/i.test(label)?"#15965d":"#b6a17a";
+                    return <div key={product.id} className="rounded-[18px] border border-[#3a3a3a] bg-[#242629] p-2.5 shadow-[0_4px_14px_rgba(0,0,0,.2)]">
+                      <div className="flex items-center gap-3">
+                        <div className="grid size-[82px] shrink-0 place-items-center overflow-hidden rounded-xl border border-white/10 bg-gradient-to-br from-[#51545a] to-[#242629] text-white"><ShoppingBag className="size-9 opacity-75"/></div>
+                        <div className="min-w-0 flex-1">
+                          <p className="line-clamp-2 text-[14px] font-extrabold text-white">{product.name}</p>
+                          <p className="mt-1 text-[12px] font-semibold text-[#c7c7c7]">{Number(chosen?.price??product.price).toLocaleString("en-US")} {product.currency_code}</p>
+                          {product.description&&<p className="mt-1 line-clamp-1 text-[10px] text-[#aebac1]">{product.description}</p>}
+                        </div>
+                        <div className="flex shrink-0 items-center gap-1.5">
+                          <button type="button" onClick={()=>selectedLine&&setSalesLines(old=>old.map(x=>x===selectedLine?{...x,quantity:x.quantity-1}:x).filter(x=>x.quantity>0))} disabled={!selectedLine} className="grid size-9 place-items-center rounded-xl bg-[#1769cf] text-white disabled:opacity-35"><Minus className="size-5"/></button>
+                          <span className="grid size-9 place-items-center rounded-xl bg-[#111111] text-[15px] font-bold text-white">{selectedLine?.quantity??0}</span>
+                          <button type="button" onClick={()=>addSalesProduct(product)} className="grid size-9 place-items-center rounded-xl bg-[#1769cf] text-white"><Plus className="size-5"/></button>
+                        </div>
+                      </div>
+                      {colors.length>0&&<div className="mt-3 flex items-center justify-between gap-2"><span className="text-[12px] font-bold text-white">اللون:</span><div className="flex flex-wrap items-center gap-2">{colors.map(color=>{const active=chosen?.color_label===color;return <button key={color} type="button" title={color} onClick={()=>{const target=variants.find(v=>v.color_label===color&&(!chosen?.size_label||v.size_label===chosen.size_label))??variants.find(v=>v.color_label===color);if(target)setSalesVariantChoice(old=>({...old,[product.id]:target.id}));}} className={"size-7 rounded-full border-2 "+(active?"border-[#1684ee] ring-2 ring-[#1684ee]/30":"border-white/25")} style={{backgroundColor:swatch(color)}}/>})}</div></div>}
+                      {sizes.length>0&&<div className="mt-2 flex items-center justify-between gap-2"><span className="text-[12px] font-bold text-white">المقاس:</span><div className="flex flex-wrap items-center gap-1.5">{sizes.map(size=>{const active=chosen?.size_label===size;const target=variants.find(v=>v.size_label===size&&(!chosen?.color_label||v.color_label===chosen.color_label))??variants.find(v=>v.size_label===size);return <button key={size} type="button" onClick={()=>target&&setSalesVariantChoice(old=>({...old,[product.id]:target.id}))} className={"min-w-10 rounded-lg border px-3 py-1 text-[11px] font-bold "+(active?"border-[#1684ee] bg-[#1769cf] text-white":"border-[#59616a] bg-[#202124] text-white")}>{size}</button>})}</div></div>}
+                      {variants.length>0&&!chosen&&<p className="mt-2 text-[10px] text-amber-300">اختَر اللون والمقاس قبل الإضافة إلى الطلب.</p>}
+                      <button type="button" onClick={()=>addSalesProduct(product)} className="mt-3 flex w-full items-center justify-center gap-2 rounded-xl bg-[#1769cf] px-3 py-2.5 text-[13px] font-extrabold text-white shadow-sm"><ShoppingCart className="size-4"/>إضافة إلى السلة</button>
                     </div>;
                   })}
                 </div>
