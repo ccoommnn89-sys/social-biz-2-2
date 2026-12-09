@@ -120,6 +120,14 @@ async function mockWorkspaceApi(page: Page) {
       }
       return;
     }
+    if (path.endsWith("/company_subscriptions")) {
+      await route.fulfill({
+        status: 200,
+        headers,
+        body: JSON.stringify([{ status: "active", ends_at: "2099-12-31T23:59:59.000Z", trial_ends_at: null }]),
+      });
+      return;
+    }
     if (path.endsWith("/company_branches") || path.endsWith("/company_business_units") ||
         path.endsWith("/company_module_settings") || path.endsWith("/customers") ||
         path.endsWith("/platform_admins") || path.endsWith("/audit_logs") ||
@@ -174,20 +182,8 @@ test("inbox list, conversation, composer and scrolling fit target widths and sho
   await installAuthenticatedSession(page);
   await mockWorkspaceApi(page);
   await page.setViewportSize({ width: 390, height: 844 });
-  const apiRequests: string[] = [];
-  page.on("request", (request) => {
-    if (request.url().includes("supabase.co")) apiRequests.push(request.method() + " " + new URL(request.url()).pathname);
-  });
-  page.on("pageerror", (error) => console.log("INBOX_PAGE_ERROR", error.message));
   await page.goto("/inbox");
-  await page.waitForTimeout(2500);
-  console.log("INBOX_DEBUG", {
-    url: page.url(),
-    body: (await page.locator("body").innerText()).slice(0, 1800),
-    storedSession: Boolean(await page.evaluate(() => localStorage.getItem("sb-xgumnyoqwdhsywlhiayr-auth-token"))),
-    apiRequests,
-  });
-  await page.screenshot({ path: "test-results/screenshots/inbox-before-row-check.png" });
+  await page.screenshot({ path: "test-results/screenshots/inbox-list-390x844.png" });
 
   const conversationRow = page.locator("button").filter({ hasText: "اسم عميل طويل جداً" }).first();
   await expect(conversationRow).toBeVisible({ timeout: 30_000 });
