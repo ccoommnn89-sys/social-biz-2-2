@@ -101,6 +101,7 @@ function InboxContent() {
   const [salesAddress, setSalesAddress] = useState("");
   const [salesBusy, setSalesBusy] = useState(false);
   const [salesShippingOpen, setSalesShippingOpen] = useState(false);
+  const [uploadingProductImage, setUploadingProductImage] = useState<string | null>(null);
 
 
   const loadConversations = useCallback(async () => {
@@ -658,7 +659,7 @@ function InboxContent() {
                     const swatch=(label:string)=>/أبيض|white/i.test(label)?"#f8fafc":/أسود|black/i.test(label)?"#080808":/رمادي|gray|grey/i.test(label)?"#92979d":/أزرق|blue/i.test(label)?"#2675e8":/أحمر|red/i.test(label)?"#e34242":/أخضر|green/i.test(label)?"#15965d":"#b6a17a";
                     return <div key={product.id} className="rounded-[18px] border border-[#3a3a3a] bg-[#242629] p-2.5 shadow-[0_4px_14px_rgba(0,0,0,.2)]">
                       <div className="flex items-center gap-3">
-                        <div className="grid size-[82px] shrink-0 place-items-center overflow-hidden rounded-xl border border-white/10 bg-gradient-to-br from-[#51545a] to-[#242629] text-white">{product.image_path ? <img src={supabase.storage.from("product-images").getPublicUrl(product.image_path).data.publicUrl} alt={product.name} className="h-full w-full object-cover"/> : <ShoppingBag className="size-9 opacity-75"/>}</div>
+                        <div className="relative grid size-[82px] shrink-0 place-items-center overflow-hidden rounded-xl border border-white/10 bg-gradient-to-br from-[#51545a] to-[#242629] text-white">{product.image_path ? <img src={supabase.storage.from("product-images").getPublicUrl(product.image_path).data.publicUrl} alt={product.name} className="h-full w-full object-cover"/> : <ShoppingBag className="size-9 opacity-75"/>}{role==="manager"&&<label className="absolute inset-x-0 bottom-0 cursor-pointer bg-black/75 py-1 text-center text-[9px] font-bold text-white">{uploadingProductImage===product.id?"...":"تغيير الصورة"}<input type="file" accept="image/jpeg,image/png,image/webp" className="hidden" disabled={uploadingProductImage!==null} onChange={async(e)=>{const file=e.target.files?.[0];e.target.value="";if(!file)return;if(file.size>5*1024*1024){setNotice("حجم الصورة يجب ألا يتجاوز 5 ميغابايت.");return;}setUploadingProductImage(product.id);try{const ext=file.type==="image/png"?"png":file.type==="image/webp"?"webp":"jpg";const path=membership.companyId+"/"+product.id+"/"+Date.now()+"."+ext;const {error:uploadError}=await supabase.storage.from("product-images").upload(path,file,{contentType:file.type,upsert:true});if(uploadError)throw uploadError;const {error:updateError}=await supabase.from("products").update({image_path:path}).eq("id",product.id).eq("company_id",membership.companyId);if(updateError)throw updateError;setSalesProducts(old=>old.map(p=>p.id===product.id?{...p,image_path:path}:p));setNotice("تم حفظ صورة المنتج.");}catch(err){setNotice(err instanceof Error?err.message:"تعذر رفع صورة المنتج.");}finally{setUploadingProductImage(null);}}}/></label>}</div>
                         <div className="min-w-0 flex-1">
                           <p className="line-clamp-2 text-[14px] font-extrabold text-white">{product.name}</p>
                           <p className="mt-1 text-[12px] font-semibold text-[#c7c7c7]">{Number(chosen?.price??product.price).toLocaleString("en-US")} {product.currency_code}</p>
