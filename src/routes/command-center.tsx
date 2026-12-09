@@ -289,7 +289,7 @@ function CommandCenterPage() {
       answers.push("ما حددت المقصود بدقة. أگدر أجاوب عن المبيعات، الحسابات، المخزون، الرسائل، الطلبات، المهام، أو أداء الفريق. تگدر تجمع أكثر من سؤال بجملة وحدة.");
     }
     setAssistantQuestion(rawQuestion);
-    setAssistantAnswer(answers.join("\\n\\n"));
+    setAssistantAnswer(answers.join("\n\n"));
   }
 
   function startVoiceAssistant() {
