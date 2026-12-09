@@ -41,6 +41,15 @@ const statusLabels = { ai: "المساعد الذكي", human: "موظف بشر�
 const statusTone = { ai: "primary", human: "success", waiting: "warning", closed: "muted" } as const;
 
 function InboxPage() {
+  const { membership } = useAuth();
+  const { role } = useRole();
+  if (role === "agent" && membership?.employeeType !== "electronic") {
+    return <Page><PageHeader title="صندوق الرسائل" description="هذا القسم متاح للمدير والمشرف والموظف الإلكتروني فقط." /><Card className="p-6 text-center"><p className="font-bold">غير مسموح بالوصول</p><p className="mt-2 text-sm text-muted-foreground">صندوق رسائل الزبائن غير متاح للموظف الحضوري.</p></Card></Page>;
+  }
+  return <InboxContent />;
+}
+
+function InboxContent() {
   const { membership, user } = useAuth();
   const { role } = useRole();
   const { status: initialStatus } = Route.useSearch();
