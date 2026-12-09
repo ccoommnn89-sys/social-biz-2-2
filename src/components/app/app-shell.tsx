@@ -141,7 +141,7 @@ function Sidebar({ onNavigate, logoUrl, mobile = false, isPlatformAdmin = false 
   const activeGroup = (entry: NavEntry) => entry.to === currentPath;
   const sectionIsActive = (section: typeof visibleGroups[number]) =>
     section.items.some((entry) => activeGroup(entry));
-  return <div className={`flex ${mobile ? "h-auto min-h-full overflow-visible rounded-none bg-sidebar px-4 pt-5 pb-[calc(env(safe-area-inset-bottom)+1.5rem)]" : "h-full min-h-0 flex-col overflow-y-auto overscroll-contain rounded-3xl bg-sidebar px-3 py-6"}`} style={mobile ? undefined : { WebkitOverflowScrolling: "touch" }}>
+  return <div className={`flex ${mobile ? "h-auto min-h-full flex-col overflow-visible rounded-none bg-sidebar px-4 pt-5 pb-[calc(env(safe-area-inset-bottom)+1.5rem)]" : "h-full min-h-0 flex-col overflow-y-auto overscroll-contain rounded-3xl bg-sidebar px-3 py-6"}`} style={mobile ? undefined : { WebkitOverflowScrolling: "touch" }}>
     <div className="flex items-center justify-between gap-2 px-2">
       <div className="flex min-w-0 items-center gap-3">
         <div className="grid size-11 shrink-0 place-items-center overflow-hidden rounded-2xl bg-sidebar-accent text-lg font-bold text-sidebar-primary shadow-lg shadow-black/20 ring-1 ring-white/10">{<img src={logoUrl || "/madarik-logo.svg"} alt="مدارك" className="size-full object-contain"/>}</div>
