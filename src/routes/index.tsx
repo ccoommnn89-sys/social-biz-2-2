@@ -8,7 +8,7 @@ import { useAuth } from "@/lib/auth";
 import { supabase } from "@/lib/supabase";
 import { pageHead } from "@/lib/seo";
 import type { Platform } from "@/lib/demo-data";
-import { MessageSquare, Bot, Clock3, CheckCircle2, UsersRound, Inbox, ArrowLeft, ShieldCheck, Package, Plug, ShoppingCart, Users, Warehouse, Wallet, ReceiptText, Truck, MessagesSquare, ChartNoAxesCombined, UserRoundCog, Megaphone, BrainCircuit, Bell, CalendarDays, ClipboardList, GitBranch, Settings, Activity, CircleGauge, MessageSquareText, WalletCards } from "lucide-react";
+import { MessageSquare, Bot, Clock3, CheckCircle2, UsersRound, Inbox, ArrowLeft, ShieldCheck, Package, Plug, ShoppingCart, Users, Warehouse, Wallet, ReceiptText, Truck, MessagesSquare, ChartNoAxesCombined, UserRoundCog, Megaphone, BrainCircuit, Bell, CalendarDays, ClipboardList, GitBranch, Settings, Activity, CircleGauge, MessageSquareText, WalletCards, Banknote } from "lucide-react";
 
 export const Route=createFileRoute("/")({head:()=>pageHead("لوحة التحكم","نظرة عامة على خدمة العملاء والمبيعات."),component:Dashboard});
 type Conversation={id:string;customer_name:string;platform:Platform;status:"ai"|"human"|"waiting"|"closed";last_message_at:string};
@@ -241,10 +241,10 @@ function Dashboard(){
     {([
      {to:"/tasks",label:"مهامي اليوم",hint:"المهام المسندة ومواعيدها",icon:ClipboardList,tone:"bg-lime-50 text-lime-700",moduleKey:"tasks"},
      {to:"/attendance",label:role==="manager"?"متابعة الفريق":"دوامي",hint:"الحضور والانصراف والشفتات",icon:UsersRound,tone:"bg-orange-50 text-orange-700"},
-     {to:"/reports",label:"تحليل الأداء",hint:"تقارير ونتائج العمل",icon:ChartNoAxesCombined,tone:"bg-indigo-50 text-indigo-700",moduleKey:"reports"},
+     {to:"/payroll",label:"إدارة الرواتب",hint:"رواتب الموظفين وسجل الصرف",icon:Banknote,tone:"bg-indigo-50 text-indigo-700",managerOnly:true},
      {to:"/notifications",label:"التنبيهات المهمة",hint:"آخر التنبيهات والمتابعات",icon:Bell,tone:"bg-rose-50 text-rose-700"},
      {to:"/employee-account",label:"كشف راتبي",hint:"راتبي ومستحقاتي وسجل الاستلام",icon:WalletCards,tone:"bg-emerald-50 text-emerald-700",agentOnly:true}
-    ] as const).filter(item=>(!item.moduleKey||enabledModules===null||enabledModules.includes(item.moduleKey))&&(role!=="agent"||["/tasks","/attendance","/notifications","/employee-account"].includes(item.to))&&(!("agentOnly" in item)||role==="agent")).map(item=><Link key={item.to} to={item.to} className="group flex min-h-[104px] items-center gap-3 rounded-2xl border border-border/70 bg-card p-3 shadow-sm transition-all hover:-translate-y-0.5 hover:border-primary/30 hover:shadow-md sm:min-h-[112px] sm:p-4">
+    ] as const).filter(item=>(!item.moduleKey||enabledModules===null||enabledModules.includes(item.moduleKey))&&(role!=="agent"||["/tasks","/attendance","/notifications","/employee-account"].includes(item.to))&&(!("agentOnly" in item)||role==="agent")&&(!("managerOnly" in item)||role==="manager")).map(item=><Link key={item.to} to={item.to} className="group flex min-h-[104px] items-center gap-3 rounded-2xl border border-border/70 bg-card p-3 shadow-sm transition-all hover:-translate-y-0.5 hover:border-primary/30 hover:shadow-md sm:min-h-[112px] sm:p-4">
      <span className={`grid size-10 shrink-0 place-items-center rounded-xl ${item.tone}`}><item.icon className="size-5"/></span>
      <span className="min-w-0"><span className="block text-xs font-extrabold leading-5 text-foreground">{item.label}</span><span className="mt-1 block text-[10px] leading-4 text-muted-foreground">{item.hint}</span></span>
      <ArrowLeft className="ms-auto size-4 shrink-0 text-muted-foreground transition-transform group-hover:-translate-x-1"/>
