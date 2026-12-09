@@ -633,7 +633,7 @@ function InboxContent() {
 
   return (
     <Page>
-      <section dir="rtl" className="-mx-4 -mt-4 flex min-h-[100dvh] min-w-0 flex-col bg-[#0b141a] text-[#e9edef] sm:mx-0 sm:mt-0 sm:rounded-2xl sm:border sm:border-[#26343b]">
+      <section dir="rtl" className="flex min-h-[100dvh] min-w-0 flex-col bg-[#0b141a] text-[#e9edef] sm:rounded-2xl sm:border sm:border-[#26343b]">
         <header className="flex min-h-[calc(52px+env(safe-area-inset-top))] shrink-0 items-center justify-between border-b border-white/10 bg-[#0b141a] px-4 pt-[env(safe-area-inset-top)]">
           <div className="flex items-center gap-3"><span className="text-2xl text-[#e9edef]">›</span><h1 className="text-[19px] font-extrabold tracking-tight text-[#20c875]">المحادثات</h1></div>
           <button onClick={() => void loadConversations()} className="grid size-9 place-items-center rounded-full text-[#d7e0e4] hover:bg-white/10" aria-label="تحديث المحادثات"><RefreshCw className="size-5"/></button>
