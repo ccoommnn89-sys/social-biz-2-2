@@ -21,18 +21,14 @@ const groups: { label: string; items: NavEntry[] }[] = [
   { label: "الزبائن والمبيعات", items: [
     { to: "/customers", label: "إدارة الزبائن", icon: Users, moduleKey: "customers" },
     { to: "/sales", label: "مسار المبيعات", icon: BarChart3, moduleKey: "sales" },
-    { label: "إدارة الطلبات", icon: ShoppingCart, children: [
-      { to: "/orders", label: "جميع الطلبات", icon: ShoppingCart, moduleKey: "orders" },
-      { to: "/daily-orders", label: "طلبات اليوم", icon: Printer, moduleKey: "orders" },
-      { to: "/order-tracking", label: "متابعة استفسارات الزبائن", icon: PackageCheck, moduleKey: "orders" },
-      { to: "/invoices", label: "الفواتير", icon: FileText, moduleKey: "orders" },
-    ]},
-    { label: "خدمة العملاء", icon: Headset, children: [
-      { to: "/inbox", label: "الرسائل", icon: Inbox, moduleKey: "inbox" },
-      { to: "/handoff", label: "تحويل المساعد الذكي", icon: Bot, moduleKey: "inbox" },
-      { to: "/moderation", label: "مراجعة التعليقات", icon: MessageSquareWarning, moduleKey: "content" },
-      { to: "/tickets", label: "الشكاوى والتذاكر", icon: Ticket },
-    ]},
+    { to: "/orders", label: "جميع الطلبات", icon: ShoppingCart, moduleKey: "orders" },
+    { to: "/daily-orders", label: "طلبات اليوم", icon: Printer, moduleKey: "orders" },
+    { to: "/order-tracking", label: "متابعة استفسارات الزبائن", icon: PackageCheck, moduleKey: "orders" },
+    { to: "/invoices", label: "الفواتير", icon: FileText, moduleKey: "orders" },
+    { to: "/inbox", label: "الرسائل", icon: Inbox, moduleKey: "inbox" },
+    { to: "/handoff", label: "تحويل المساعد الذكي", icon: Bot, moduleKey: "inbox" },
+    { to: "/moderation", label: "مراجعة التعليقات", icon: MessageSquareWarning, moduleKey: "content" },
+    { to: "/tickets", label: "الشكاوى والتذاكر", icon: Ticket },
   ]},
   { label: "إدارة الفريق والعمل اليومي", items: [
     { to: "/team-management", label: "إضافة وإدارة الموظفين", icon: Users },
@@ -142,8 +138,6 @@ function Sidebar({ onNavigate, logoUrl, mobile = false }: { onNavigate?: () => v
       return canSeeItem(entry) ? [entry] : [];
     }),
   })).filter((group) => group.items.length > 0);
-  const [expandedGroups, setExpandedGroups] = useState<Record<string, boolean>>({});
-  
   const currentPath = useRouterState({ select: (state) => state.location.pathname });
   const activeGroup = (entry: NavEntry) =>
     "children" in entry ? entry.children.some((child) => child.to === currentPath) : entry.to === currentPath;
@@ -180,7 +174,7 @@ function Sidebar({ onNavigate, logoUrl, mobile = false }: { onNavigate?: () => v
     <div className="mt-auto pt-6">
       <div className="flex items-center justify-between rounded-2xl border border-sidebar-border bg-sidebar-accent/50 px-3 py-3">
         <span className="text-xs font-bold text-sidebar-foreground">الإصدار</span>
-        <span dir="ltr" className="rounded-full bg-primary/10 px-3 py-1.5 text-[11px] font-extrabold text-primary">V3.15</span>
+        <span dir="ltr" className="rounded-full bg-primary/10 px-3 py-1.5 text-[11px] font-extrabold text-primary">V3.16</span>
       </div>
     </div>
   </div>;
