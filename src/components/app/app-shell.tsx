@@ -13,6 +13,38 @@ type NavPath = "/employee-account" | "/branches" | "/team-management" | "/" | "/
 
 type NavItem = { to: NavPath; label: string; icon: typeof Inbox; managerOnly?: boolean; managerOrSupervisorOnly?: boolean; platformAdminOnly?: boolean; employeeAccountOnly?: boolean; moduleKey?: string };
 type NavEntry = NavItem;
+  const navIconColors: Partial<Record<NavPath, string>> = {
+    "/": "text-sky-600 dark:text-sky-400",
+    "/inbox": "text-blue-600 dark:text-blue-400",
+    "/handoff": "text-violet-600 dark:text-violet-400",
+    "/tasks": "text-lime-700 dark:text-lime-400",
+    "/attendance": "text-orange-600 dark:text-orange-400",
+    "/notifications": "text-rose-600 dark:text-rose-400",
+    "/tickets": "text-red-600 dark:text-red-400",
+    "/subscription": "text-emerald-600 dark:text-emerald-400",
+    "/team-management": "text-amber-700 dark:text-amber-400",
+    "/team-chat": "text-cyan-600 dark:text-cyan-400",
+    "/leave": "text-teal-600 dark:text-teal-400",
+    "/shifts": "text-indigo-600 dark:text-indigo-400",
+    "/orders": "text-emerald-600 dark:text-emerald-400",
+    "/daily-orders": "text-teal-600 dark:text-teal-400",
+    "/order-tracking": "text-sky-600 dark:text-sky-400",
+    "/invoices": "text-cyan-700 dark:text-cyan-400",
+    "/sales": "text-pink-600 dark:text-pink-400",
+    "/customers": "text-blue-600 dark:text-blue-400",
+    "/knowledge": "text-violet-600 dark:text-violet-400",
+    "/content": "text-fuchsia-600 dark:text-fuchsia-400",
+    "/moderation": "text-rose-600 dark:text-rose-400",
+    "/reports": "text-indigo-600 dark:text-indigo-400",
+    "/business-tools": "text-pink-600 dark:text-pink-400",
+    "/settings": "text-slate-600 dark:text-slate-400",
+    "/integrations": "text-sky-700 dark:text-sky-400",
+    "/branches": "text-amber-700 dark:text-amber-400",
+    "/purchases": "text-yellow-700 dark:text-yellow-400",
+    "/command-center": "text-emerald-700 dark:text-emerald-400",
+    "/employee-account": "text-green-600 dark:text-green-400",
+    "/platform-admin": "text-purple-600 dark:text-purple-400",
+  };
 const groups: { label: string; items: NavEntry[] }[] = [
   { label: "الرئيسية", items: [
     { to: "/", label: "لوحة التحكم", icon: LayoutDashboard, moduleKey: "dashboard" },
@@ -143,38 +175,6 @@ function Sidebar({ onNavigate, logoUrl, mobile = false, isPlatformAdmin = false 
   const activeGroup = (entry: NavEntry) => entry.to === currentPath;
   const sectionIsActive = (section: typeof visibleGroups[number]) =>
     section.items.some((entry) => activeGroup(entry));
-  const navIconColors: Partial<Record<NavPath, string>> = {
-    "/": "text-sky-600 dark:text-sky-400",
-    "/inbox": "text-blue-600 dark:text-blue-400",
-    "/handoff": "text-violet-600 dark:text-violet-400",
-    "/tasks": "text-lime-700 dark:text-lime-400",
-    "/attendance": "text-orange-600 dark:text-orange-400",
-    "/notifications": "text-rose-600 dark:text-rose-400",
-    "/tickets": "text-red-600 dark:text-red-400",
-    "/subscription": "text-emerald-600 dark:text-emerald-400",
-    "/team-management": "text-amber-700 dark:text-amber-400",
-    "/team-chat": "text-cyan-600 dark:text-cyan-400",
-    "/leave": "text-teal-600 dark:text-teal-400",
-    "/shifts": "text-indigo-600 dark:text-indigo-400",
-    "/orders": "text-emerald-600 dark:text-emerald-400",
-    "/daily-orders": "text-teal-600 dark:text-teal-400",
-    "/order-tracking": "text-sky-600 dark:text-sky-400",
-    "/invoices": "text-cyan-700 dark:text-cyan-400",
-    "/sales": "text-pink-600 dark:text-pink-400",
-    "/customers": "text-blue-600 dark:text-blue-400",
-    "/knowledge": "text-violet-600 dark:text-violet-400",
-    "/content": "text-fuchsia-600 dark:text-fuchsia-400",
-    "/moderation": "text-rose-600 dark:text-rose-400",
-    "/reports": "text-indigo-600 dark:text-indigo-400",
-    "/business-tools": "text-pink-600 dark:text-pink-400",
-    "/settings": "text-slate-600 dark:text-slate-400",
-    "/integrations": "text-sky-700 dark:text-sky-400",
-    "/branches": "text-amber-700 dark:text-amber-400",
-    "/purchases": "text-yellow-700 dark:text-yellow-400",
-    "/command-center": "text-emerald-700 dark:text-emerald-400",
-    "/employee-account": "text-green-600 dark:text-green-400",
-    "/platform-admin": "text-purple-600 dark:text-purple-400",
-  };
   return <div className={`flex ${mobile ? "h-auto min-h-full flex-col overflow-visible rounded-none bg-sidebar px-4 pt-5 pb-[calc(env(safe-area-inset-bottom)+1.5rem)]" : "h-full min-h-0 flex-col overflow-y-auto overscroll-contain rounded-3xl bg-sidebar px-3 py-6"}`} style={mobile ? undefined : { WebkitOverflowScrolling: "touch" }}>
     <div className="flex items-center justify-between gap-2 px-2">
       <div className="flex min-w-0 items-center gap-3">
