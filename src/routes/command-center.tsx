@@ -192,6 +192,16 @@ function CommandCenterPage() {
     return list;
   }, [waitingConversations.length, overdueTasks.length, activeOrders.length, loyalty.length, loyaltyPointsTotal]);
 
+  const intelligenceSignals = [
+    ...(waitingConversations.length ? [{ key: "messages", title: "رسائل تنتظر الرد", count: waitingConversations.length, detail: "راجع صندوق الرسائل ووزّع المحادثات على الفريق.", href: "/inbox", tone: "warning" as const }] : []),
+    ...(overdueTasks.length ? [{ key: "tasks", title: "مهام متأخرة", count: overdueTasks.length, detail: "راجع موعد المهمة والموظف المسؤول.", href: "/tasks", tone: "warning" as const }] : []),
+    ...(lowStockProducts.length ? [{ key: "stock", title: "منتجات تحت حد المخزون", count: lowStockProducts.length, detail: "الكميات وصلت إلى حد التنبيه الذي حدده المدير.", href: "/purchases", tone: "warning" as const }] : []),
+    ...(lowStockVariants.length ? [{ key: "variants", title: "متغيرات تحتاج مراجعة", count: lowStockVariants.length, detail: "المقارنة تستخدم حد المنتج كمرجع للمتغير، وليست حداً مستقلاً.", href: "/purchases", tone: "warning" as const }] : []),
+    ...(activeOrders.length ? [{ key: "orders", title: "طلبات قيد التنفيذ", count: activeOrders.length, detail: "تابع التجهيز وحالة الطلب حتى الإكمال.", href: "/orders", tone: "primary" as const }] : []),
+    ...(salesOpportunities.length ? [{ key: "customers", title: "فرص متابعة زبائن", count: salesOpportunities.length, detail: "عدد الفرص المعروضة من آخر 500 طلب محمّل، وليس إجمالي قاعدة الزبائن.", href: "/customers", tone: "primary" as const }] : []),
+    ...(manager && growthReadiness?.missingCosts !== null && growthReadiness?.missingCosts !== undefined && growthReadiness.missingCosts > 0 ? [{ key: "costs", title: "تفاصيل مبيعات بلا تكلفة", count: growthReadiness.missingCosts, detail: "لا يمكن اعتماد هامش ربح كامل قبل استكمال تكلفة الأصناف.", href: "/reports", tone: "warning" as const }] : []),
+  ];
+
   async function submitLoyalty(event: React.FormEvent) {
     event.preventDefault();
     if (!membership || !loyaltyCustomer) return;
@@ -324,6 +334,30 @@ function CommandCenterPage() {
     </div>
     {error && <p role="alert" className="rounded-xl bg-destructive/10 p-3 text-sm text-destructive">{error}</p>}
     {notice && <p role="status" className="rounded-xl bg-success-soft p-3 text-sm text-success">{notice}</p>}
+
+    {manager && <Card>
+      <div className="flex flex-wrap items-start justify-between gap-3">
+        <div>
+          <p dir="ltr" className="text-xs font-extrabold tracking-[0.18em] text-primary">MADARIK INTELLIGENCE</p>
+          <SectionTitle title="مركز الإشارات الذكية" hint="يجمع المؤشرات الحالية من الرسائل والمهام والطلبات والمخزون والزبائن" />
+        </div>
+        <Pill tone={loading ? "info" : intelligenceSignals.some((item) => item.tone === "warning") ? "warning" : "success"}>{loading ? "جارٍ التحليل" : intelligenceSignals.length ? `${intelligenceSignals.length} مؤشرات للمتابعة` : "لا توجد إشارات حالية"}</Pill>
+      </div>
+      {loading ? <p className="text-sm text-muted-foreground">جارٍ تجميع مؤشرات الشركة...</p> : intelligenceSignals.length ? <div className="grid gap-2 sm:grid-cols-2">
+        {intelligenceSignals.map((item) => <Link key={item.key} to={item.href} className="flex items-start justify-between gap-3 rounded-xl border p-3 transition-colors hover:bg-muted/40">
+          <div className="min-w-0">
+            <p className="text-sm font-semibold">{item.title}</p>
+            <p className="mt-1 text-xs leading-5 text-muted-foreground">{item.detail}</p>
+            <span className="mt-2 inline-block text-[11px] font-semibold text-primary">فتح القسم ←</span>
+          </div>
+          <Pill tone={item.tone}>{item.count.toLocaleString("en-US")}</Pill>
+        </Link>)}
+      </div> : <div className="rounded-xl border border-dashed p-4">
+        <p className="text-sm font-semibold">ماكو إشارات تحتاج متابعة ضمن البيانات المحمّلة حالياً.</p>
+        <p className="mt-1 text-xs leading-5 text-muted-foreground">هذا مو ضمان لخلو النشاط من المشاكل؛ دقة المركز تعتمد على اكتمال وتحديث سجلات الشركة.</p>
+      </div>}
+      <p className="mt-3 text-[10px] leading-5 text-muted-foreground">المركز يعرض إشارات للمراجعة فقط، ولا يرسل رسائل أو يعدّل الطلبات أو المخزون أو البيانات المالية تلقائياً.</p>
+    </Card>}
 
     {manager && <Card>
       <div className="flex flex-wrap items-start justify-between gap-3">
