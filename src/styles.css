@@ -462,3 +462,30 @@ body {
   max-width: none;
   padding-inline: 0;
 }
+
+
+/* Adaptive controls, icon sizing and compact navigation grids. */
+.madarik-main-content :where(button, [role="button"]) {
+  min-inline-size: 0;
+  min-block-size: var(--madarik-control-height);
+}
+
+.madarik-main-content :where(button, [role="button"]) > svg {
+  inline-size: var(--madarik-icon-size);
+  block-size: var(--madarik-icon-size);
+  flex: 0 0 auto;
+}
+
+:where([role="dialog"]) .grid[class*="grid-cols-"]:not([class*="grid-cols-7"]):not([class*="grid-cols-8"]) {
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 10.5rem), 1fr));
+}
+
+.madarik-main-content :where(ul, ol) {
+  min-inline-size: 0;
+  max-inline-size: 100%;
+}
+
+.madarik-main-content :where(li) {
+  min-inline-size: 0;
+  overflow-wrap: anywhere;
+}
