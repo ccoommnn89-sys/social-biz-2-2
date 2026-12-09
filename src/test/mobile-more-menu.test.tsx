@@ -47,7 +47,7 @@ describe("MADARIK mobile More menu", () => {
     const dialog = screen.getByRole("dialog", { name: "قائمة المزيد" });
     const scrollArea = dialog.querySelector(".overflow-y-auto.touch-pan-y");
     expect(scrollArea).not.toBeNull();
-    expect((scrollArea as HTMLElement | null)?.getAttribute("style")).toContain("touch");
+    expect(scrollArea).toHaveClass("overflow-y-auto", "overscroll-contain", "touch-pan-y", "[-webkit-overflow-scrolling:touch]");
     expect(scrollArea?.firstElementChild).toHaveClass("min-h-full", "overflow-visible");
     expect(within(dialog).getByText("اشتراك الشركة")).toBeInTheDocument();
   });
