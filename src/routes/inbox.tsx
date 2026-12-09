@@ -291,8 +291,9 @@ function InboxContent() {
     (filter === "all" || c.platform === filter) &&
     (role !== "manager" || branchFilter === "all" || c.branch_id === branchFilter) &&
     (statusFilter === "all" ||
-      (statusFilter === "open" ? c.status !== "closed" : c.status === statusFilter))
-  ), [items, filter, statusFilter, branchFilter, role]);
+      (statusFilter === "open" ? c.status !== "closed" : c.status === statusFilter)) &&
+    (!normalizedInboxSearch || c.customer_name.toLocaleLowerCase("ar").includes(normalizedInboxSearch))
+  ), [items, filter, statusFilter, branchFilter, role, normalizedInboxSearch]);
   const selected = items.find((c) => c.id === selectedId);
   const normalizedInboxSearch = inboxSearch.trim().toLocaleLowerCase("ar");
   const demoVisible = demoConversations.filter((c) =>
@@ -781,12 +782,7 @@ function InboxContent() {
               </div>
             </div>
           </> : null}
-      </div>, document.body) : <div className="grid grid-cols-1 gap-4 lg:grid-cols-[340px_minmax(0,1fr)]">
-        <Card className="p-0 sm:p-0">
-          {loading ? <p className="p-6 text-center text-sm text-muted-foreground">جارٍ تحميل المحادثات...</p> : (visible.length || demoVisible.length) ? <ul className="divide-y">{visible.map((c) => <li key={c.id}><button onClick={() => { setDemoSelectedId(null); setSelectedId(c.id); }} className="w-full px-4 py-3 text-start hover:bg-muted/60"><div className="flex items-center justify-between gap-2"><p className="truncate text-sm font-semibold">{c.customer_name}</p><PlatformBadge p={c.platform}/></div><p className="mt-1 truncate text-xs text-muted-foreground">محادثة محفوظة</p><div className="mt-2 flex flex-wrap items-center gap-2"><Pill tone={statusTone[c.status]}>{statusLabels[c.status]}</Pill><span className="text-[11px] text-muted-foreground">{new Date(c.last_message_at).toLocaleString("ar-IQ")}</span>{role==="manager"&&<span className="text-[10px] text-primary">{branches.find(b=>b.id===c.branch_id)?.name||"فرع"}</span>}</div></button></li>)}{demoVisible.map((c) => <li key={c.id}><button onClick={() => { setSelectedId(null); setDemoSelectedId(c.id); }} className="w-full px-4 py-3 text-start hover:bg-muted/60"><div className="flex items-center justify-between gap-2"><p className="truncate text-sm font-semibold">{c.customer}</p><div className="flex items-center gap-2"><PlatformBadge p={c.platform}/>{c.unread > 0 && <span className="grid min-w-5 h-5 place-items-center rounded-full bg-[#00a884] px-1 text-[10px] font-bold text-white">{c.unread}</span>}</div></div><p className="mt-1 truncate text-xs text-muted-foreground">{c.preview}</p><div className="mt-2 flex items-center justify-between gap-2"><Pill tone={statusTone[c.status]}>{statusLabels[c.status]}</Pill><span className="text-[11px] text-muted-foreground">{c.time}</span></div><p className="mt-1 text-[10px] text-muted-foreground">{c.company} · اختبار تجريبي</p></button></li>)}</ul> : <div className="p-7 text-center"><p className="font-semibold">ماكو محادثات محفوظة بعد</p><p className="mt-2 text-xs leading-6 text-muted-foreground">ستظهر هنا المحادثات بعد ربط قناة رسمية أو إدخالها عبر النظام.</p></div>}
-        </Card>
-        <div className="hidden min-h-[460px] lg:grid place-items-center rounded-2xl border bg-card p-8 text-center text-sm text-muted-foreground"><div><UserRound className="mx-auto mb-2 size-8 opacity-40"/>اختر محادثة من القائمة</div></div>
-      </div>}
+      </div>, document.body) : null}
     </Page>
   );
 }
