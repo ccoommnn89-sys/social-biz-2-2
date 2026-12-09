@@ -72,6 +72,8 @@ function InboxContent() {
   const [uploadingAttachment, setUploadingAttachment] = useState(false);
   const [recording, setRecording] = useState(false);
   const [draft, setDraft] = useState("");
+  const [chatViewport, setChatViewport] = useState({ height: 0, top: 0 });
+
   const [loading, setLoading] = useState(true);
   const [sending, setSending] = useState(false);
   const [error, setError] = useState("");
@@ -246,16 +248,40 @@ function InboxContent() {
     };
   }, [selectedId]);
 
+  // Track the actually visible viewport. Mobile Safari keeps the layout
+  // viewport behind the keyboard, so 100dvh alone can leave the composer hidden.
+  useEffect(() => {
+    if (!selectedId || typeof window === "undefined") return;
+    const viewport = window.visualViewport;
+    const updateViewport = () => {
+      setChatViewport({
+        height: Math.round(viewport?.height ?? window.innerHeight),
+        top: Math.max(0, Math.round(viewport?.offsetTop ?? 0)),
+      });
+    };
+    updateViewport();
+    viewport?.addEventListener("resize", updateViewport);
+    viewport?.addEventListener("scroll", updateViewport);
+    window.addEventListener("resize", updateViewport);
+    window.addEventListener("orientationchange", updateViewport);
+    return () => {
+      viewport?.removeEventListener("resize", updateViewport);
+      viewport?.removeEventListener("scroll", updateViewport);
+      window.removeEventListener("resize", updateViewport);
+      window.removeEventListener("orientationchange", updateViewport);
+    };
+  }, [selectedId]);
+
   useEffect(() => {
     const container = messagesScrollRef.current;
     if (!container) return;
-    // Scroll only the message pane, never the document/page. This prevents the
-    // whole inbox jumping when a new message arrives or the agent sends one.
+    // Keep the latest message visible inside the message pane when messages
+    // arrive or the keyboard changes the available viewport height.
     const frame = window.requestAnimationFrame(() => {
       container.scrollTop = container.scrollHeight;
     });
     return () => window.cancelAnimationFrame(frame);
-  }, [messages, selectedId]);
+  }, [messages, selectedId, chatViewport.height]);
 
   const visible = useMemo(() => items.filter((c) =>
     (filter === "all" || c.platform === filter) &&
@@ -600,7 +626,7 @@ function InboxContent() {
       </div>
       {error && <p role="alert" className="rounded-xl bg-destructive/10 px-3 py-2 text-xs text-destructive">{error}</p>}
       {notice && <p role="status" className="rounded-xl bg-success-soft px-3 py-2 text-xs leading-6 text-success">{notice}</p>}
-      {selected && typeof document !== "undefined" ? createPortal(<div dir="rtl" className="fixed inset-0 z-[2147483000] flex h-[100dvh] min-h-0 w-screen flex-col overflow-hidden overscroll-none bg-[#0b141a] text-[#e9edef]" style={{ position: "fixed", inset: 0, width: "100vw", height: "100dvh", minHeight: "100dvh", maxHeight: "100dvh", paddingTop: "env(safe-area-inset-top)", paddingBottom: "env(safe-area-inset-bottom)", backgroundColor: "#0b141a", isolation: "isolate" }}>
+      {selected && typeof document !== "undefined" ? createPortal(<div dir="rtl" className="fixed inset-0 z-[2147483000] flex h-[100dvh] min-h-0 w-screen flex-col overflow-hidden overscroll-none bg-[#0b141a] text-[#e9edef]" style={{ position: "fixed", top: chatViewport.top, left: 0, right: 0, bottom: "auto", width: "100vw", height: chatViewport.height ? chatViewport.height + "px" : "100dvh", minHeight: 0, maxHeight: chatViewport.height ? chatViewport.height + "px" : "100dvh", paddingTop: "env(safe-area-inset-top)", paddingBottom: "env(safe-area-inset-bottom)", backgroundColor: "#0b141a", isolation: "isolate" }}>
           {selected ? <>
             <div className="relative z-10 flex min-h-[82px] shrink-0 items-center gap-2 border-b border-[#262626] bg-[#111111] px-3 py-2 text-white shadow-lg sm:px-4">
               <button aria-label="رجوع إلى صندوق الرسائل" onClick={() => setSelectedId(null)} className="grid size-9 shrink-0 place-items-center rounded-full text-white hover:bg-white/10"><ArrowRight className="size-6"/></button>
@@ -695,7 +721,7 @@ function InboxContent() {
               <div className="flex items-center gap-2">
                 <button type="button" disabled={uploadingAttachment || recording} onClick={() => fileInputRef.current?.click()} aria-label="إرفاق ملف أو صورة" className="grid size-10 shrink-0 place-items-center rounded-full text-white transition-colors hover:bg-white/10 disabled:opacity-40"><Plus className="size-7 stroke-[1.8]"/></button>
                 <div className="flex min-h-[50px] min-w-0 flex-1 items-center rounded-full border border-[#414141] bg-[#242424] px-3 shadow-inner">
-                  <Smile className="me-2 size-6 shrink-0 text-[#d0d0d0]"/><textarea value={draft} onChange={(e) => setDraft(e.target.value)} onKeyDown={(e) => { if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); void sendMessage(); } }} rows={1} placeholder="اكتب رسالة..." className="max-h-28 min-h-8 min-w-0 flex-1 resize-none bg-transparent py-2 text-[15px] leading-6 text-[#e9edef] outline-none placeholder:text-[#999999] sm:text-sm"/><Paperclip className="ms-1 size-5 shrink-0 rotate-[-35deg] text-[#d0d0d0]"/>
+                  <Smile className="me-2 size-6 shrink-0 text-[#d0d0d0]"/><textarea value={draft} onChange={(e) => setDraft(e.target.value)} onKeyDown={(e) => { if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); void sendMessage(); } }} rows={1} placeholder="اكتب رسالة..." className="max-h-28 min-h-8 min-w-0 flex-1 resize-none bg-transparent py-2 text-base leading-6 text-[#f5f7f8] caret-[#00c875] outline-none placeholder:text-[#aebac1]" style={{ fontSize: "16px", WebkitTextFillColor: "#f5f7f8" }}/><Paperclip className="ms-1 size-5 shrink-0 rotate-[-35deg] text-[#d0d0d0]"/>
                   {uploadingAttachment && <LoaderCircle className="size-4 animate-spin text-[#aebac1]"/>}
                 </div>
                 <button type="button" disabled={uploadingAttachment || recording} onClick={() => fileInputRef.current?.click()} aria-label="إضافة صورة من الكاميرا أو الصور" className="grid size-10 shrink-0 place-items-center rounded-full text-white hover:bg-white/10 disabled:opacity-40"><Camera className="size-6"/></button>
