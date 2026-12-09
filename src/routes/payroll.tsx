@@ -27,7 +27,8 @@ const money = (amount: number | null | undefined, currency: string) =>
   amount == null ? "غير محدد" : `${Number(amount).toLocaleString("en-US")} ${currency}`;
 const csvCell = (value: unknown) => { const raw = String(value ?? ""); const safe = /^[=+@-]/.test(raw) ? "'" + raw : raw; return `"${safe.replace(/"/g, '""')}"`; };
 function downloadCsv(filename: string, rows: unknown[][]) {
-  const csv = "\uFEFF" + rows.map((row) => row.map(csvCell).join(",")).join("\r\n");
+  const csv = "\uFEFF" + rows.map((row) => row.map(csvCell).join(",")).join("\r
+");
   const url = URL.createObjectURL(new Blob([csv], { type: "text/csv;charset=utf-8;" }));
   const anchor = document.createElement("a");
   anchor.href = url; anchor.download = filename;
@@ -71,7 +72,8 @@ function PayrollPage() {
       setError(getArabicErrorMessage(memberError || branchError, "تعذر تحميل قائمة الموظفين."));
       setLoading(false); return;
     }
-    const accessibleBranchIds = new Set((branchRows ?? []).map((branch) => branch.id));\n    const rows = (memberRows ?? []).filter((row) => accessibleBranchIds.has(row.branch_id));
+    const accessibleBranchIds = new Set((branchRows ?? []).map((branch) => branch.id));
+    const rows = (memberRows ?? []).filter((row) => accessibleBranchIds.has(row.branch_id));
     if (!rows.length) { setEmployees([]); setLoading(false); return; }
     const ids = rows.map((row) => row.user_id);
     const [{ data: profiles, error: profileError }, { data: hrRows, error: hrError }] = await Promise.all([
@@ -169,7 +171,9 @@ function PayrollPage() {
       setError("هذا الراتب مسجل كمصروف لهذا الشهر مسبقاً."); return;
     }
     const accepted = window.confirm(
-      `تأكيد صرف راتب ${selected.display_name} عن شهر ${month} بمبلغ ${money(selected.monthly_salary, selected.currency_code)}؟\n\nسيتم تسجيل الراتب وإقفال العقوبات والخصومات الحالية في السجل التاريخي دون خصمها من الراتب.`
+      `تأكيد صرف راتب ${selected.display_name} عن شهر ${month} بمبلغ ${money(selected.monthly_salary, selected.currency_code)}؟
+
+سيتم تسجيل الراتب وإقفال العقوبات والخصومات الحالية في السجل التاريخي دون خصمها من الراتب.`
     );
     if (!accepted) return;
     setBusy(true); setError(""); setNotice("");
