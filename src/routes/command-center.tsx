@@ -200,7 +200,7 @@ function CommandCenterPage() {
     ...(activeOrders.length ? [{ key: "orders", title: "طلبات قيد التنفيذ", count: activeOrders.length, detail: "تابع التجهيز وحالة الطلب حتى الإكمال.", href: "/orders", tone: "primary" as const }] : []),
     ...(salesOpportunities.length ? [{ key: "customers", title: "فرص متابعة زبائن", count: salesOpportunities.length, detail: "عدد الفرص المعروضة من آخر 500 طلب محمّل، وليس إجمالي قاعدة الزبائن.", href: "/customers", tone: "primary" as const }] : []),
     ...(manager && growthReadiness?.missingCosts !== null && growthReadiness?.missingCosts !== undefined && growthReadiness.missingCosts > 0 ? [{ key: "costs", title: "تفاصيل مبيعات بلا تكلفة", count: growthReadiness.missingCosts, detail: "لا يمكن اعتماد هامش ربح كامل قبل استكمال تكلفة الأصناف.", href: "/reports", tone: "warning" as const }] : []),
-  ];
+  ] as const;
 
   async function submitLoyalty(event: React.FormEvent) {
     event.preventDefault();
