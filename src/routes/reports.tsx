@@ -309,6 +309,17 @@ function ReportsPage() {
     IQD: netItemSales.IQD - costOfGoodsSold.IQD,
     USD: netItemSales.USD - costOfGoodsSold.USD,
   };
+  const costEligibleLines = completedItems.filter((item) => {
+    const quantity = Number(item.quantity) || 0;
+    return Math.max(0, quantity - Math.min(quantity, returnedByItem.get(item.id) ?? 0)) > 0;
+  }).length;
+  const costCoveragePercent = costEligibleLines > 0
+    ? Math.round(((costEligibleLines - missingCostItems) / costEligibleLines) * 100)
+    : null;
+  const grossMarginPercent = missingCostItems === 0 ? {
+    IQD: netItemSales.IQD > 0 ? (grossProfit.IQD / netItemSales.IQD) * 100 : null,
+    USD: netItemSales.USD > 0 ? (grossProfit.USD / netItemSales.USD) * 100 : null,
+  } : { IQD: null, USD: null };
   // Scenario only: assumes unchanged sales volume and unit costs; no live prices or stock are modified.
   const simulatedSales = {
     IQD: netItemSales.IQD * (1 - priceReductionPercent / 100),
@@ -608,23 +619,60 @@ function ReportsPage() {
             </Card>
           </div>
 
-          <Card className="space-y-3">
-            <div>
-              <p className="text-sm font-semibold">صافي قيمة الأصناف بعد المرتجعات</p>
-              <MoneyLines values={netItemSales} loading={loading} />
+          <Card className="space-y-3 border-primary/20">
+            <div className="flex flex-wrap items-start justify-between gap-2">
+              <div>
+                <p dir="ltr" className="text-xs font-extrabold tracking-[0.18em] text-primary">PROFIT INTELLIGENCE</p>
+                <p className="mt-1 text-sm font-extrabold">تحليل الربح الإجمالي</p>
+                <p className="mt-1 text-[11px] text-muted-foreground">مبيعات الأصناف بعد المرتجعات مقابل تكلفة البضاعة المسجلة</p>
+              </div>
+              <Pill tone={loading ? "info" : costEligibleLines === 0 ? "warning" : missingCostItems > 0 ? "warning" : "success"}>
+                {loading ? "جارٍ التحليل" : costEligibleLines === 0 ? "لا توجد بيانات كافية" : missingCostItems > 0 ? "تكاليف غير مكتملة" : "التكلفة مكتملة"}
+              </Pill>
             </div>
-            <div className="border-t border-border pt-3">
-              <p className="text-sm font-semibold">تكلفة البضاعة المباعة</p>
-              <MoneyLines values={costOfGoodsSold} loading={loading} />
-            </div>
-            <div className="border-t border-border pt-3">
-              <p className="text-sm font-semibold">الربح الإجمالي</p>
-              {loading ? <p className="mt-2 text-sm text-muted-foreground">جارٍ الحساب...</p> : missingCostItems > 0
-                ? <p className="mt-2 text-sm font-semibold text-warning">غير مكتمل: {missingCostItems} صنفاً من الطلبات المكتملة لا يملك تكلفة شراء محفوظة.</p>
-                : <MoneyLines values={grossProfit} />}
-            </div>
-            <p className="border-t border-border pt-3 text-[11px] leading-5 text-muted-foreground">
-              الحساب للطلبات المكتملة التي خُصم مخزونها، ويطرح كميات الأصناف المرتجعة إلى المخزون. الاسترجاعات النقدية والمصروفات تظهر منفصلة أعلاه؛ لا يُسمّى هذا صافي ربح. الكميات المرتجعة المسجلة: {returnedQuantity.toLocaleString("en-US")}.
+            {loading ? <p className="text-sm text-muted-foreground">جارٍ حساب مؤشرات الربحية...</p> : costEligibleLines === 0 ? (
+              <div className="rounded-xl border border-dashed p-3">
+                <p className="text-sm font-semibold">لا توجد أصناف مباعة ومخصوم مخزونها ضمن الفترة.</p>
+                <p className="mt-1 text-xs leading-5 text-muted-foreground">أكمل تسجيل الطلبات وتكاليف الأصناف حتى تظهر مؤشرات الربحية. لا يعرض مدارك ربحاً افتراضياً.</p>
+              </div>
+            ) : (
+              <>
+                <div className="grid gap-2 sm:grid-cols-2">
+                  <div className="rounded-xl bg-muted/50 p-3">
+                    <p className="text-[11px] text-muted-foreground">صافي مبيعات الأصناف</p>
+                    <MoneyLines values={netItemSales} />
+                  </div>
+                  <div className="rounded-xl bg-muted/50 p-3">
+                    <p className="text-[11px] text-muted-foreground">تكلفة البضاعة المباعة</p>
+                    <MoneyLines values={costOfGoodsSold} />
+                  </div>
+                </div>
+                <div className="rounded-xl border p-3">
+                  <p className="text-xs font-semibold">الربح الإجمالي</p>
+                  {missingCostItems > 0
+                    ? <p className="mt-2 text-sm font-semibold text-warning">غير متاح بدقة: {missingCostItems} بند مبيعات بلا تكلفة شراء محفوظة.</p>
+                    : <MoneyLines values={grossProfit} />}
+                </div>
+                <div className="grid gap-2 sm:grid-cols-2">
+                  <div className="rounded-xl bg-muted/50 p-3">
+                    <p className="text-[11px] text-muted-foreground">تغطية تكلفة الشراء</p>
+                    <p className="mt-1 text-xl font-extrabold tabular-nums">{costCoveragePercent}%</p>
+                    <p className="mt-1 text-[10px] text-muted-foreground">{costEligibleLines - missingCostItems} من {costEligibleLines} بنداً بتكلفة محفوظة</p>
+                  </div>
+                  <div className="rounded-xl bg-muted/50 p-3">
+                    <p className="text-[11px] text-muted-foreground">هامش الربح الإجمالي</p>
+                    {missingCostItems > 0 ? <p className="mt-1 text-sm font-semibold text-warning">غير متاح حتى تكتمل التكاليف</p> : (
+                      <div className="mt-1 space-y-1 text-sm font-bold tabular-nums">
+                        <p>IQD: {grossMarginPercent.IQD === null ? "—" : grossMarginPercent.IQD.toFixed(1) + "%"}</p>
+                        <p>USD: {grossMarginPercent.USD === null ? "—" : grossMarginPercent.USD.toFixed(1) + "%"}</p>
+                      </div>
+                    )}
+                  </div>
+                </div>
+              </>
+            )}
+            <p className="border-t border-border pt-3 text-[10px] leading-5 text-muted-foreground">
+              يعتمد الحساب على الطلبات المكتملة التي طُبّق عليها خصم المخزون، ويطرح كميات الأصناف المرتجعة. التغطية محسوبة على بنود البيع لا عدد القطع. هذا ربح إجمالي قبل المصروفات التشغيلية والضرائب، وليس صافي ربح. الاسترجاعات النقدية والمصروفات معروضة بشكل منفصل. الكميات المرتجعة المسجلة: {returnedQuantity.toLocaleString("en-US")}.
             </p>
           </Card>
         </section>
