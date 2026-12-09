@@ -96,7 +96,7 @@ begin
     where r.company_id = p_company_id
       and r.employee_user_id = p_employee_user_id
       and r.record_type = 'salary'
-      and r.period_month = v_period
+      and date_trunc('month', r.period_month::timestamp)::date = v_period
       and r.deleted_at is null
   ) then
     raise exception 'تم تسجيل صرف راتب هذا الموظف لهذا الشهر مسبقاً';
