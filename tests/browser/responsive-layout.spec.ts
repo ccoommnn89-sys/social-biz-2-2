@@ -213,6 +213,18 @@ test("inbox list, conversation, composer and scrolling fit target widths and sho
   await installAuthenticatedSession(page);
   await mockWorkspaceApi(page);
   await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto("/");
+  await expect(page.getByRole("heading", { name: /لوحة التحكم/ })).toBeVisible({ timeout: 30_000 });
+  for (let index = 0; index < widths.length; index += 1) {
+    const width = widths[index];
+    const height = heights[index];
+    await page.setViewportSize({ width, height });
+    await expectNoHorizontalOverflow(page);
+    if ([320, 390, 768, 1440].includes(width)) {
+      await page.screenshot({ path: `test-results/screenshots/dashboard-${width}x${height}.png` });
+    }
+  }
+
   await page.goto("/inbox");
   await page.screenshot({ path: "test-results/screenshots/inbox-list-390x844.png" });
 
@@ -272,4 +284,12 @@ test("inbox list, conversation, composer and scrolling fit target widths and sho
   const keyboardComposerBox = await composer.boundingBox();
   expect(keyboardComposerBox).not.toBeNull();
   expect(keyboardComposerBox!.y + keyboardComposerBox!.height).toBeLessThanOrEqual(422);
+
+  await overlay.getByRole("button", { name: "رجوع إلى صندوق الرسائل" }).click();
+  await expect(conversationRow).toBeVisible();
+  await page.goBack();
+  await expect(page.getByRole("heading", { name: /لوحة التحكم/ })).toBeVisible();
+  await page.goForward();
+  await expect(page.getByRole("heading", { name: "المحادثات" })).toBeVisible();
+  await expect(conversationRow).toBeVisible();
 });
