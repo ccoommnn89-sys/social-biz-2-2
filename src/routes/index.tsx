@@ -29,7 +29,7 @@ type MetricCircleProps={label:string;value:string|number;progress:number|null;no
 function MetricCircle({label,value,progress,note,icon:Icon,to}:MetricCircleProps){
  const safeProgress=progress===null?0:Math.max(0,Math.min(100,progress));
  return <Link to={to} className="block min-w-0 rounded-2xl text-inherit outline-none focus-visible:ring-2 focus-visible:ring-primary">
-  <Card className="flex h-full flex-col items-center justify-center gap-1.5 border-orange-500/35 bg-orange-500/10 p-2 text-center shadow-sm transition-all hover:-translate-y-0.5 hover:border-orange-500/60 hover:shadow-md sm:gap-2 sm:p-4">
+  <Card className="flex h-full flex-col items-center justify-center gap-1.5 border-orange-600 bg-orange-500 p-2 text-center shadow-sm transition-all hover:-translate-y-0.5 hover:border-orange-700 hover:bg-orange-600 hover:shadow-md sm:gap-2 sm:p-4">
    <div className="relative size-[62px] shrink-0 sm:size-[88px]" role="img" aria-label={progress===null?label+": "+value:label+": "+safeProgress+"%"}>
     <svg viewBox="0 0 100 100" className="size-full -rotate-90" aria-hidden="true">
      <circle cx="50" cy="50" r="42" fill="none" stroke="currentColor" strokeWidth="7" className="text-secondary"/>
