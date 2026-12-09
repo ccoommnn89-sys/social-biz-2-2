@@ -1,13 +1,13 @@
 import { createFileRoute,Link } from "@tanstack/react-router";
 import { getArabicErrorMessage } from "@/lib/error-messages";
 import { useCallback,useEffect,useState } from "react";
-import { Card,Page,PageHeader,PlatformBadge,Pill,SectionTitle,Stat,Hero } from "@/components/app/ui";
+import { Card,Page,PageHeader,PlatformBadge,Pill,SectionTitle,Stat } from "@/components/app/ui";
 import { roleLabels,useRole } from "@/lib/role";
 import { useAuth } from "@/lib/auth";
 import { supabase } from "@/lib/supabase";
 import { pageHead } from "@/lib/seo";
 import type { Platform } from "@/lib/demo-data";
-import { MessageSquare, Bot, Clock3, CheckCircle2, UsersRound, Inbox, ArrowLeft, ShieldCheck, Package, Plug, ShoppingCart, Users, Warehouse, Wallet, ReceiptText, Truck, MessagesSquare, ChartNoAxesCombined, UserRoundCog, Megaphone, BrainCircuit, Bell, CalendarDays, ClipboardList, GitBranch, Settings, Activity } from "lucide-react";
+import { MessageSquare, Bot, Clock3, CheckCircle2, UsersRound, Inbox, ArrowLeft, ShieldCheck, Package, Plug, ShoppingCart, Users, Warehouse, Wallet, ReceiptText, Truck, MessagesSquare, ChartNoAxesCombined, UserRoundCog, Megaphone, BrainCircuit, Bell, CalendarDays, ClipboardList, GitBranch, Settings, Activity, CircleGauge, MessageSquareText } from "lucide-react";
 
 export const Route=createFileRoute("/")({head:()=>pageHead("لوحة التحكم","نظرة عامة على خدمة العملاء والمبيعات."),component:Dashboard});
 type Conversation={id:string;customer_name:string;platform:Platform;status:"ai"|"human"|"waiting"|"closed";last_message_at:string};
@@ -16,10 +16,41 @@ type TeamAttendance={user_id:string;display_name:string;check_in_at:string|null;
 const tone={ai:"primary",human:"success",waiting:"warning",closed:"muted"} as const;
 const labels={ai:"المساعد الذكي",human:"موظف بشري",waiting:"بانتظار موظف",closed:"مغلقة"};
 const baghdadDate=()=>new Intl.DateTimeFormat("en-CA",{timeZone:"Asia/Baghdad",year:"numeric",month:"2-digit",day:"2-digit"}).format(new Date());
+const baghdadDayRange=()=>{
+ const [year,month,day]=baghdadDate().split("-").map(Number);
+ const start=Date.UTC(year,month-1,day)-3*60*60*1000;
+ return {from:new Date(start).toISOString(),to:new Date(start+24*60*60*1000).toISOString()};
+};
+const baghdadWeekday=()=>{
+ const day=new Intl.DateTimeFormat("en-US",{timeZone:"Asia/Baghdad",weekday:"short"}).format(new Date());
+ return ({Sun:0,Mon:1,Tue:2,Wed:3,Thu:4,Fri:5,Sat:6} as Record<string,number>)[day]??0;
+};
+type MetricCircleProps={label:string;value:string|number;progress:number|null;note:string;icon:typeof CircleGauge;to:"/tasks"|"/attendance"|"/daily-orders"|"/inbox"};
+function MetricCircle({label,value,progress,note,icon:Icon,to}:MetricCircleProps){
+ const safeProgress=progress===null?0:Math.max(0,Math.min(100,progress));
+ return <Link to={to} className="block min-w-0 rounded-2xl text-inherit outline-none focus-visible:ring-2 focus-visible:ring-primary">
+  <Card className="flex h-full flex-col items-center justify-center gap-1.5 border-border/70 p-2 text-center shadow-sm transition-all hover:-translate-y-0.5 hover:border-primary/30 hover:shadow-md sm:gap-2 sm:p-4">
+   <div className="relative size-[62px] shrink-0 sm:size-[88px]" role="img" aria-label={progress===null?label+": "+value:label+": "+value+"%"}>
+    <svg viewBox="0 0 100 100" className="size-full -rotate-90" aria-hidden="true">
+     <circle cx="50" cy="50" r="42" fill="none" stroke="currentColor" strokeWidth="7" className="text-secondary"/>
+     {progress!==null&&<circle cx="50" cy="50" r="42" fill="none" stroke="currentColor" strokeWidth="7" strokeLinecap="round" strokeDasharray={(safeProgress*2.64)+" 264"} className="text-primary transition-all duration-700"/>}
+    </svg>
+    <div className="absolute inset-0 flex flex-col items-center justify-center gap-0.5">
+     <Icon className="size-3.5 text-muted-foreground sm:size-4"/>
+     <strong className="max-w-full text-[13px] font-extrabold leading-tight tabular-nums sm:text-xl">{value}</strong>
+    </div>
+   </div>
+   <p className="text-[10px] font-extrabold leading-4 text-foreground sm:text-xs">{label}</p>
+   <p className="line-clamp-2 text-[9px] leading-3 text-muted-foreground sm:text-[10px] sm:leading-4">{note}</p>
+  </Card>
+ </Link>;
+}
 function Dashboard(){
- const {role}=useRole();const {membership}=useAuth();
+ const {role}=useRole();const {membership,user}=useAuth();
  const [items,setItems]=useState<Conversation[]>([]);const [activityRows,setActivityRows]=useState<Conversation[]>([]);const [counts,setCounts]=useState({open:0,ai:0,waiting:0,closed:0});const [loading,setLoading]=useState(true);const [error,setError]=useState("");
  const [teamAttendance,setTeamAttendance]=useState<TeamAttendance[]>([]);const [attendanceLoading,setAttendanceLoading]=useState(false);const [attendanceError,setAttendanceError]=useState("");const [enabledModules,setEnabledModules]=useState<string[]|null>(null);
+ const [metrics,setMetrics]=useState<{tasks:number|null;attendance:number|null;orders:number|null;messages:number|null;tasksNote:string;attendanceNote:string}>({tasks:null,attendance:null,orders:null,messages:null,tasksNote:"جارٍ التحميل...",attendanceNote:"جارٍ التحميل..."});
+ const [metricsLoading,setMetricsLoading]=useState(true);const [metricsError,setMetricsError]=useState("");
  const load=useCallback(async()=>{
   if(!membership)return;
   const {data,error:err}=await supabase.from("conversations").select("id,customer_name,platform,status,last_message_at").eq("company_id",membership.companyId).order("last_message_at",{ascending:false}).limit(500);
@@ -46,7 +77,61 @@ function Dashboard(){
   }).sort((a,b)=>Number(Boolean(b.check_in_at))-Number(Boolean(a.check_in_at))||a.display_name.localeCompare(b.display_name,"ar")));
   setAttendanceLoading(false);
  },[membership,role]);
+ const loadMetrics=useCallback(async()=>{
+  if(!membership?.companyId||!user){setMetricsLoading(false);return;}
+  setMetricsLoading(true);setMetricsError("");
+  const companyId=membership.companyId;const {from,to}=baghdadDayRange();const weekday=baghdadWeekday();
+  let ordersQuery=supabase.from("orders").select("id",{count:"exact",head:true}).eq("company_id",companyId).gte("created_at",from).lt("created_at",to);
+  if(role==="agent")ordersQuery=ordersQuery.eq(membership.employeeType==="electronic"?"created_by":"assigned_to",user.id);
+  let tasksQuery=supabase.from("company_tasks").select("id,status,created_at,due_at,assigned_to").eq("company_id",companyId).or("and(created_at.gte."+from+",created_at.lt."+to+"),and(due_at.gte."+from+",due_at.lt."+to+")").limit(500);
+  if(role==="agent")tasksQuery=tasksQuery.eq("assigned_to",user.id);
+  let membersQuery=supabase.from("company_members").select("user_id,role").eq("company_id",companyId).in("role",["agent","supervisor"]);
+  if(role==="agent")membersQuery=membersQuery.eq("user_id",user.id);
+  const [orderResult,taskResult,memberResult,scheduleResult,attendanceResult,compensationResult]=await Promise.all([
+   ordersQuery,tasksQuery,membersQuery,
+   supabase.from("employee_shift_schedules").select("user_id,day_of_week,is_working_day").eq("company_id",companyId).eq("day_of_week",weekday),
+   supabase.from("attendance_records").select("user_id,late_minutes,check_in_at").eq("company_id",companyId).eq("work_date",baghdadDate()),
+   supabase.from("employee_compensation").select("user_id,late_grace_minutes").eq("company_id",companyId)
+  ]);
+  const errors=[orderResult.error,taskResult.error,memberResult.error,scheduleResult.error,attendanceResult.error,compensationResult.error].filter(Boolean);
+  const activeTasks=(taskResult.data??[]).filter(task=>task.status!=="cancelled");
+  const completedTasks=activeTasks.filter(task=>task.status==="done").length;
+  const taskProgress=activeTasks.length?Math.round(completedTasks/activeTasks.length*100):null;
+  const memberIds=new Set((memberResult.data??[]).map(member=>member.user_id));
+  const scheduled=(scheduleResult.data??[]).filter(item=>item.is_working_day&&memberIds.has(item.user_id));
+  const attendanceByUser=new Map((attendanceResult.data??[]).map(record=>[record.user_id,record]));
+  const graceByUser=new Map((compensationResult.data??[]).map(item=>[item.user_id,Number(item.late_grace_minutes??0)]));
+  const onTime=scheduled.filter(item=>{
+   const record=attendanceByUser.get(item.user_id);
+   return Boolean(record?.check_in_at)&&Number(record?.late_minutes??0)<=Number(graceByUser.get(item.user_id)??0);
+  }).length;
+  const attendanceProgress=scheduled.length?Math.round(onTime/scheduled.length*100):null;
+  const notes={
+   tasksNote:taskResult.error?"تعذر تحميل المهام":activeTasks.length?completedTasks+" من "+activeTasks.length+" مهمة اليوم":"لا توجد مهام مجدولة اليوم",
+   attendanceNote:memberResult.error||scheduleResult.error||attendanceResult.error||compensationResult.error?"تعذر تحميل بيانات الدوام":scheduled.length?onTime+" من "+scheduled.length+" موظف ملتزم":"لا يوجد جدول دوام محدد اليوم"
+  };
+  const conversationIds:string[]=[];let conversationError:string|null=null;
+  for(let offset=0;;offset+=500){
+   let conversationQuery=supabase.from("conversations").select("id").eq("company_id",companyId).range(offset,offset+499);
+   if(role==="agent")conversationQuery=conversationQuery.eq("assigned_to",user.id);
+   const result=await conversationQuery;
+   if(result.error){conversationError=result.error.message;break;}
+   const page=result.data??[];conversationIds.push(...page.map(row=>row.id));
+   if(page.length<500)break;
+  }
+  let messageCount:number|null=0;
+  if(conversationError)messageCount=null;
+  else if(conversationIds.length){
+   const {count,error:messageError}=await supabase.from("messages").select("id",{count:"exact",head:true}).in("conversation_id",conversationIds).eq("sender_type","customer").gte("created_at",from).lt("created_at",to);
+   if(messageError){messageCount=null;errors.push(messageError);}else messageCount=count??0;
+  }
+  if(conversationError)errors.push({message:conversationError});
+  setMetrics({tasks:taskResult.error?null:taskProgress,attendance:notes.attendanceNote.startsWith("تعذر")?null:attendanceProgress,orders:orderResult.error?null:orderResult.count??0,messages:messageCount,...notes});
+  if(errors.length)setMetricsError(getArabicErrorMessage(errors[0],"تعذر تحميل بعض مؤشرات لوحة التحكم."));
+  setMetricsLoading(false);
+ },[membership,user,role]);
  useEffect(()=>{void load()},[load]);
+ useEffect(()=>{void loadMetrics()},[loadMetrics]);
  useEffect(()=>{let active=true;if(!membership?.companyId){setEnabledModules(null);return()=>{active=false;};}void supabase.from("company_module_settings").select("module_key").eq("company_id",membership.companyId).eq("enabled",true).then(({data,error})=>{if(active)setEnabledModules(error?[]:(data??[]).map(item=>item.module_key));});return()=>{active=false;};},[membership?.companyId]);
  useEffect(()=>{void loadAttendance()},[loadAttendance]);
  const presentCount=teamAttendance.filter(item=>item.check_in_at&&!item.check_out_at).length;
@@ -62,7 +147,31 @@ function Dashboard(){
  return <Page>
   <PageHeader title="لوحة التحكم 👋" subtitle={`أنت تتصفح كـ ${roleLabels[role]} · ${membership?.companyName??""}`}/>
   <div className="mb-1 flex flex-wrap items-center gap-2 text-[11px] text-muted-foreground"><span className="inline-flex items-center gap-1.5 rounded-full border border-primary/15 bg-primary/5 px-3 py-1.5 font-semibold text-primary"><span className="size-1.5 rounded-full bg-primary"/> مساحة العمل نشطة</span><span>ملخص مباشر لعمليات الشركة</span></div>
-  <Hero kicker="MADARIK INTELLIGENCE · ذكاء الأعمال" title="إدارة أذكى. رؤية أوضح. قرارات أقوى." text="نعمل على تطوير مركز ذكاء موحّد يحوّل بيانات شركتك إلى مؤشرات وتقارير وتنبيهات تساعدك على فهم الأداء واكتشاف الفرص واتخاذ قرارات أفضل. هذا هو التوجه القادم لمدارك."/>
+  <section className="space-y-3">
+   <div className="flex flex-wrap items-end justify-between gap-2"><SectionTitle title="مؤشرات العمل اليوم" hint={baghdadDate()}/><span className="text-[10px] text-muted-foreground">تتحدث من بيانات الشركة الفعلية</span></div>
+   <div className="grid grid-cols-4 gap-1.5 sm:gap-3">
+    <MetricCircle label="نسبة الإنجاز" value={metricsLoading?"—":metrics.tasks===null?"—":metrics.tasks+"%"} progress={metricsLoading?null:metrics.tasks} note={metricsLoading?"جارٍ التحميل":metrics.tasksNote} icon={CircleGauge} to="/tasks"/>
+    <MetricCircle label="الالتزام بالدوام" value={metricsLoading?"—":metrics.attendance===null?"—":metrics.attendance+"%"} progress={metricsLoading?null:metrics.attendance} note={metricsLoading?"جارٍ التحميل":metrics.attendanceNote} icon={Clock3} to="/attendance"/>
+    <MetricCircle label="طلبات اليوم" value={metricsLoading?"—":metrics.orders===null?"—":metrics.orders.toLocaleString("ar-IQ")} progress={null} note="طلبات مسجلة اليوم" icon={ShoppingCart} to="/daily-orders"/>
+    <MetricCircle label="رسائل اليوم" value={metricsLoading?"—":metrics.messages===null?"—":metrics.messages.toLocaleString("ar-IQ")} progress={null} note="رسائل واردة من الزبائن" icon={MessageSquareText} to="/inbox"/>
+   </div>
+   {metricsError&&<p role="status" className="rounded-xl bg-warning/10 px-3 py-2 text-[11px] text-muted-foreground">{metricsError}</p>}
+  </section>
+  <section className="space-y-3">
+   <div className="flex flex-wrap items-end justify-between gap-2"><SectionTitle title="MADARIK WORK CENTER · مركز العمل" hint="أدوات تساعدك بإدارة يومك"/></div>
+   <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-2 sm:gap-3 lg:grid-cols-4">
+    {([
+     {to:"/tasks",label:"مهامي اليوم",hint:"المهام المسندة ومواعيدها",icon:ClipboardList,tone:"bg-lime-50 text-lime-700",moduleKey:"tasks"},
+     {to:"/attendance",label:role==="agent"?"دوامي":"متابعة الفريق",hint:"الحضور والانصراف والشفتات",icon:UsersRound,tone:"bg-orange-50 text-orange-700"},
+     {to:"/reports",label:"تحليل الأداء",hint:"تقارير ونتائج العمل",icon:ChartNoAxesCombined,tone:"bg-indigo-50 text-indigo-700",moduleKey:"reports"},
+     {to:"/notifications",label:"التنبيهات المهمة",hint:"آخر التنبيهات والمتابعات",icon:Bell,tone:"bg-rose-50 text-rose-700"}
+    ] as const).filter(item=>(!item.moduleKey||enabledModules===null||enabledModules.includes(item.moduleKey))&&(role!=="agent"||["/tasks","/attendance","/notifications"].includes(item.to))).map(item=><Link key={item.to} to={item.to} className="group flex min-h-[104px] items-center gap-3 rounded-2xl border border-border/70 bg-card p-3 shadow-sm transition-all hover:-translate-y-0.5 hover:border-primary/30 hover:shadow-md sm:min-h-[112px] sm:p-4">
+     <span className={`grid size-10 shrink-0 place-items-center rounded-xl ${item.tone}`}><item.icon className="size-5"/></span>
+     <span className="min-w-0"><span className="block text-xs font-extrabold leading-5 text-foreground">{item.label}</span><span className="mt-1 block text-[10px] leading-4 text-muted-foreground">{item.hint}</span></span>
+     <ArrowLeft className="ms-auto size-4 shrink-0 text-muted-foreground transition-transform group-hover:-translate-x-1"/>
+    </Link>)}
+   </div>
+  </section>
 
   <section className="space-y-3">
    <SectionTitle title="الوصول السريع للأقسام" hint="كل أدوات مدارك بأيقونات واضحة وأسماء مباشرة"/>
