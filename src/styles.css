@@ -368,7 +368,7 @@ body {
 
 .madarik-main-content :where([role="dialog"], dialog) {
   box-sizing: border-box;
-  max-inline-size: calc(100vw - 2 * var(--madarik-modal-gutter));
+  max-inline-size: calc(100vw - var(--madarik-modal-gutter) - var(--madarik-modal-gutter));
   max-block-size: min(88dvh, calc(100dvh - 2rem));
   overflow: auto;
 }
