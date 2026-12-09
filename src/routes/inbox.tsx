@@ -2,7 +2,7 @@ import { createFileRoute } from "@tanstack/react-router";
 import { createPortal } from "react-dom";
 import { getArabicErrorMessage } from "@/lib/error-messages";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { ArrowRight, RefreshCw, Send, UserRound, Utensils, Plus, Minus, Search, ShoppingBasket, X, Paperclip, Mic, Square, FileText, LoaderCircle, Camera, ShoppingBag, ReceiptText, Ruler, Truck } from "lucide-react";
+import { ArrowRight, RefreshCw, Send, UserRound, Utensils, Plus, Minus, Search, ShoppingBasket, X, Paperclip, Mic, Square, FileText, LoaderCircle, Camera, ShoppingBag, ReceiptText, Ruler, Truck, Headset, ClipboardList } from "lucide-react";
 import { Card, Page, PageHeader, PlatformBadge, Pill } from "@/components/app/ui";
 import { platformLabels, type Platform } from "@/lib/demo-data";
 import { useAuth } from "@/lib/auth";
@@ -639,7 +639,7 @@ function InboxContent() {
             </div>
             {isRestaurant && <div className="border-t px-3 pt-3"><button type="button" onClick={() => setMenuOpen((open) => !open)} className={`flex w-full items-center justify-center gap-2 rounded-xl border px-3 py-2.5 text-sm font-semibold ${menuOpen ? "border-primary bg-primary/10 text-primary" : "bg-card hover:bg-muted"}`}><Utensils className="size-4"/>قائمة الطعام {cartCount > 0 && <span className="rounded-full bg-primary px-2 py-0.5 text-[10px] text-primary-foreground">{cartCount}</span>}</button></div>}
 
-            {canCreateSalesOrder && <div className="absolute bottom-[calc(4.8rem+env(safe-area-inset-bottom))] left-3 right-3 z-40 border border-[#34454d] rounded-2xl bg-[#101a20] p-2 shadow-2xl">
+            {canCreateSalesOrder && <div className="absolute bottom-[calc(9.2rem+env(safe-area-inset-bottom))] left-3 right-3 z-40 border border-[#34454d] rounded-2xl bg-[#101a20] p-2 shadow-2xl">
               <button type="button" onClick={() => setSalesOpen((open) => !open)} className="flex w-full items-center justify-center gap-2 rounded-xl border border-[#3a4b54] bg-[#202c33] px-3 py-2.5 text-sm font-bold text-[#e9edef]">
                 <ShoppingBag className="size-4"/> إنشاء طلب / إضافة منتجات
                 {salesLines.length > 0 && <span className="rounded-full bg-[#00a884] px-2 py-0.5 text-xs text-white">{salesLines.reduce((sum,line)=>sum+line.quantity,0)}</span>}
@@ -666,6 +666,16 @@ function InboxContent() {
                 </div>}
               </div>}
             </div>}
+            <div className="z-20 shrink-0 border-t border-[#26343b] bg-[#111b21] px-2 py-2">
+              <div className="flex gap-2 overflow-x-auto overscroll-x-contain pb-1">
+                <button type="button" onClick={() => setDraft("مرحباً بك 🌹 فريق الدعم الفني حاضر لمساعدتك. اكتب لنا المشكلة أو الاستفسار بالتفصيل.")} className="flex min-w-[88px] shrink-0 flex-col items-center gap-1 rounded-xl bg-[#202c33] px-3 py-2 text-[11px] font-semibold text-[#e9edef]"><Headset className="size-5 text-violet-400"/>الدعم الفني</button>
+                <button type="button" onClick={() => setDraft("مرحباً، حتى نوضح لك معلومات التوصيل نرجو تزويدنا بعنوانك ورقم هاتفك.")} className="flex min-w-[88px] shrink-0 flex-col items-center gap-1 rounded-xl bg-[#202c33] px-3 py-2 text-[11px] font-semibold text-[#e9edef]"><Truck className="size-5 text-emerald-400"/>معلومات التوصيل</button>
+                <button type="button" onClick={() => { setSalesOpen(true); setSalesSearch(""); }} disabled={!canCreateSalesOrder} className="flex min-w-[88px] shrink-0 flex-col items-center gap-1 rounded-xl bg-[#202c33] px-3 py-2 text-[11px] font-semibold text-[#e9edef] disabled:opacity-40"><ReceiptText className="size-5 text-purple-400"/>فاتورة الطلب</button>
+                <button type="button" onClick={() => { setSalesOpen(true); setSalesSearch(""); }} disabled={!canCreateSalesOrder} className="flex min-w-[88px] shrink-0 flex-col items-center gap-1 rounded-xl bg-[#202c33] px-3 py-2 text-[11px] font-semibold text-[#e9edef] disabled:opacity-40"><Ruler className="size-5 text-sky-400"/>المقاسات</button>
+                <button type="button" onClick={() => { setSalesOpen(true); setSalesSearch(""); }} disabled={!canCreateSalesOrder} className="flex min-w-[88px] shrink-0 flex-col items-center gap-1 rounded-xl bg-[#202c33] px-3 py-2 text-[11px] font-semibold text-[#e9edef] disabled:opacity-40"><ShoppingBag className="size-5 text-amber-400"/>المنتجات</button>
+                <button type="button" onClick={() => setDraft("أهلاً بك، أرسل رقم طلبك حتى نراجع لك تفاصيل الطلب وحالته.")} className="flex min-w-[88px] shrink-0 flex-col items-center gap-1 rounded-xl bg-[#202c33] px-3 py-2 text-[11px] font-semibold text-[#e9edef]"><ClipboardList className="size-5 text-yellow-400"/>تفاصيل الطلب</button>
+              </div>
+            </div>
             <form onSubmit={(e) => { e.preventDefault(); void sendMessage(); }} className="z-20 shrink-0 border-t border-[#26343b] bg-[#111b21] px-2.5 pt-2.5 pb-3 shadow-[0_-8px_28px_rgba(0,0,0,.22)] sm:px-3 sm:pt-3">
               <input ref={fileInputRef} type="file" accept="image/*,video/mp4,video/quicktime,video/webm,audio/*,.pdf,.doc,.docx,.xls,.xlsx,.txt,.zip" className="hidden" onChange={(event) => { const file = event.target.files?.[0]; if (file) void uploadAttachment(file); event.target.value = ""; }}/>
               <div className="flex items-center gap-2">
