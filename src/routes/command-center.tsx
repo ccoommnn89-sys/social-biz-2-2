@@ -23,6 +23,8 @@ type Conversation = { id: string; status: string; platform: string; last_message
 type LoyaltyAccount = { id: string; customer_id: string; points_balance: number; lifetime_points: number; tier: string; updated_at: string };
 type FinanceRow = { id: string; kind: string; amount: number; currency_code: string; category: string; description: string | null; transaction_date: string };
 type ProductStock = { id: string; name: string; stock_quantity: number; low_stock_threshold: number | null };
+type ProductVariantStock = { id: string; product_id: string; sku: string | null; size_label: string | null; color_label: string | null; stock_quantity: number; };
+type InventoryMovement = { id: string; product_id: string; variant_id: string | null; quantity_delta: number; reason: string; created_at: string };
 type GrowthReadiness = { products: number | null; orders: number | null; orderItems: number | null; purchases: number | null; purchaseItems: number | null; inventoryMovements: number | null; returns: number | null; payments: number | null; refunds: number | null; finance: number | null; missingCosts: number | null };
 
 const money = (value: number, currency: string) => `${Number(value || 0).toLocaleString("en-US")} ${currency === "USD" ? "$" : "د.ع"}`;
@@ -42,6 +44,8 @@ function CommandCenterPage() {
   const [loyalty, setLoyalty] = useState<LoyaltyAccount[]>([]);
   const [finance, setFinance] = useState<FinanceRow[]>([]);
   const [products, setProducts] = useState<ProductStock[]>([]);
+  const [productVariants, setProductVariants] = useState<ProductVariantStock[]>([]);
+  const [inventoryMovements, setInventoryMovements] = useState<InventoryMovement[]>([]);
   const [growthReadiness, setGrowthReadiness] = useState<GrowthReadiness | null>(null);
   const [assistantQuestion, setAssistantQuestion] = useState("");
   const [assistantAnswer, setAssistantAnswer] = useState("");
@@ -69,7 +73,7 @@ function CommandCenterPage() {
     setError("");
     const companyId = membership.companyId;
     setGrowthReadiness(null);
-    const [memberRes, customerRes, orderRes, taskRes, attendanceRes, conversationRes, loyaltyRes, financeRes, productRes] = await Promise.all([
+    const [memberRes, customerRes, orderRes, taskRes, attendanceRes, conversationRes, loyaltyRes, financeRes, productRes, variantRes, movementRes] = await Promise.all([
       supabase.from("company_members").select("user_id,role").eq("company_id", companyId),
       supabase.from("customers").select("id,full_name,phone").eq("company_id", companyId).order("created_at", { ascending: false }).limit(300),
       supabase.from("orders").select("id,order_number,status,payment_status,total_amount,currency_code,assigned_to,customer_id,created_at").eq("company_id", companyId).order("created_at", { ascending: false }).limit(500),
@@ -79,8 +83,10 @@ function CommandCenterPage() {
       supabase.from("customer_loyalty_accounts").select("id,customer_id,points_balance,lifetime_points,tier,updated_at").eq("company_id", companyId).order("updated_at", { ascending: false }).limit(300),
       manager ? supabase.from("company_financial_transactions").select("id,kind,amount,currency_code,category,description,transaction_date").eq("company_id", companyId).order("transaction_date", { ascending: false }).limit(300) : Promise.resolve({ data: [], error: null }),
       supabase.from("products").select("id,name,stock_quantity,low_stock_threshold").eq("company_id", companyId).eq("is_active", true).order("name").limit(500),
+      supabase.from("product_variants").select("id,product_id,sku,size_label,color_label,stock_quantity").eq("company_id", companyId).eq("is_active", true).order("sku").limit(1000),
+      manager ? supabase.from("inventory_movements").select("id,product_id,variant_id,quantity_delta,reason,created_at").eq("company_id", companyId).order("created_at", { ascending: false }).limit(300) : Promise.resolve({ data: [], error: null }),
     ]);
-    const failures = [memberRes, customerRes, orderRes, taskRes, attendanceRes, conversationRes, loyaltyRes, financeRes, productRes].filter((r) => r.error);
+    const failures = [memberRes, customerRes, orderRes, taskRes, attendanceRes, conversationRes, loyaltyRes, financeRes, productRes, variantRes, movementRes].filter((r) => r.error);
     if (failures.length) setError(failures.map((r) => r.error?.message).join(" — "));
     const memberRows = (memberRes.data ?? []) as { user_id: string; role: string }[];
     const ids = memberRows.map((row) => row.user_id);
@@ -95,6 +101,8 @@ function CommandCenterPage() {
     setLoyalty((loyaltyRes.data ?? []) as LoyaltyAccount[]);
     setFinance((financeRes.data ?? []) as FinanceRow[]);
     setProducts((productRes.data ?? []) as ProductStock[]);
+    setProductVariants((variantRes.data ?? []) as ProductVariantStock[]);
+    setInventoryMovements((movementRes.data ?? []) as InventoryMovement[]);
 
     if (manager) {
       const countRequests = await Promise.all([
@@ -163,6 +171,16 @@ function CommandCenterPage() {
       .slice(0, 5);
   }, [customers, orders]);
   const completedCustomerOrders = orders.filter((order) => order.status === "completed" && order.customer_id).length;
+  const lowStockProducts = products.filter((product) => product.stock_quantity !== null && product.low_stock_threshold !== null && product.stock_quantity <= product.low_stock_threshold);
+  const untrackedStockProducts = products.filter((product) => product.stock_quantity === null);
+  const variantProductMap = new Map(products.map((product) => [product.id, product]));
+  const lowStockVariants = productVariants.filter((variant) => {
+    const parent = variantProductMap.get(variant.product_id);
+    return parent?.low_stock_threshold !== null && parent?.low_stock_threshold !== undefined && variant.stock_quantity <= parent.low_stock_threshold;
+  });
+  const positiveMovements = inventoryMovements.filter((movement) => Number(movement.quantity_delta) > 0).length;
+  const negativeMovements = inventoryMovements.filter((movement) => Number(movement.quantity_delta) < 0).length;
+  const movementReasonName: Record<string, string> = { purchase_receipt: "فاتورة شراء", order_fulfillment: "تنفيذ طلب", return: "إرجاع", adjustment: "تسوية مخزون" };
 
   const insights = useMemo(() => {
     const list: { title: string; detail: string; tone: "warning" | "success" | "primary" }[] = [];
@@ -324,6 +342,60 @@ function CommandCenterPage() {
         </div>
       </>}
       <p className="mt-3 text-[11px] leading-5 text-muted-foreground">الأعداد دقيقة حسب السجلات التي تسمح صلاحيات المدير بقراءتها. وجود سجلات لا يعني اكتمالها المحاسبي؛ لا تُعرض أرباح أو توقعات حتى تتوفر بيانات كافية وتُراجع قواعد الحساب. هذا الفحص لا يغيّر أي طلب أو مخزون أو حركة مالية.</p>
+    </Card>}
+    {manager && <Card>
+      <div className="flex flex-wrap items-start justify-between gap-3">
+        <div>
+          <p dir="ltr" className="text-xs font-extrabold tracking-[0.18em] text-primary">SMART INVENTORY</p>
+          <SectionTitle title="ذكاء المخزون" hint="مراقبة النواقص وحركة البضاعة من سجلات الشركة" />
+        </div>
+        <Pill tone={loading ? "info" : lowStockProducts.length + lowStockVariants.length > 0 ? "warning" : "success"}>{loading ? "جارٍ التحليل" : lowStockProducts.length + lowStockVariants.length > 0 ? "يحتاج متابعة" : "لا توجد تنبيهات مسجلة"}</Pill>
+      </div>
+      {loading ? <p className="text-sm text-muted-foreground">جارٍ فحص أرصدة المخزون والحركات...</p> : error && products.length === 0 ? <p className="text-sm text-warning">تعذر تحميل بيانات المخزون. راجع صلاحيات الوصول أو أعد المحاولة.</p> : products.length === 0 ? (
+        <div className="rounded-xl border border-dashed p-4">
+          <p className="text-sm font-semibold">ماكو منتجات فعّالة مسجلة حالياً.</p>
+          <p className="mt-1 text-xs text-muted-foreground">أضف المنتجات وسجّل فواتير الشراء حتى يبدأ مدارك بمراقبة المخزون.</p>
+        </div>
+      ) : (
+        <>
+          <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
+            <div className="rounded-xl bg-muted/50 p-3"><p className="text-[11px] text-muted-foreground">منتجات فعّالة</p><p className="mt-1 text-xl font-extrabold tabular-nums">{products.length}</p></div>
+            <div className="rounded-xl bg-muted/50 p-3"><p className="text-[11px] text-muted-foreground">منتجات تحت الحد</p><p className="mt-1 text-xl font-extrabold tabular-nums">{lowStockProducts.length}</p></div>
+            <div className="rounded-xl bg-muted/50 p-3"><p className="text-[11px] text-muted-foreground">متغيرات تحت الحد</p><p className="mt-1 text-xl font-extrabold tabular-nums">{lowStockVariants.length}</p></div>
+            <div className="rounded-xl bg-muted/50 p-3"><p className="text-[11px] text-muted-foreground">مخزون غير متتبع</p><p className="mt-1 text-xl font-extrabold tabular-nums">{untrackedStockProducts.length}</p></div>
+          </div>
+          {(lowStockProducts.length > 0 || lowStockVariants.length > 0) ? <div className="space-y-2">
+            <p className="text-xs font-semibold">أصناف تحتاج مراجعة</p>
+            {lowStockProducts.slice(0, 5).map((product) => <div key={product.id} className="flex items-center justify-between gap-3 rounded-xl border p-3">
+              <span className="min-w-0 truncate text-xs font-semibold">{product.name}</span>
+              <span className="shrink-0 text-xs text-warning">{product.stock_quantity} متوفر · الحد {product.low_stock_threshold}</span>
+            </div>)}
+            {lowStockVariants.slice(0, 5).map((variant) => {
+              const parent = variantProductMap.get(variant.product_id);
+              return <div key={variant.id} className="flex items-center justify-between gap-3 rounded-xl border p-3">
+                <span className="min-w-0 truncate text-xs font-semibold">{parent?.name || "منتج"} · {[variant.size_label, variant.color_label, variant.sku].filter(Boolean).join(" / ") || "متغير"}</span>
+                <span className="shrink-0 text-xs text-warning">{variant.stock_quantity} متوفر · الحد المرجعي {parent?.low_stock_threshold}</span>
+              </div>;
+            })}
+          </div> : <p className="text-xs text-muted-foreground">لا توجد أصناف تحت حدود التنبيه المضبوطة. هذا لا يعني أن كل المنتجات لديها حد تنبيه محدد.</p>}
+          <div className="rounded-xl border p-3">
+            <p className="text-xs font-semibold">حركة المخزون — آخر {inventoryMovements.length} حركة محمّلة</p>
+            <div className="mt-2 flex flex-wrap gap-3 text-xs">
+              <span>إدخال: <strong className="tabular-nums">{positiveMovements}</strong></span>
+              <span>إخراج: <strong className="tabular-nums">{negativeMovements}</strong></span>
+              <span>حركات أخرى/صفرية: <strong className="tabular-nums">{inventoryMovements.length - positiveMovements - negativeMovements}</strong></span>
+            </div>
+            {inventoryMovements.length > 0 ? <div className="mt-2 space-y-2 border-t pt-2">
+              {inventoryMovements.slice(0, 4).map((movement) => <div key={movement.id} className="flex items-center justify-between gap-3 text-[11px]">
+                <span className="min-w-0 truncate">{products.find((product) => product.id === movement.product_id)?.name || "منتج"} · {movementReasonName[movement.reason] || "حركة مخزون"}</span>
+                <span className={Number(movement.quantity_delta) < 0 ? "shrink-0 text-warning" : "shrink-0 text-primary"}>{Number(movement.quantity_delta) > 0 ? "+" : ""}{Number(movement.quantity_delta)}</span>
+              </div>)}
+            </div> : <p className="mt-2 text-[11px] text-muted-foreground">لا توجد حركات مخزون مسجلة ضمن البيانات المتاحة.</p>}
+          </div>
+          <p className="text-[10px] leading-5 text-muted-foreground">يعتمد تنبيه المنتج على حد المخزون الذي ضبطه المدير. المتغيرات تستخدم حد المنتج كمرجع فقط. الحركات تعرض آخر 300 سجل كحد أقصى. لا يتم تعديل الكميات أو إنشاء طلب شراء تلقائياً.</p>
+        </>
+      )}
+      <div className="flex justify-end"><Link to="/purchases" className="text-sm font-semibold text-primary">فتح المشتريات والمخزون ←</Link></div>
     </Card>}
     {manager && <Card>
       <div className="flex flex-wrap items-start justify-between gap-3">
