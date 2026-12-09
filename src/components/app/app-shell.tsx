@@ -143,13 +143,13 @@ function Sidebar({ onNavigate, logoUrl, mobile = false }: { onNavigate?: () => v
     }),
   })).filter((group) => group.items.length > 0);
   const [expandedGroups, setExpandedGroups] = useState<Record<string, boolean>>({});
-  const [expandedSections, setExpandedSections] = useState<Record<string, boolean>>({});
+  
   const currentPath = useRouterState({ select: (state) => state.location.pathname });
   const activeGroup = (entry: NavEntry) =>
     "children" in entry ? entry.children.some((child) => child.to === currentPath) : entry.to === currentPath;
   const sectionIsActive = (section: typeof visibleGroups[number]) =>
     section.items.some((entry) => activeGroup(entry));
-  return <div className={`flex h-full min-h-0 flex-col overflow-y-auto overscroll-contain px-3 ${mobile ? "pt-[calc(env(safe-area-inset-top)+3.5rem)] pb-[calc(env(safe-area-inset-bottom)+1.5rem)]" : "py-6"}`} style={{ WebkitOverflowScrolling: "touch" }}>
+  return <div className={`flex h-full min-h-0 flex-col overflow-y-auto overscroll-contain rounded-3xl bg-sidebar px-3 ${mobile ? "pt-[calc(env(safe-area-inset-top)+3.5rem)] pb-[calc(env(safe-area-inset-bottom)+1.5rem)]" : "py-6"}`} style={{ WebkitOverflowScrolling: "touch" }}>
     <div className="flex items-center justify-between gap-2 px-2">
       <div className="flex min-w-0 items-center gap-3">
         <div className="grid size-11 shrink-0 place-items-center overflow-hidden rounded-2xl bg-sidebar-accent text-lg font-bold text-sidebar-primary shadow-lg shadow-black/20 ring-1 ring-white/10">{<img src="/madarik-logo.svg" alt="مدارك" className="size-full object-contain"/>}</div>
@@ -157,35 +157,30 @@ function Sidebar({ onNavigate, logoUrl, mobile = false }: { onNavigate?: () => v
       </div>
       <BaghdadDateTime />
     </div>
-    <nav className={`${mobile ? "mt-5" : "mt-8"} space-y-2`}>{visibleGroups.map((g) => {
-      const sectionExpanded = expandedSections[g.label] ?? sectionIsActive(g);
-      return <section key={g.label} className="overflow-hidden rounded-2xl border border-sidebar-border/70 bg-sidebar-accent/15">
-      <button type="button" aria-expanded={sectionExpanded} onClick={() => setExpandedSections((current) => ({ ...current, [g.label]: !sectionExpanded }))} className={`flex w-full items-center gap-3 px-3 py-3 text-start text-sm font-extrabold transition-colors hover:bg-sidebar-accent/70 ${sectionIsActive(g) ? "text-sidebar-primary" : "text-sidebar-foreground/85"}`}>
-        <span className="min-w-0 flex-1">{t(g.label)}</span><span className="rounded-full bg-sidebar-accent px-2 py-0.5 text-[10px] font-bold text-muted-foreground">{g.items.length}</span><ChevronDown className={`size-4 shrink-0 transition-transform ${sectionExpanded ? "rotate-180" : ""}`}/>
-      </button>
-      {sectionExpanded && <ul className="space-y-1 border-t border-sidebar-border/60 px-2 py-2">{g.items.map((it) => {
+    <nav className={`${mobile ? "mt-5" : "mt-8"} space-y-5`}>{visibleGroups.map((g) => <section key={g.label} className="space-y-1">
+      <h2 className={`px-3 pb-1 text-xs font-extrabold tracking-wide ${sectionIsActive(g) ? "text-sidebar-primary" : "text-muted-foreground"}`}>{t(g.label)}</h2>
+      <ul className="space-y-1">{g.items.map((it) => {
         if ("children" in it) {
           const expanded = expandedGroups[it.label] ?? activeGroup(it);
           return <li key={it.label}>
-            <button type="button" aria-expanded={expanded} onClick={() => setExpandedGroups((current) => ({ ...current, [it.label]: !expanded }))} className="group flex w-full items-center gap-3 rounded-xl border border-transparent px-3 py-3 text-start text-base font-semibold text-sidebar-foreground/90 transition-all hover:border-white/5 hover:bg-sidebar-accent hover:text-sidebar-foreground">
+            <button type="button" aria-expanded={expanded} onClick={() => setExpandedGroups((current) => ({ ...current, [it.label]: !expanded }))} className="group flex w-full items-center gap-3 rounded-2xl px-3 py-3 text-start text-sm font-semibold text-sidebar-foreground/90 transition-colors hover:bg-sidebar-accent">
               <it.icon className="size-4 shrink-0 opacity-80"/><span className="min-w-0 flex-1 truncate">{t(it.label)}</span><ChevronDown className={`size-4 shrink-0 transition-transform ${expanded ? "rotate-180" : ""}`}/>
             </button>
-            {expanded && <ul className="ms-4 mt-1 space-y-1 border-s border-sidebar-border ps-2">{it.children.map((child) => <li key={child.to}><Link to={child.to} onClick={onNavigate} activeOptions={{ exact: child.to === "/" }} className="group flex items-center gap-2 rounded-lg px-3 py-2.5 text-sm font-medium text-sidebar-foreground/80 transition-colors hover:bg-sidebar-accent hover:text-sidebar-foreground" activeProps={{ className: "bg-sidebar-accent font-bold text-sidebar-accent-foreground" }}>
+            {expanded && <ul className="ms-4 mt-1 space-y-1 border-s border-sidebar-border/70 ps-2">{it.children.map((child) => <li key={child.to}><Link to={child.to} onClick={onNavigate} activeOptions={{ exact: child.to === "/" }} className="group flex items-center gap-2 rounded-xl px-3 py-2.5 text-sm font-medium text-sidebar-foreground/80 transition-colors hover:bg-sidebar-accent" activeProps={{ className: "bg-sidebar-accent font-bold text-sidebar-accent-foreground" }}>
               <child.icon className="size-4 shrink-0 opacity-75"/><span className="min-w-0 flex-1 truncate">{t(activityLabels[primaryCategory]?.[child.to] ?? child.label)}</span>
             </Link></li>)}</ul>}
           </li>;
         }
         const locked = it.managerOnly && role === "agent";
-        return <li key={it.to}><Link to={it.to} onClick={onNavigate} activeOptions={{ exact: it.to === "/" }} className="group flex items-center gap-3 rounded-xl border border-transparent px-3 py-3 text-base font-semibold text-sidebar-foreground/90 transition-all duration-200 hover:border-white/5 hover:bg-sidebar-accent hover:text-sidebar-foreground" activeProps={{ className: "border-sidebar-primary/20 bg-sidebar-accent font-bold text-sidebar-accent-foreground shadow-sm shadow-black/10" }}>
+        return <li key={it.to}><Link to={it.to} onClick={onNavigate} activeOptions={{ exact: it.to === "/" }} className="group flex items-center gap-3 rounded-2xl px-3 py-3 text-sm font-semibold text-sidebar-foreground/90 transition-colors hover:bg-sidebar-accent" activeProps={{ className: "bg-sidebar-accent font-extrabold text-sidebar-accent-foreground shadow-sm" }}>
           <it.icon className="size-4 shrink-0 opacity-80 transition-transform group-hover:scale-110"/><span className="min-w-0 flex-1 truncate">{t(activityLabels[primaryCategory]?.[it.to] ?? it.label)}</span>{locked&&<span className="text-[10px] text-muted-foreground">للمدير</span>}
         </Link>{it.to === "/settings" && <div className="px-3 py-1"><LanguageSwitcher /></div>}</li>;
-      })}</ul>}
-    </section>;
-    })}</nav>
+      })}</ul>
+    </section>)}</nav>
     <div className="mt-auto pt-6">
       <div className="flex items-center justify-between rounded-2xl border border-sidebar-border bg-sidebar-accent/50 px-3 py-3">
         <span className="text-xs font-bold text-sidebar-foreground">الإصدار</span>
-        <span dir="ltr" className="rounded-full bg-primary/10 px-3 py-1.5 text-[11px] font-extrabold text-primary">V3.14</span>
+        <span dir="ltr" className="rounded-full bg-primary/10 px-3 py-1.5 text-[11px] font-extrabold text-primary">V3.15</span>
       </div>
     </div>
   </div>;
@@ -305,7 +300,7 @@ export function AppShell({ children }: { children: ReactNode }) {
   useEffect(() => setOpen(false), [path]);
   if (!role && !isPlatformAdmin) return null;
   return <div dir={direction} className="flex h-[100dvh] min-h-0 flex-col overflow-hidden overscroll-none bg-background font-sans text-foreground" style={{ overscrollBehavior: "none" }}>
-    <aside className="fixed inset-y-0 start-0 z-30 hidden w-64 border-e border-sidebar-border bg-sidebar lg:block"><Sidebar logoUrl={logoUrl}/></aside>
-    {open&&<div className="fixed inset-0 z-40 lg:hidden"><button aria-label="إغلاق القائمة" className="absolute inset-0 bg-foreground/30" onClick={()=>setOpen(false)}/><aside className="absolute inset-y-0 start-0 flex w-72 max-w-[88vw] flex-col overflow-hidden bg-sidebar shadow-card"><button aria-label="إغلاق" onClick={()=>setOpen(false)} className="absolute end-3 top-[max(env(safe-area-inset-top),0.75rem)] z-10 rounded-xl bg-background/90 p-2.5 shadow-sm hover:bg-muted"><X className="size-4"/></button><Sidebar mobile onNavigate={()=>setOpen(false)} logoUrl={logoUrl}/></aside></div>}
+    <aside className="fixed inset-y-3 start-3 z-30 hidden w-[15rem] overflow-hidden rounded-3xl border border-sidebar-border bg-sidebar shadow-xl lg:block"><Sidebar logoUrl={logoUrl}/></aside>
+    {open&&<div className="fixed inset-0 z-40 lg:hidden"><button aria-label="إغلاق القائمة" className="absolute inset-0 bg-foreground/30" onClick={()=>setOpen(false)}/><aside className="absolute inset-y-0 start-0 flex w-72 max-w-[88vw] flex-col overflow-hidden rounded-e-3xl bg-sidebar shadow-card"><button aria-label="إغلاق" onClick={()=>setOpen(false)} className="absolute end-3 top-[max(env(safe-area-inset-top),0.75rem)] z-10 rounded-xl bg-background/90 p-2.5 shadow-sm hover:bg-muted"><X className="size-4"/></button><Sidebar mobile onNavigate={()=>setOpen(false)} logoUrl={logoUrl}/></aside></div>}
     <div className="flex h-full min-h-0 min-w-0 flex-1 flex-col overflow-hidden lg:ps-64"><header className="z-20 shrink-0 border-b bg-background/85 backdrop-blur-md lg:border-0 lg:bg-transparent lg:backdrop-blur-none"><div className="mx-auto flex min-h-[4.5rem] max-w-6xl translate-y-[5mm] items-center lg:translate-y-0 justify-between gap-3 px-4 py-4 sm:px-6 lg:px-8 lg:pt-6"><div className="flex min-w-0 items-center gap-3"><div className="flex min-w-0 items-center gap-2 lg:hidden"><img src="/madarik-logo.svg" alt="مدارك" className="size-7 shrink-0 object-contain"/><div className="min-w-0 leading-tight"><p className="truncate text-xs font-extrabold">مدارك</p><p dir="ltr" className="text-[9px] font-bold tracking-wider text-muted-foreground">MADARIK</p></div></div><EmployeeAccountShortcut/></div><div className="flex shrink-0 items-center gap-2"><RoleSwitcher/></div></div></header><main className="mx-auto min-h-0 w-full max-w-6xl flex-1 overflow-y-auto overscroll-contain px-4 pb-[calc(11rem+env(safe-area-inset-bottom))] pt-4 sm:px-6 lg:px-8 lg:pb-16" style={{ WebkitOverflowScrolling: "touch", overscrollBehaviorY: "contain" }}>{children}</main></div><BottomNavigation path={path} onMenuClick={()=>setOpen(true)}/></div>;
 }
