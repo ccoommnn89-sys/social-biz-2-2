@@ -287,6 +287,7 @@ function InboxContent() {
     return () => window.cancelAnimationFrame(frame);
   }, [messages, selectedId, chatViewport.height]);
 
+  const normalizedInboxSearch = inboxSearch.trim().toLocaleLowerCase("ar");
   const visible = useMemo(() => items.filter((c) =>
     (filter === "all" || c.platform === filter) &&
     (role !== "manager" || branchFilter === "all" || c.branch_id === branchFilter) &&
@@ -295,12 +296,10 @@ function InboxContent() {
     (!normalizedInboxSearch || c.customer_name.toLocaleLowerCase("ar").includes(normalizedInboxSearch))
   ), [items, filter, statusFilter, branchFilter, role, normalizedInboxSearch]);
   const selected = items.find((c) => c.id === selectedId);
-  const normalizedInboxSearch = inboxSearch.trim().toLocaleLowerCase("ar");
   const demoVisible = demoConversations.filter((c) =>
     (filter === "all" || c.platform === filter) &&
     (statusFilter === "all" || (statusFilter === "open" ? c.status !== "closed" : c.status === statusFilter)) &&
     (inboxTab !== "unread" || c.unread > 0) &&
-    (inboxTab !== "groups" || true) &&
     (!normalizedInboxSearch || [c.customer, c.company, c.preview].some((value) => value.toLocaleLowerCase("ar").includes(normalizedInboxSearch)))
   );
   const selectedDemo = demoConversations.find((c) => c.id === demoSelectedId);
