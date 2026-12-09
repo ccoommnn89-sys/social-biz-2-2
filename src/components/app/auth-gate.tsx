@@ -86,7 +86,7 @@ export function AuthGate({children}:{children:ReactNode}){
  }
  if(loading||!startupAnimationDone)return <main dir="rtl" className="fixed inset-0 z-[100] grid min-h-[100dvh] w-full place-items-center overflow-hidden bg-[#07110F] px-6 text-white">
   <div className="pointer-events-none absolute inset-0 bg-[radial-gradient(ellipse_at_48%_32%,rgba(16,185,129,0.20),transparent_58%)]"/>
-  <div className="relative z-10 w-full max-w-sm text-center">
+  <div className="relative z-10 w-full max-w-sm translate-y-[3cm] text-center">
    <div className="mx-auto grid size-24 place-items-center rounded-[2rem] border border-emerald-300/20 bg-emerald-400/10 p-4 shadow-[0_0_70px_rgba(16,185,129,0.16)] animate-[pulse_2.4s_ease-in-out_infinite]">
     <img src="/madarik-logo.svg" alt="مدارك" className="size-full object-contain drop-shadow-[0_0_18px_rgba(52,211,153,0.35)]"/>
    </div>
@@ -116,7 +116,7 @@ export function AuthGate({children}:{children:ReactNode}){
  const workspaceOnly=Boolean(user&&!membership);
  const compactLogin=mode==="login"&&!workspaceOnly;
  return <main dir={direction} className="fixed inset-0 z-50 grid place-items-center overflow-hidden bg-background bg-[radial-gradient(ellipse_at_top,hsl(var(--primary)/0.12),transparent_58%)] px-5 py-4">
-  <section className={`relative translate-y-[3cm] w-full max-h-[calc(100dvh-2rem)] overflow-y-auto overscroll-contain rounded-3xl border border-primary/10 bg-card shadow-xl shadow-primary/5 ${compactLogin ? "max-w-[calc(19rem+0.5cm)] p-4" : "max-w-lg p-6 sm:p-8"}`} style={{ WebkitOverflowScrolling: "touch" }}>
+  <section className={`relative translate-y-[1cm] w-full max-h-[calc(100dvh-2rem)] overflow-y-auto overscroll-contain rounded-3xl border border-primary/10 bg-card shadow-xl shadow-primary/5 ${compactLogin ? "max-w-[calc(19rem+0.5cm)] p-4" : "max-w-lg p-6 sm:p-8"}`} style={{ WebkitOverflowScrolling: "touch" }}>
    <div className="mb-3 flex justify-end"><LanguageSwitcher/></div><div className="mx-auto grid size-14 place-items-center overflow-hidden rounded-2xl bg-primary/10 p-1 shadow-sm ring-1 ring-primary/10"><img src="/bizora-logo.svg" alt="BIZORA" className="size-full object-contain" /></div>
    <p className="mt-3 text-center text-base font-extrabold">مدارك</p>
    <p dir="ltr" className="mt-1 text-center text-xs font-bold tracking-wider text-muted-foreground">MADARIK</p>
