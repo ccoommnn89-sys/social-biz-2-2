@@ -29,18 +29,18 @@ type MetricCircleProps={label:string;value:string|number;progress:number|null;no
 function MetricCircle({label,value,progress,note,icon:Icon,to}:MetricCircleProps){
  const safeProgress=progress===null?0:Math.max(0,Math.min(100,progress));
  return <Link to={to} className="block min-w-0 rounded-2xl text-inherit outline-none focus-visible:ring-2 focus-visible:ring-primary">
-  <Card className="flex h-full flex-col items-center justify-center gap-1.5 border-border/70 p-2 text-center shadow-sm transition-all hover:-translate-y-0.5 hover:border-primary/30 hover:shadow-md sm:gap-2 sm:p-4">
+  <Card className="flex h-full flex-col items-center justify-center gap-1.5 border-orange-600 bg-orange-500 p-2 text-center shadow-sm transition-all hover:-translate-y-0.5 hover:border-orange-700 hover:bg-orange-600 hover:shadow-md sm:gap-2 sm:p-4">
    <div className="relative size-[62px] shrink-0 sm:size-[88px]" role="img" aria-label={progress===null?label+": "+value:label+": "+safeProgress+"%"}>
     <svg viewBox="0 0 100 100" className="size-full -rotate-90" aria-hidden="true">
      <circle cx="50" cy="50" r="42" fill="none" stroke="currentColor" strokeWidth="7" className="text-secondary"/>
-     {progress!==null&&<circle cx="50" cy="50" r="42" fill="none" stroke="currentColor" strokeWidth="7" strokeLinecap="round" strokeDasharray={(safeProgress*2.64)+" 264"} className="text-primary transition-all duration-700"/>}
+     {progress!==null&&<circle cx="50" cy="50" r="42" fill="none" stroke="currentColor" strokeWidth="7" strokeLinecap="round" strokeDasharray={(safeProgress*2.64)+" 264"} className="text-blue-600 transition-all duration-700 dark:text-blue-400"/>}
     </svg>
     <div className="absolute inset-0 flex flex-col items-center justify-center gap-0.5">
      <Icon className="size-3.5 text-muted-foreground sm:size-4"/>
      <strong className="max-w-full text-[13px] font-extrabold leading-tight tabular-nums sm:text-xl">{value}</strong>
     </div>
    </div>
-   <p className="text-[10px] font-extrabold leading-4 text-foreground sm:text-xs">{label}</p>
+   <p className="text-xs font-extrabold leading-5 text-foreground sm:text-sm">{label}</p>
    <p className="line-clamp-2 text-[9px] leading-3 text-muted-foreground sm:text-[10px] sm:leading-4">{note}</p>
   </Card>
  </Link>;
