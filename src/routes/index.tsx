@@ -87,14 +87,24 @@ function Dashboard(){
   if(role==="agent")tasksQuery=tasksQuery.eq("assigned_to",user.id);
   let membersQuery=supabase.from("company_members").select("user_id,role").eq("company_id",companyId).in("role",["agent","supervisor"]);
   if(role!=="manager")membersQuery=membersQuery.eq("user_id",user.id);
-  const [orderResult,taskResult,memberResult,scheduleResult,attendanceResult,compensationResult]=await Promise.all([
-   ordersQuery,tasksQuery,membersQuery,
+  const [orderResult,memberResult,scheduleResult,attendanceResult,compensationResult]=await Promise.all([
+   ordersQuery,membersQuery,
    supabase.from("employee_shift_schedules").select("user_id,day_of_week,is_working_day,start_time").eq("company_id",companyId).eq("day_of_week",weekday),
    supabase.from("attendance_records").select("user_id,late_minutes,check_in_at").eq("company_id",companyId).eq("work_date",baghdadDate()),
    supabase.from("employee_compensation").select("user_id,late_grace_minutes").eq("company_id",companyId)
   ]);
-  const errors=[orderResult.error,taskResult.error,memberResult.error,scheduleResult.error,attendanceResult.error,compensationResult.error].filter((error):error is NonNullable<typeof error>=>error!==null);
-  const activeTasks=(taskResult.data??[]).filter(task=>task.status!=="cancelled");
+  const taskRows:{id:string;status:string;created_at:string;due_at:string|null;assigned_to:string|null}[]=[];
+  let taskError:Error|null=null;
+  for(let offset=0;;offset+=500){
+   const pageQuery=tasksQuery.order("created_at",{ascending:false}).range(offset,offset+499);
+   const result=await pageQuery;
+   if(result.error){taskError=result.error;break;}
+   const page=(result.data??[]) as typeof taskRows;
+   taskRows.push(...page);
+   if(page.length<500)break;
+  }
+  const errors=[orderResult.error,taskError,memberResult.error,scheduleResult.error,attendanceResult.error,compensationResult.error].filter((error):error is NonNullable<typeof error>=>error!==null);
+  const activeTasks=taskRows.filter(task=>task.status!=="cancelled");
   const completedTasks=activeTasks.filter(task=>task.status==="done").length;
   const taskProgress=activeTasks.length?Math.round(completedTasks/activeTasks.length*100):null;
   const memberIds=new Set((memberResult.data??[]).map(member=>member.user_id));
@@ -112,7 +122,7 @@ function Dashboard(){
   }).length;
   const attendanceProgress=scheduled.length?Math.round(onTime/scheduled.length*100):null;
   const notes={
-   tasksNote:taskResult.error?"تعذر تحميل المهام":activeTasks.length?completedTasks+" من "+activeTasks.length+" مهمة اليوم":"لا توجد مهام مجدولة اليوم",
+   tasksNote:taskError?"تعذر تحميل المهام":activeTasks.length?completedTasks+" من "+activeTasks.length+" مهمة اليوم":"لا توجد مهام مجدولة اليوم",
    attendanceNote:memberResult.error||scheduleResult.error||attendanceResult.error||compensationResult.error?"تعذر تحميل بيانات الدوام":!workingSchedules.length?"لا يوجد جدول دوام محدد اليوم":scheduled.length?onTime+" من "+scheduled.length+" موظف ملتزم":"لم يبدأ وقت الدوام المجدول بعد"
   };
   const conversationIds:string[]=[];let conversationError:string|null=null;
@@ -126,11 +136,13 @@ function Dashboard(){
   }
   let messageCount:number|null=0;
   if(conversationError)messageCount=null;
-  else if(conversationIds.length){
-   const {count,error:messageError}=await supabase.from("messages").select("id",{count:"exact",head:true}).in("conversation_id",conversationIds).eq("sender_type","customer").gte("created_at",from).lt("created_at",to);
-   if(messageError){messageCount=null;errors.push(messageError);}else messageCount=count??0;
+  else for(let offset=0;offset<conversationIds.length;offset+=100){
+   const batch=conversationIds.slice(offset,offset+100);
+   const {count,error:messageError}=await supabase.from("messages").select("id",{count:"exact",head:true}).in("conversation_id",batch).eq("sender_type","customer").gte("created_at",from).lt("created_at",to);
+   if(messageError){messageCount=null;errors.push(messageError);break;}
+   if(messageCount!==null)messageCount+=count??0;
   }
-  setMetrics({tasks:taskResult.error?null:taskProgress,attendance:notes.attendanceNote.startsWith("تعذر")?null:attendanceProgress,orders:orderResult.error?null:orderResult.count??0,messages:messageCount,...notes});
+  setMetrics({tasks:taskError?null:taskProgress,attendance:notes.attendanceNote.startsWith("تعذر")?null:attendanceProgress,orders:orderResult.error?null:orderResult.count??0,messages:messageCount,...notes});
   if(errors.length)setMetricsError(getArabicErrorMessage(errors[0],"تعذر تحميل بعض مؤشرات لوحة التحكم."));
   else if(conversationError)setMetricsError(conversationError);
   setMetricsLoading(false);
