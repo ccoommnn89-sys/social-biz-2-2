@@ -16,7 +16,7 @@ export const Route = createFileRoute("/command-center")({
 
 type Member = { user_id: string; role: string; display_name: string };
 type Customer = { id: string; full_name: string; phone: string | null };
-type Order = { id: string; order_number: number; status: string; payment_status: string; total_amount: number; currency_code: string; assigned_to: string | null; created_at: string };
+type Order = { id: string; order_number: number; status: string; payment_status: string; total_amount: number; currency_code: string; assigned_to: string | null; customer_id: string | null; created_at: string };
 type Task = { id: string; status: string; assigned_to: string | null; due_at: string | null };
 type Attendance = { user_id: string; worked_minutes: number | null; earned_amount: number | null; work_date: string };
 type Conversation = { id: string; status: string; platform: string; last_message_at: string };
@@ -72,7 +72,7 @@ function CommandCenterPage() {
     const [memberRes, customerRes, orderRes, taskRes, attendanceRes, conversationRes, loyaltyRes, financeRes, productRes] = await Promise.all([
       supabase.from("company_members").select("user_id,role").eq("company_id", companyId),
       supabase.from("customers").select("id,full_name,phone").eq("company_id", companyId).order("created_at", { ascending: false }).limit(300),
-      supabase.from("orders").select("id,order_number,status,payment_status,total_amount,currency_code,assigned_to,created_at").eq("company_id", companyId).order("created_at", { ascending: false }).limit(500),
+      supabase.from("orders").select("id,order_number,status,payment_status,total_amount,currency_code,assigned_to,customer_id,created_at").eq("company_id", companyId).order("created_at", { ascending: false }).limit(500),
       supabase.from("company_tasks").select("id,status,assigned_to,due_at").eq("company_id", companyId).limit(500),
       supabase.from("attendance_records").select("user_id,worked_minutes,earned_amount,work_date").eq("company_id", companyId).limit(1000),
       supabase.from("conversations").select("id,status,platform,last_message_at").eq("company_id", companyId).order("last_message_at", { ascending: false }).limit(500),
@@ -140,6 +140,29 @@ function CommandCenterPage() {
     completedOrders: orders.filter((order) => order.assigned_to === member.user_id && order.status === "completed").length,
     minutes: attendance.filter((row) => row.user_id === member.user_id).reduce((sum, row) => sum + Number(row.worked_minutes || 0), 0),
   }));
+
+  const salesOpportunities = useMemo(() => {
+    const customerMap = new Map(customers.map((customer) => [customer.id, customer]));
+    const metrics = new Map<string, { count: number; lastCompletedAt: string }>();
+    for (const order of orders) {
+      if (order.status !== "completed" || !order.customer_id || !customerMap.has(order.customer_id)) continue;
+      const current = metrics.get(order.customer_id);
+      if (!current) metrics.set(order.customer_id, { count: 1, lastCompletedAt: order.created_at });
+      else {
+        current.count += 1;
+        if (new Date(order.created_at).getTime() > new Date(current.lastCompletedAt).getTime()) current.lastCompletedAt = order.created_at;
+      }
+    }
+    const now = Date.now();
+    return [...metrics.entries()].map(([customerId, metric]) => {
+      const customer = customerMap.get(customerId)!;
+      const daysSince = Math.max(0, Math.floor((now - new Date(metric.lastCompletedAt).getTime()) / 86400000));
+      return { customer, completedOrders: metric.count, lastCompletedAt: metric.lastCompletedAt, daysSince };
+    }).filter((item) => item.daysSince >= 30)
+      .sort((a, b) => b.daysSince - a.daysSince || b.completedOrders - a.completedOrders)
+      .slice(0, 5);
+  }, [customers, orders]);
+  const completedCustomerOrders = orders.filter((order) => order.status === "completed" && order.customer_id).length;
 
   const insights = useMemo(() => {
     const list: { title: string; detail: string; tone: "warning" | "success" | "primary" }[] = [];
@@ -301,6 +324,35 @@ function CommandCenterPage() {
         </div>
       </>}
       <p className="mt-3 text-[11px] leading-5 text-muted-foreground">الأعداد دقيقة حسب السجلات التي تسمح صلاحيات المدير بقراءتها. وجود سجلات لا يعني اكتمالها المحاسبي؛ لا تُعرض أرباح أو توقعات حتى تتوفر بيانات كافية وتُراجع قواعد الحساب. هذا الفحص لا يغيّر أي طلب أو مخزون أو حركة مالية.</p>
+    </Card>}
+    {manager && <Card>
+      <div className="flex flex-wrap items-start justify-between gap-3">
+        <div>
+          <p dir="ltr" className="text-xs font-extrabold tracking-[0.18em] text-primary">AI SALES</p>
+          <SectionTitle title="فرص المبيعات الذكية" hint="متابعة الزبائن اعتماداً على آخر طلب مكتمل مسجل" />
+        </div>
+        <Pill tone={completedCustomerOrders > 0 ? "info" : "warning"}>{completedCustomerOrders > 0 ? "تحليل أولي" : "بانتظار بيانات المبيعات"}</Pill>
+      </div>
+      {loading ? <p className="text-sm text-muted-foreground">جارٍ تحليل الطلبات والزبائن…</p> : completedCustomerOrders === 0 ? <div className="rounded-xl border border-dashed p-4">
+        <p className="text-sm font-semibold">ماكو بيانات مبيعات مكتملة مرتبطة بزبائن حالياً.</p>
+        <p className="mt-1 text-xs leading-6 text-muted-foreground">سجّل طلبات مكتملة واربطها بملفات الزبائن حتى يگدر مدارك يحدد فرص إعادة الشراء. ما راح يعرض أسماء أو فرص افتراضية.</p>
+      </div> : salesOpportunities.length === 0 ? <div className="rounded-xl border border-dashed p-4">
+        <p className="text-sm font-semibold">ما ظهرت حالياً فرصة متابعة تجاوزت 30 يوم.</p>
+        <p className="mt-1 text-xs leading-6 text-muted-foreground">تم فحص الطلبات المكتملة المرتبطة بالزبائن ضمن آخر 500 طلب محمّل. هذا لا يعني عدم وجود زبائن في سجلات أقدم.</p>
+      </div> : <div className="space-y-2">
+        {salesOpportunities.map((item) => <div key={item.customer.id} className="flex flex-col gap-2 rounded-xl border p-3 sm:flex-row sm:items-center sm:justify-between">
+          <div className="min-w-0">
+            <p className="truncate text-sm font-semibold">{item.customer.full_name}</p>
+            <p className="mt-1 text-xs text-muted-foreground">{item.customer.phone || "لا يوجد رقم هاتف مسجل"} · {item.completedOrders} طلب مكتمل · آخر شراء قبل {item.daysSince} يوم</p>
+          </div>
+          <Pill tone="warning">فرصة متابعة</Pill>
+        </div>)}
+        <p className="text-xs leading-5 text-muted-foreground">هذه قائمة متابعة مقترحة وليست توقعاً مؤكداً للشراء. تعتمد على آخر 500 طلب محمّل وملفات الزبائن المحمّلة، ولا ترسل أي رسالة تلقائياً.</p>
+      </div>}
+      <div className="mt-3 flex flex-wrap items-center justify-between gap-2">
+        <p className="text-[11px] text-muted-foreground">طلبات مكتملة مرتبطة بزبائن ضمن البيانات المحمّلة: {completedCustomerOrders}</p>
+        <Link to="/customers" className="text-sm font-semibold text-primary">فتح ملفات الزبائن ←</Link>
+      </div>
     </Card>}
     <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
       <Card><div className="flex items-center justify-between"><p className="text-xs text-muted-foreground">الطلبات المفتوحة</p><ShoppingCart className="size-4 text-muted-foreground"/></div><p className="mt-2 text-2xl font-bold">{activeOrders.length}</p><Link to="/orders" className="mt-2 inline-block text-xs font-semibold text-primary">إدارة الطلبات ←</Link></Card>
