@@ -489,3 +489,50 @@ body {
   min-inline-size: 0;
   overflow-wrap: anywhere;
 }
+
+/* Shared intrinsic-size safeguards for every page rendered inside the app shell.
+   These only prevent flex/grid children and media from exceeding their available space. */
+main[data-app-content="true"] {
+  min-width: 0;
+  max-width: 100%;
+}
+
+main[data-app-content="true"] > :where(*) {
+  min-width: 0;
+}
+
+main[data-app-content="true"] :where(.flex, .inline-flex, .grid) > :where(*) {
+  min-width: 0;
+}
+
+main[data-app-content="true"] :where(img, video, iframe, canvas) {
+  max-inline-size: 100%;
+}
+
+main[data-app-content="true"] :where(input, select, textarea) {
+  box-sizing: border-box;
+  min-inline-size: 0;
+  max-inline-size: 100%;
+}
+
+main[data-app-content="true"] :where(h1, h2, h3, p, th, td) {
+  overflow-wrap: anywhere;
+}
+
+main[data-app-content="true"] :where(pre, code) {
+  max-inline-size: 100%;
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+}
+
+main[data-app-content="true"] :where(table, ul, ol, li) {
+  min-inline-size: 0;
+  max-inline-size: 100%;
+}
+
+main[data-app-content="true"] :where(.overflow-x-auto, .overflow-auto) {
+  max-inline-size: 100%;
+  overscroll-behavior-inline: contain;
+  -webkit-overflow-scrolling: touch;
+}
+
