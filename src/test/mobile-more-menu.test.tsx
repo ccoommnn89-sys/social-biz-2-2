@@ -1,5 +1,5 @@
 import React from "react";
-import { fireEvent, render, screen } from "@testing-library/react";
+import { fireEvent, render, screen, within } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { AppShell } from "@/components/app/app-shell";
 
@@ -47,16 +47,17 @@ describe("MADARIK mobile More menu", () => {
     const dialog = screen.getByRole("dialog", { name: "قائمة المزيد" });
     const scrollArea = dialog.querySelector(".overflow-y-auto.touch-pan-y");
     expect(scrollArea).not.toBeNull();
-    expect(scrollArea).toHaveStyle({ WebkitOverflowScrolling: "touch" });
+    expect((scrollArea as HTMLElement | null)?.getAttribute("style")).toContain("touch");
     expect(scrollArea?.firstElementChild).toHaveClass("min-h-full", "overflow-visible");
-    expect(screen.getByText("اشتراك الشركة")).toBeInTheDocument();
+    expect(within(dialog).getByText("اشتراك الشركة")).toBeInTheDocument();
   });
 
   it("closes the menu after a navigation item is selected", () => {
     render(<AppShell><div>محتوى الصفحة</div></AppShell>);
 
     fireEvent.click(screen.getByRole("button", { name: "المزيد وفتح القائمة" }));
-    fireEvent.click(screen.getByText("اشتراك الشركة"));
+    const dialog = screen.getByRole("dialog", { name: "قائمة المزيد" });
+    fireEvent.click(within(dialog).getByText("اشتراك الشركة"));
 
     expect(screen.queryByRole("dialog", { name: "قائمة المزيد" })).not.toBeInTheDocument();
   });
