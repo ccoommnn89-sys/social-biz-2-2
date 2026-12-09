@@ -1,0 +1,32 @@
+name: MADARIK responsive browser layout checks
+
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main]
+
+jobs:
+  responsive-browser:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22.12.0"
+      - name: Install application dependencies
+        run: npm install --legacy-peer-deps --no-audit --no-fund
+      - name: Install Playwright and Chromium
+        run: |
+          npm install --no-save --legacy-peer-deps @playwright/test
+          npx playwright install --with-deps chromium
+      - name: Run responsive browser checks
+        run: npx playwright test
+      - name: Upload viewport screenshots
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: madarik-responsive-screenshots
+          path: test-results/screenshots/
+          if-no-files-found: ignore
+          retention-days: 14
