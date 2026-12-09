@@ -86,10 +86,10 @@ function Dashboard(){
   let tasksQuery=supabase.from("company_tasks").select("id,status,created_at,due_at,assigned_to").eq("company_id",companyId).or("and(created_at.gte."+from+",created_at.lt."+to+"),and(due_at.gte."+from+",due_at.lt."+to+")").limit(500);
   if(role==="agent")tasksQuery=tasksQuery.eq("assigned_to",user.id);
   let membersQuery=supabase.from("company_members").select("user_id,role").eq("company_id",companyId).in("role",["agent","supervisor"]);
-  if(role==="agent")membersQuery=membersQuery.eq("user_id",user.id);
+  if(role!=="manager")membersQuery=membersQuery.eq("user_id",user.id);
   const [orderResult,taskResult,memberResult,scheduleResult,attendanceResult,compensationResult]=await Promise.all([
    ordersQuery,tasksQuery,membersQuery,
-   supabase.from("employee_shift_schedules").select("user_id,day_of_week,is_working_day").eq("company_id",companyId).eq("day_of_week",weekday),
+   supabase.from("employee_shift_schedules").select("user_id,day_of_week,is_working_day,start_time").eq("company_id",companyId).eq("day_of_week",weekday),
    supabase.from("attendance_records").select("user_id,late_minutes,check_in_at").eq("company_id",companyId).eq("work_date",baghdadDate()),
    supabase.from("employee_compensation").select("user_id,late_grace_minutes").eq("company_id",companyId)
   ]);
@@ -98,17 +98,22 @@ function Dashboard(){
   const completedTasks=activeTasks.filter(task=>task.status==="done").length;
   const taskProgress=activeTasks.length?Math.round(completedTasks/activeTasks.length*100):null;
   const memberIds=new Set((memberResult.data??[]).map(member=>member.user_id));
-  const scheduled=(scheduleResult.data??[]).filter(item=>item.is_working_day&&memberIds.has(item.user_id));
+  const currentTime=new Intl.DateTimeFormat("en-GB",{timeZone:"Asia/Baghdad",hour:"2-digit",minute:"2-digit",hourCycle:"h23"}).format(new Date());
+  const minutesOf=(value:string)=>{const [hours,minutes]=value.slice(0,5).split(":").map(Number);return hours*60+minutes;};
+  const workingSchedules=(scheduleResult.data??[]).filter(item=>item.is_working_day&&item.start_time&&memberIds.has(item.user_id));
+  const scheduled=workingSchedules.filter(item=>minutesOf(item.start_time)<=minutesOf(currentTime));
   const attendanceByUser=new Map((attendanceResult.data??[]).map(record=>[record.user_id,record]));
   const graceByUser=new Map((compensationResult.data??[]).map(item=>[item.user_id,Number(item.late_grace_minutes??0)]));
   const onTime=scheduled.filter(item=>{
    const record=attendanceByUser.get(item.user_id);
-   return Boolean(record?.check_in_at)&&Number(record?.late_minutes??0)<=Number(graceByUser.get(item.user_id)??0);
+   if(!record?.check_in_at)return false;
+   const checkInTime=new Intl.DateTimeFormat("en-GB",{timeZone:"Asia/Baghdad",hour:"2-digit",minute:"2-digit",hourCycle:"h23"}).format(new Date(record.check_in_at));
+   return minutesOf(checkInTime)<=minutesOf(item.start_time)+Number(graceByUser.get(item.user_id)??0);
   }).length;
   const attendanceProgress=scheduled.length?Math.round(onTime/scheduled.length*100):null;
   const notes={
    tasksNote:taskResult.error?"تعذر تحميل المهام":activeTasks.length?completedTasks+" من "+activeTasks.length+" مهمة اليوم":"لا توجد مهام مجدولة اليوم",
-   attendanceNote:memberResult.error||scheduleResult.error||attendanceResult.error||compensationResult.error?"تعذر تحميل بيانات الدوام":scheduled.length?onTime+" من "+scheduled.length+" موظف ملتزم":"لا يوجد جدول دوام محدد اليوم"
+   attendanceNote:memberResult.error||scheduleResult.error||attendanceResult.error||compensationResult.error?"تعذر تحميل بيانات الدوام":!workingSchedules.length?"لا يوجد جدول دوام محدد اليوم":scheduled.length?onTime+" من "+scheduled.length+" موظف ملتزم":"لم يبدأ وقت الدوام المجدول بعد"
   };
   const conversationIds:string[]=[];let conversationError:string|null=null;
   for(let offset=0;;offset+=500){
@@ -162,7 +167,7 @@ function Dashboard(){
    <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-2 sm:gap-3 lg:grid-cols-4">
     {([
      {to:"/tasks",label:"مهامي اليوم",hint:"المهام المسندة ومواعيدها",icon:ClipboardList,tone:"bg-lime-50 text-lime-700",moduleKey:"tasks"},
-     {to:"/attendance",label:role==="agent"?"دوامي":"متابعة الفريق",hint:"الحضور والانصراف والشفتات",icon:UsersRound,tone:"bg-orange-50 text-orange-700"},
+     {to:"/attendance",label:role==="manager"?"متابعة الفريق":"دوامي",hint:"الحضور والانصراف والشفتات",icon:UsersRound,tone:"bg-orange-50 text-orange-700"},
      {to:"/reports",label:"تحليل الأداء",hint:"تقارير ونتائج العمل",icon:ChartNoAxesCombined,tone:"bg-indigo-50 text-indigo-700",moduleKey:"reports"},
      {to:"/notifications",label:"التنبيهات المهمة",hint:"آخر التنبيهات والمتابعات",icon:Bell,tone:"bg-rose-50 text-rose-700"}
     ] as const).filter(item=>(!item.moduleKey||enabledModules===null||enabledModules.includes(item.moduleKey))&&(role!=="agent"||["/tasks","/attendance","/notifications"].includes(item.to))).map(item=><Link key={item.to} to={item.to} className="group flex min-h-[104px] items-center gap-3 rounded-2xl border border-border/70 bg-card p-3 shadow-sm transition-all hover:-translate-y-0.5 hover:border-primary/30 hover:shadow-md sm:min-h-[112px] sm:p-4">
