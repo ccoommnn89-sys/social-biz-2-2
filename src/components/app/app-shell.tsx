@@ -209,6 +209,7 @@ export function getMobileNavigation(role: "manager" | "supervisor" | "agent") {
   return [
     { to: "/" as NavPath, label: "الرئيسية" },
     { to: (isEmployee ? "/orders" : "/business-tools") as NavPath, label: "الأعمال" },
+    { to: "/inbox" as NavPath, label: "الرسائل" },
     {
       to: (role === "manager" ? "/command-center" : role === "supervisor" ? "/reports" : "/tasks") as NavPath,
       label: role === "manager" ? "الذكاء" : role === "supervisor" ? "التقارير" : "مهامي",
@@ -221,13 +222,13 @@ function BottomNavigation({ path, onMenuClick }: { path: string; onMenuClick: ()
   if (!role) return null;
   const items = getMobileNavigation(role).map((item) => ({
     ...item,
-    icon: item.to === "/" ? Home : item.to === "/business-tools" || item.to === "/orders" ? ShoppingCart : Activity,
+    icon: item.to === "/" ? Home : item.to === "/business-tools" || item.to === "/orders" ? ShoppingCart : item.to === "/inbox" ? Inbox : Activity,
     active: path === item.to || (item.to === "/business-tools" && path === "/sales"),
   }));
 
   return (
     <nav aria-label="التنقل الرئيسي" className="fixed inset-x-3 bottom-[calc(env(safe-area-inset-bottom)+0.5rem)] z-30 rounded-2xl border border-border/80 bg-background/95 px-2 py-2 shadow-[0_12px_36px_-18px_rgba(15,60,40,0.28)] backdrop-blur-xl lg:hidden">
-      <div className="mx-auto grid max-w-xl grid-cols-4 items-center gap-1">
+      <div className="mx-auto grid max-w-xl grid-cols-5 items-center gap-1">
         {items.map((item) => {
           const Icon = item.icon;
           return (
