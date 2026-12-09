@@ -130,6 +130,7 @@ function Sidebar({ onNavigate, logoUrl, mobile = false, isPlatformAdmin = false 
     (!role ? Boolean(item.platformAdminOnly) : true) &&
     (!item.platformAdminOnly || isPlatformAdmin) &&
     (!item.employeeAccountOnly || role === "agent" || role === "supervisor") &&
+    (item.to !== "/inbox" || role !== "agent" || membership?.employeeType === "electronic") &&
     (!item.moduleKey || enabledModules.includes(item.moduleKey)) &&
     (!item.managerOnly || role === "manager") &&
     (!item.managerOrSupervisorOnly || role === "manager" || role === "supervisor") &&
@@ -204,12 +205,12 @@ function EmployeeAccountShortcut() {
   </Link>;
 }
 
-export function getMobileNavigation(role: "manager" | "supervisor" | "agent") {
+export function getMobileNavigation(role: "manager" | "supervisor" | "agent", employeeType: "electronic" | "onsite" = "electronic") {
   const isEmployee = role === "agent";
   return [
     { to: "/" as NavPath, label: "الرئيسية" },
     { to: (isEmployee ? "/orders" : "/business-tools") as NavPath, label: "الأعمال" },
-    { to: "/inbox" as NavPath, label: "الرسائل" },
+    ...(role !== "agent" || employeeType === "electronic" ? [{ to: "/inbox" as NavPath, label: "الرسائل" }] : []),
     {
       to: (role === "manager" ? "/command-center" : role === "supervisor" ? "/reports" : "/tasks") as NavPath,
       label: role === "manager" ? "الذكاء" : role === "supervisor" ? "التقارير" : "مهامي",
@@ -220,7 +221,8 @@ export function getMobileNavigation(role: "manager" | "supervisor" | "agent") {
 function BottomNavigation({ path, onMenuClick }: { path: string; onMenuClick: () => void }) {
   const { role } = useRole();
   if (!role) return null;
-  const items = getMobileNavigation(role).map((item) => ({
+  const { membership } = useAuth();
+  const items = getMobileNavigation(role, membership?.employeeType ?? "onsite").map((item) => ({
     ...item,
     icon: item.to === "/" ? Home : item.to === "/business-tools" || item.to === "/orders" ? ShoppingCart : item.to === "/inbox" ? Inbox : Activity,
     active: path === item.to || (item.to === "/business-tools" && path === "/sales"),
@@ -228,7 +230,7 @@ function BottomNavigation({ path, onMenuClick }: { path: string; onMenuClick: ()
 
   return (
     <nav aria-label="التنقل الرئيسي" className="fixed inset-x-3 bottom-[calc(env(safe-area-inset-bottom)+0.5rem)] z-30 rounded-2xl border border-border/80 bg-background/95 px-2 py-2 shadow-[0_12px_36px_-18px_rgba(15,60,40,0.28)] backdrop-blur-xl lg:hidden">
-      <div className="mx-auto grid max-w-xl grid-cols-5 items-center gap-1">
+      <div className="mx-auto grid max-w-xl items-center gap-1" style={{ gridTemplateColumns: `repeat(${items.length + 1}, minmax(0, 1fr))` }}>
         {items.map((item) => {
           const Icon = item.icon;
           return (

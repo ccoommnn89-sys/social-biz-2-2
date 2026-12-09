@@ -14,7 +14,13 @@ describe("MADARIK mobile navigation", () => {
   });
 
   it("keeps employee destinations within the existing employee route set", () => {
-    const items = getMobileNavigation("agent");
+    const items = getMobileNavigation("agent", "electronic");
     expect(items.map((item) => item.to)).toEqual(["/", "/orders", "/inbox", "/tasks"]);
+  });
+
+  it("hides the customer inbox from onsite employees", () => {
+    const items = getMobileNavigation("agent", "onsite");
+    expect(items.map((item) => item.to)).toEqual(["/", "/orders", "/tasks"]);
+    expect(items.some((item) => item.to === "/inbox")).toBe(false);
   });
 });
