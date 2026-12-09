@@ -19,13 +19,13 @@ type PayrollRecord = {
   id: string; record_type: "salary" | "penalty" | "deduction" | "reward";
   title: string; amount: number; currency_code: string; period_month: string | null;
   paid_at: string | null; notes: string | null; created_at: string;
-  settled_in_payroll_id: string | null; settled_at: string | null;
+  settled_in_payroll_id: string | null; settled_at: string | null; deleted_at: string | null;
 };
 const inputClass = "min-w-0 rounded-xl border bg-background px-3 py-3 text-sm";
 const currentMonth = new Date().toISOString().slice(0, 7);
 const money = (amount: number | null | undefined, currency: string) =>
   amount == null ? "غير محدد" : `${Number(amount).toLocaleString("en-US")} ${currency}`;
-const csvCell = (value: unknown) => `"${String(value ?? "").replace(/"/g, '""')}"`;
+const csvCell = (value: unknown) => { const raw = String(value ?? ""); const safe = /^[=+@-]/.test(raw) ? "'" + raw : raw; return `"${safe.replace(/"/g, '""')}"`; };
 function downloadCsv(filename: string, rows: unknown[][]) {
   const csv = "\uFEFF" + rows.map((row) => row.map(csvCell).join(",")).join("\r\n");
   const url = URL.createObjectURL(new Blob([csv], { type: "text/csv;charset=utf-8;" }));
@@ -46,6 +46,7 @@ function PayrollPage() {
   const [employees, setEmployees] = useState<PayrollEmployee[]>([]);
   const [selected, setSelected] = useState<PayrollEmployee | null>(null);
   const [records, setRecords] = useState<PayrollRecord[]>([]);
+  const [paidEmployeeIds, setPaidEmployeeIds] = useState<string[]>([]);
   const [month, setMonth] = useState(currentMonth);
   const [search, setSearch] = useState("");
   const [loading, setLoading] = useState(false);
@@ -115,18 +116,26 @@ function PayrollPage() {
 
   useEffect(() => { void loadEmployees(); }, [membership?.companyId, role]);
 
+  useEffect(() => {
+    if (!membership || role !== "manager") return;
+    void supabase.from("employee_financial_records").select("employee_user_id")
+      .eq("company_id", membership.companyId).eq("record_type", "salary")
+      .eq("period_month", `${month}-01`).is("deleted_at", null)
+      .then(({ data, error: countError }) => {
+        if (countError) { setError(getArabicErrorMessage(countError)); return; }
+        setPaidEmployeeIds([...new Set((data ?? []).map((row) => row.employee_user_id))]);
+      });
+  }, [membership?.companyId, role, month]);
+
   const filteredEmployees = useMemo(() => employees.filter((employee) =>
     `${employee.display_name} ${employee.username} ${employee.phone || ""}`.toLowerCase().includes(search.toLowerCase())
   ), [employees, search]);
-  const monthPaid = selected ? records.some((record) =>
-    record.record_type === "salary" && record.period_month?.slice(0, 7) === month && !record.settled_in_payroll_id
-  ) : false;
   const pendingDeductions = records.filter((record) =>
     (record.record_type === "penalty" || record.record_type === "deduction") &&
-    !record.settled_in_payroll_id && record.title && true
+    !record.settled_in_payroll_id && !record.deleted_at
   );
   const monthPayrolls = records.filter((record) =>
-    record.record_type === "salary" && record.period_month?.slice(0, 7) === month
+    record.record_type === "salary" && record.period_month?.slice(0, 7) === month && !record.deleted_at
   );
 
   async function addDeduction(event: React.FormEvent) {
@@ -210,7 +219,7 @@ function PayrollPage() {
     {notice && <p role="status" className="rounded-xl bg-success-soft p-3 text-sm text-success">{notice}</p>}
     <div className="grid gap-3 sm:grid-cols-3">
       <Card><div className="flex items-center gap-2 text-muted-foreground"><UserRound className="size-4"/><span className="text-xs">عدد الموظفين</span></div><p className="mt-2 text-2xl font-extrabold">{employees.length}</p></Card>
-      <Card><div className="flex items-center gap-2 text-muted-foreground"><WalletCards className="size-4"/><span className="text-xs">رواتب مسجلة لهذا الشهر</span></div><p className="mt-2 text-2xl font-extrabold">{employees.filter((employee) => records.some((record) => record.record_type === "salary" && record.period_month?.slice(0,7) === month)).length}</p></Card>
+      <Card><div className="flex items-center gap-2 text-muted-foreground"><WalletCards className="size-4"/><span className="text-xs">رواتب مسجلة لهذا الشهر</span></div><p className="mt-2 text-2xl font-extrabold">{paidEmployeeIds.length}</p></Card>
       <Card><div className="flex items-center gap-2 text-muted-foreground"><ShieldCheck className="size-4"/><span className="text-xs">الصلاحية</span></div><p className="mt-2 text-sm font-bold">مدير الشركة فقط</p></Card>
     </div>
     <Card className="space-y-3">
@@ -229,7 +238,7 @@ function PayrollPage() {
             className={`rounded-2xl border p-3 text-right transition-colors ${selected?.user_id === employee.user_id ? "border-primary bg-primary/5" : "bg-card hover:bg-muted/50"}`}>
             <div className="flex items-center justify-between gap-2"><span className="font-bold">{employee.display_name}</span><span className="text-[10px] text-muted-foreground">{employee.branch_name}</span></div>
             <p className="mt-1 text-xs text-muted-foreground">{employee.job_title || "بدون مسمى وظيفي"} · {employee.username}</p>
-            <p className="mt-2 text-sm font-extrabold text-primary">{money(employee.monthly_salary, employee.currency_code)}</p>
+            <div className="mt-2 flex items-center justify-between gap-2"><p className="text-sm font-extrabold text-primary">{money(employee.monthly_salary, employee.currency_code)}</p><span className={`rounded-full px-2 py-1 text-[10px] font-bold ${paidEmployeeIds.includes(employee.user_id) ? "bg-emerald-500/10 text-emerald-700" : "bg-amber-500/10 text-amber-700"}`}>{paidEmployeeIds.includes(employee.user_id) ? "مصروف" : "مستحق"}</span></div>
           </button>
         )}</div>}
     </Card>
@@ -273,7 +282,7 @@ function PayrollPage() {
           <div className="flex items-center gap-2"><FileSpreadsheet className="size-4 text-primary"/><h3 className="font-bold">سجل الرواتب والعقوبات</h3></div>
           {records.length ? <div className="space-y-2">{records.map((record) =>
             <div key={record.id} className="flex flex-wrap items-center justify-between gap-2 rounded-xl border p-3">
-              <div><p className="text-sm font-semibold">{record.title}</p><p className="mt-1 text-[11px] text-muted-foreground">{record.record_type === "salary" ? "راتب مصروف" : record.record_type === "penalty" ? "عقوبة" : record.record_type === "deduction" ? "خصم" : "مكافأة"} · {record.paid_at || record.created_at.slice(0,10)}{record.settled_in_payroll_id ? " · تمت تسويته مع راتب" : ""}</p></div>
+              <div><p className="text-sm font-semibold">{record.title}</p><p className="mt-1 text-[11px] text-muted-foreground">{record.record_type === "salary" ? "راتب مصروف" : record.record_type === "penalty" ? "عقوبة" : record.record_type === "deduction" ? "خصم" : "مكافأة"} · {record.paid_at || record.created_at.slice(0,10)}{record.settled_in_payroll_id ? " · تمت تسويته مع راتب" : record.deleted_at ? " · مؤرشف" : ""}</p></div>
               <b className="text-sm">{money(record.amount, record.currency_code)}</b>
             </div>
           )}</div> : <p className="rounded-xl bg-muted/40 p-4 text-center text-xs text-muted-foreground">لا توجد سجلات مالية لهذا الموظف.</p>}
