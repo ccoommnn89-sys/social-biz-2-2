@@ -200,16 +200,27 @@ function EmployeeAccountShortcut() {
   </Link>;
 }
 
+export function getMobileNavigation(role: "manager" | "supervisor" | "agent") {
+  const isEmployee = role === "agent";
+  return [
+    { to: "/" as NavPath, label: "الرئيسية" },
+    { to: (isEmployee ? "/orders" : "/business-tools") as NavPath, label: "الأعمال" },
+    {
+      to: (role === "manager" ? "/command-center" : role === "supervisor" ? "/reports" : "/tasks") as NavPath,
+      label: role === "manager" ? "الذكاء" : role === "supervisor" ? "التقارير" : "مهامي",
+    },
+  ] as const;
+}
+
 function BottomNavigation({ path, onMenuClick }: { path: string; onMenuClick: () => void }) {
   const { role } = useRole();
-  const isEmployee = role === "agent";
-  const businessPath: NavPath = isEmployee ? "/orders" : "/business-tools";
-  const intelligencePath: NavPath = role === "manager" ? "/command-center" : role === "supervisor" ? "/reports" : "/tasks";
-  const items = [
-    { to: "/" as NavPath, label: "الرئيسية", icon: Home, active: path === "/" },
-    { to: businessPath, label: isEmployee ? "الأعمال" : "الأعمال", icon: ShoppingCart, active: path === businessPath || (businessPath === "/business-tools" && path === "/sales") },
-    { to: intelligencePath, label: role === "manager" ? "الذكاء" : role === "supervisor" ? "التقارير" : "مهامي", icon: Activity, active: path === intelligencePath },
-  ] as const;
+  if (!role) return null;
+  const icons = [Home, ShoppingCart, Activity] as const;
+  const items = getMobileNavigation(role).map((item, index) => ({
+    ...item,
+    icon: icons[index],
+    active: path === item.to || (item.to === "/business-tools" && path === "/sales"),
+  }));
 
   return (
     <nav aria-label="التنقل الرئيسي" className="fixed inset-x-3 bottom-[calc(env(safe-area-inset-bottom)+0.5rem)] z-30 rounded-2xl border border-border/80 bg-background/95 px-2 py-2 shadow-[0_12px_36px_-18px_rgba(15,60,40,0.28)] backdrop-blur-xl lg:hidden">
