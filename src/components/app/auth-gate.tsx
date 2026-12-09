@@ -84,7 +84,7 @@ export function AuthGate({children}:{children:ReactNode}){
    else await signIn(email,password,role,role==="agent"?employeeType:undefined);
   }catch(err){setError(getArabicErrorMessage(err));}finally{setBusy(false);}
  }
- if(loading||!startupAnimationDone)return <main dir="rtl" className="fixed inset-0 z-[100] grid min-h-[100dvh] w-full place-items-center overflow-hidden bg-[#07110F] px-6 text-white">
+ if(loading||!startupAnimationDone)return <main dir="rtl" className="fixed inset-0 z-[100] grid min-h-[calc(100dvh+5cm)] w-full place-items-center overflow-hidden bg-[#07110F] px-6 text-white">
   <div className="pointer-events-none absolute inset-0 bg-[radial-gradient(ellipse_at_48%_32%,rgba(16,185,129,0.20),transparent_58%)]"/>
   <div className="relative z-10 w-full max-w-sm translate-y-[2cm] text-center">
    <div className="mx-auto grid size-24 place-items-center rounded-[2rem] border border-emerald-300/20 bg-emerald-400/10 p-4 shadow-[0_0_70px_rgba(16,185,129,0.16)] animate-[pulse_2.4s_ease-in-out_infinite]">
