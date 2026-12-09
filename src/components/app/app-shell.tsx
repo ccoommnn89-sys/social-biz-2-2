@@ -143,9 +143,12 @@ function Sidebar({ onNavigate, logoUrl, mobile = false }: { onNavigate?: () => v
     }),
   })).filter((group) => group.items.length > 0);
   const [expandedGroups, setExpandedGroups] = useState<Record<string, boolean>>({});
+  const [expandedSections, setExpandedSections] = useState<Record<string, boolean>>({});
   const currentPath = useRouterState({ select: (state) => state.location.pathname });
   const activeGroup = (entry: NavEntry) =>
-    "children" in entry ? entry.children.some((child) => child.to === currentPath) : false;
+    "children" in entry ? entry.children.some((child) => child.to === currentPath) : entry.to === currentPath;
+  const sectionIsActive = (section: typeof visibleGroups[number]) =>
+    section.items.some((entry) => activeGroup(entry));
   return <div className={`flex h-full min-h-0 flex-col overflow-y-auto overscroll-contain px-3 ${mobile ? "pt-[calc(env(safe-area-inset-top)+3.5rem)] pb-[calc(env(safe-area-inset-bottom)+1.5rem)]" : "py-6"}`} style={{ WebkitOverflowScrolling: "touch" }}>
     <div className="flex items-center justify-between gap-2 px-2">
       <div className="flex min-w-0 items-center gap-3">
@@ -154,9 +157,13 @@ function Sidebar({ onNavigate, logoUrl, mobile = false }: { onNavigate?: () => v
       </div>
       <BaghdadDateTime />
     </div>
-    <nav className={`${mobile ? "mt-5" : "mt-8"} space-y-5`}>{visibleGroups.map((g) => <div key={g.label}>
-      {g.label && <p className="px-3 pb-2 text-xs font-bold tracking-wide text-sidebar-foreground/65">{t(g.label)}</p>}
-      <ul className="space-y-1">{g.items.map((it) => {
+    <nav className={`${mobile ? "mt-5" : "mt-8"} space-y-2`}>{visibleGroups.map((g) => {
+      const sectionExpanded = expandedSections[g.label] ?? sectionIsActive(g);
+      return <section key={g.label} className="overflow-hidden rounded-2xl border border-sidebar-border/70 bg-sidebar-accent/15">
+      <button type="button" aria-expanded={sectionExpanded} onClick={() => setExpandedSections((current) => ({ ...current, [g.label]: !sectionExpanded }))} className={`flex w-full items-center gap-3 px-3 py-3 text-start text-sm font-extrabold transition-colors hover:bg-sidebar-accent/70 ${sectionIsActive(g) ? "text-sidebar-primary" : "text-sidebar-foreground/85"}`}>
+        <span className="min-w-0 flex-1">{t(g.label)}</span><span className="rounded-full bg-sidebar-accent px-2 py-0.5 text-[10px] font-bold text-muted-foreground">{g.items.length}</span><ChevronDown className={`size-4 shrink-0 transition-transform ${sectionExpanded ? "rotate-180" : ""}`}/>
+      </button>
+      {sectionExpanded && <ul className="space-y-1 border-t border-sidebar-border/60 px-2 py-2">{g.items.map((it) => {
         if ("children" in it) {
           const expanded = expandedGroups[it.label] ?? activeGroup(it);
           return <li key={it.label}>
@@ -172,12 +179,13 @@ function Sidebar({ onNavigate, logoUrl, mobile = false }: { onNavigate?: () => v
         return <li key={it.to}><Link to={it.to} onClick={onNavigate} activeOptions={{ exact: it.to === "/" }} className="group flex items-center gap-3 rounded-xl border border-transparent px-3 py-3 text-base font-semibold text-sidebar-foreground/90 transition-all duration-200 hover:border-white/5 hover:bg-sidebar-accent hover:text-sidebar-foreground" activeProps={{ className: "border-sidebar-primary/20 bg-sidebar-accent font-bold text-sidebar-accent-foreground shadow-sm shadow-black/10" }}>
           <it.icon className="size-4 shrink-0 opacity-80 transition-transform group-hover:scale-110"/><span className="min-w-0 flex-1 truncate">{t(activityLabels[primaryCategory]?.[it.to] ?? it.label)}</span>{locked&&<span className="text-[10px] text-muted-foreground">للمدير</span>}
         </Link>{it.to === "/settings" && <div className="px-3 py-1"><LanguageSwitcher /></div>}</li>;
-      })}</ul>
-    </div>)}</nav>
+      })}</ul>}
+    </section>;
+    })}</nav>
     <div className="mt-auto pt-6">
       <div className="flex items-center justify-between rounded-2xl border border-sidebar-border bg-sidebar-accent/50 px-3 py-3">
         <span className="text-xs font-bold text-sidebar-foreground">الإصدار</span>
-        <span dir="ltr" className="rounded-full bg-primary/10 px-3 py-1.5 text-[11px] font-extrabold text-primary">V3.13</span>
+        <span dir="ltr" className="rounded-full bg-primary/10 px-3 py-1.5 text-[11px] font-extrabold text-primary">V3.14</span>
       </div>
     </div>
   </div>;
