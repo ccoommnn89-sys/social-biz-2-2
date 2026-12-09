@@ -119,9 +119,11 @@ function PayrollPage() {
 
   useEffect(() => {
     if (!membership || role !== "manager") return;
+    const [year, monthNumber] = month.split("-").map(Number);
+    const nextMonth = monthNumber === 12 ? `${year + 1}-01-01` : `${year}-${String(monthNumber + 1).padStart(2, "0")}-01`;
     void supabase.from("employee_financial_records").select("employee_user_id")
       .eq("company_id", membership.companyId).eq("record_type", "salary")
-      .eq("period_month", `${month}-01`).is("deleted_at", null)
+      .gte("period_month", `${month}-01`).lt("period_month", nextMonth).is("deleted_at", null)
       .then(({ data, error: countError }) => {
         if (countError) { setError(getArabicErrorMessage(countError)); return; }
         setPaidEmployeeIds([...new Set((data ?? []).map((row) => row.employee_user_id))]);
@@ -194,10 +196,12 @@ function PayrollPage() {
     setError("");
     const visibleIds = employees.map((employee) => employee.user_id);
     if (!visibleIds.length) { setError("لا توجد أسماء موظفين للتصدير."); return; }
+    const [year, monthNumber] = month.split("-").map(Number);
+    const nextMonth = monthNumber === 12 ? `${year + 1}-01-01` : `${year}-${String(monthNumber + 1).padStart(2, "0")}-01`;
     const { data, error: exportError } = await supabase.from("employee_financial_records")
       .select("employee_user_id,title,amount,currency_code,period_month,paid_at,created_at,notes")
       .eq("company_id", membership.companyId).eq("record_type", "salary")
-      .eq("period_month", `${month}-01`).is("deleted_at", null)
+      .gte("period_month", `${month}-01`).lt("period_month", nextMonth).is("deleted_at", null)
       .in("employee_user_id", visibleIds).order("created_at", { ascending: true });
     if (exportError) { setError(getArabicErrorMessage(exportError, "تعذر تجهيز كشف الرواتب.")); return; }
     const names = new Map(employees.map((employee) => [employee.user_id, employee]));
