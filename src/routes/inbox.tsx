@@ -91,6 +91,7 @@ function InboxContent() {
   const [cancelingQuote, setCancelingQuote] = useState<string | null>(null);
   const canCreateSalesOrder = canManage || (role === "agent" && membership?.employeeType === "electronic");
   const [salesOpen, setSalesOpen] = useState(false);
+  const [salesPanelKey, setSalesPanelKey] = useState<"invoice" | "sizes" | "products">("products");
   const [salesProducts, setSalesProducts] = useState<SalesProduct[]>([]);
   const [salesVariants, setSalesVariants] = useState<SalesVariant[]>([]);
   const [salesLines, setSalesLines] = useState<SalesLine[]>([]);
@@ -303,9 +304,12 @@ function InboxContent() {
     setCart((current) => current.map((line) => line.item.id === itemId ? { ...line, quantity: line.quantity + delta } : line).filter((line) => line.quantity > 0));
   }
 
-  function toggleSalesPanel() {
+  function toggleSalesPanel(panel: "invoice" | "sizes" | "products") {
     setMenuOpen(false);
-    setSalesOpen((open) => !open);
+    setSalesPanelKey((current) => {
+      setSalesOpen((open) => current === panel ? !open : true);
+      return panel;
+    });
   }
 
   function toggleQuickDraft(message: string) {
@@ -667,7 +671,7 @@ function InboxContent() {
                 <div className={"relative max-w-[88%] rounded-[18px] px-3.5 py-2.5 text-[14px] leading-[1.5rem] shadow-[0_2px_3px_rgba(0,0,0,.22)] sm:max-w-[72%] " + (m.sender_type === "customer" ? "rounded-tr-[5px] bg-[#242629] text-[#f5f5f5]" : m.sender_type === "ai" ? "rounded-tl-[5px] bg-[#343044] text-[#eee8ff]" : "rounded-tl-[5px] bg-[#075e45] text-white")}>
                   
                   <p dir="auto" className="whitespace-pre-wrap break-words">{m.body}</p>
-                  {m.attachment_url && m.attachment_kind === "image" && <><a href={m.attachment_url} target="_blank" rel="noreferrer" className="mt-2 block"><img src={m.attachment_url} alt={m.attachment_name || "صورة مرفقة"} className="max-h-64 max-w-full rounded-xl object-contain" loading="lazy"/></a>{m.sender_type === "customer" && canCreateSalesOrder && <button type="button" onClick={() => { toggleSalesPanel(); setSalesSearch(""); }} className="mt-2 flex w-full items-center justify-center gap-2 rounded-lg border border-[#00a884]/50 bg-[#00a884]/10 px-3 py-2 text-xs font-bold text-[#00d6a0]"><ShoppingBag className="size-4"/>إضافة منتج من صورة الزبون</button>}</> }
+                  {m.attachment_url && m.attachment_kind === "image" && <><a href={m.attachment_url} target="_blank" rel="noreferrer" className="mt-2 block"><img src={m.attachment_url} alt={m.attachment_name || "صورة مرفقة"} className="max-h-64 max-w-full rounded-xl object-contain" loading="lazy"/></a>{m.sender_type === "customer" && canCreateSalesOrder && <button type="button" onClick={() => { toggleSalesPanel("products"); setSalesSearch(""); }} className="mt-2 flex w-full items-center justify-center gap-2 rounded-lg border border-[#00a884]/50 bg-[#00a884]/10 px-3 py-2 text-xs font-bold text-[#00d6a0]"><ShoppingBag className="size-4"/>إضافة منتج من صورة الزبون</button>}</> }
                   {m.attachment_url && m.attachment_kind === "video" && <video src={m.attachment_url} controls playsInline className="mt-2 max-h-64 w-full rounded-xl"/>}
                   {m.attachment_url && m.attachment_kind === "audio" && <audio src={m.attachment_url} controls className="mt-2 max-w-full"/>}
                   {m.attachment_url && m.attachment_kind === "file" && <a href={m.attachment_url} target="_blank" rel="noreferrer" className="mt-2 flex items-center gap-2 rounded-xl border border-current/15 bg-black/5 p-3 text-xs font-semibold underline-offset-2 hover:underline"><FileText className="size-5 shrink-0"/><span className="min-w-0 break-all">{m.attachment_name || "فتح الملف"}</span></a>}
@@ -745,9 +749,9 @@ function InboxContent() {
               <div className="flex gap-2 overflow-x-auto overscroll-x-contain pb-0.5">
                 <button type="button" onClick={() => toggleQuickDraft("مرحباً بك 👋 فريق الدعم الفني حاضر لمساعدتك. اكتب لنا المشكلة أو الاستفسار بالتفصيل.")} className="flex min-w-[82px] shrink-0 flex-col items-center gap-1 rounded-[18px] bg-[#202124] px-2 py-2.5 text-[11px] font-semibold text-white"><Headset className="size-7 text-violet-400"/>الدعم الفني</button>
                 <button type="button" onClick={() => toggleQuickDraft("مرحباً، هذه معلومات التوصيل. يرجى تزويدنا بالعنوان ورقم الهاتف لتأكيد التوصيل.")} className="flex min-w-[82px] shrink-0 flex-col items-center gap-1 rounded-[18px] bg-[#202124] px-2 py-2.5 text-[11px] font-semibold text-white"><Truck className="size-7 text-emerald-400"/>معلومات التوصيل</button>
-                <button type="button" onClick={() => { toggleSalesPanel(); setSalesSearch(""); }} disabled={!canCreateSalesOrder} className="flex min-w-[82px] shrink-0 flex-col items-center gap-1 rounded-[18px] bg-[#202124] px-2 py-2.5 text-[11px] font-semibold text-white disabled:opacity-40"><ReceiptText className="size-7 text-purple-400"/>فاتورة الطلب</button>
-                <button type="button" onClick={() => { toggleSalesPanel(); setSalesSearch(""); }} disabled={!canCreateSalesOrder} className="flex min-w-[82px] shrink-0 flex-col items-center gap-1 rounded-[18px] bg-[#202124] px-2 py-2.5 text-[11px] font-semibold text-white disabled:opacity-40"><Ruler className="size-7 text-sky-400"/>المقاسات</button>
-                <button type="button" onClick={() => { toggleSalesPanel(); setSalesSearch(""); }} disabled={!canCreateSalesOrder} className="flex min-w-[82px] shrink-0 flex-col items-center gap-1 rounded-[18px] bg-[#202124] px-2 py-2.5 text-[11px] font-semibold text-white disabled:opacity-40"><ShoppingBag className="size-7 text-amber-400"/>المنتجات</button>
+                <button type="button" onClick={() => { toggleSalesPanel("invoice"); setSalesSearch(""); }} disabled={!canCreateSalesOrder} className="flex min-w-[82px] shrink-0 flex-col items-center gap-1 rounded-[18px] bg-[#202124] px-2 py-2.5 text-[11px] font-semibold text-white disabled:opacity-40"><ReceiptText className="size-7 text-purple-400"/>فاتورة الطلب</button>
+                <button type="button" onClick={() => { toggleSalesPanel("sizes"); setSalesSearch(""); }} disabled={!canCreateSalesOrder} className="flex min-w-[82px] shrink-0 flex-col items-center gap-1 rounded-[18px] bg-[#202124] px-2 py-2.5 text-[11px] font-semibold text-white disabled:opacity-40"><Ruler className="size-7 text-sky-400"/>المقاسات</button>
+                <button type="button" onClick={() => { toggleSalesPanel("products"); setSalesSearch(""); }} disabled={!canCreateSalesOrder} className="flex min-w-[82px] shrink-0 flex-col items-center gap-1 rounded-[18px] bg-[#202124] px-2 py-2.5 text-[11px] font-semibold text-white disabled:opacity-40"><ShoppingBag className="size-7 text-amber-400"/>المنتجات</button>
               </div>
             </div>
           </> : null}
