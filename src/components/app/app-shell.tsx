@@ -215,10 +215,9 @@ export function getMobileNavigation(role: "manager" | "supervisor" | "agent") {
 function BottomNavigation({ path, onMenuClick }: { path: string; onMenuClick: () => void }) {
   const { role } = useRole();
   if (!role) return null;
-  const icons = [Home, ShoppingCart, Activity] as const;
-  const items = getMobileNavigation(role).map((item, index) => ({
+  const items = getMobileNavigation(role).map((item) => ({
     ...item,
-    icon: icons[index],
+    icon: item.to === "/" ? Home : item.to === "/business-tools" || item.to === "/orders" ? ShoppingCart : Activity,
     active: path === item.to || (item.to === "/business-tools" && path === "/sales"),
   }));
 
