@@ -26,8 +26,9 @@ create index if not exists employee_financial_records_pending_deductions_idx
   where record_type in ('penalty','deduction')
     and settled_in_payroll_id is null and deleted_at is null;
 
-create unique index if not exists employee_financial_records_one_salary_per_month_idx
-  on public.employee_financial_records(company_id, employee_user_id, period_month)
+drop index if exists public.employee_financial_records_one_salary_per_month_idx;
+create unique index employee_financial_records_one_salary_per_month_idx
+  on public.employee_financial_records(company_id, employee_user_id, (date_trunc('month', period_month::timestamp)::date))
   where record_type = 'salary' and period_month is not null and deleted_at is null;
 
 create or replace function public.record_employee_payroll_payment(
