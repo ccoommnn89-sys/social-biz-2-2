@@ -240,38 +240,56 @@ function CommandCenterPage() {
   }
 
   function answerVoiceQuestion(rawQuestion: string) {
-    const question = rawQuestion.toLowerCase().replace(/[ًٌٍَُِّْـ]/g, "").trim();
+    const question = rawQuestion.toLowerCase()
+      .replace(/[ًٌٍَُِّْـ]/g, "")
+      .replace(/[أإآ]/g, "ا")
+      .replace(/ة/g, "ه")
+      .trim();
     const today = new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Baghdad", year: "numeric", month: "2-digit", day: "2-digit" }).format(new Date());
-    const completedToday = orders.filter((order) => order.status === "completed" && new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Baghdad", year: "numeric", month: "2-digit", day: "2-digit" }).format(new Date(order.created_at)) === today);
+    const dateInBaghdad = (value: string) => new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Baghdad", year: "numeric", month: "2-digit", day: "2-digit" }).format(new Date(value));
+    const completedToday = orders.filter((order) => order.status === "completed" && dateInBaghdad(order.created_at) === today);
     const totalCompleted = (currency: string) => completedToday.filter((order) => order.currency_code === currency).reduce((sum, order) => sum + Number(order.total_amount || 0), 0);
     const moneySummary = (iqd: number, usd: number) => [iqd ? money(iqd, "IQD") : "", usd ? money(usd, "USD") : ""].filter(Boolean).join(" و ") || "لا توجد مبالغ مسجلة";
-    let answer = "";
-    if (/(مبيعات|باع|المبيع|البيع)/.test(question) && /(اليوم|هسه|حاليا|اليوميه)?/.test(question)) {
-      answer = `اليوم عندك ${completedToday.length} طلب مكتمل. مجموع قيمتها المسجلة: ${moneySummary(totalCompleted("IQD"), totalCompleted("USD"))}. هذا إجمالي الطلبات المكتملة، مو بالضرورة المبلغ المقبوض.`;
-    } else if (/(حساب|مصروف|ايراد|إيراد|ارباح|أرباح|ربح|فلوس)/.test(question)) {
-      if (!manager) answer = "تفاصيل الحسابات المالية متاحة للمدير فقط.";
+    const answers: string[] = [];
+    const asksSales = /(مبيعات|باع|المبيع|البيع)/.test(question);
+    const asksFinance = /(حساب|مصروف|ايراد|ارباح|ربح|فلوس)/.test(question);
+    const asksStock = /(مخزون|ستوك|نواقص|ناقص|قليل|قرب يخلص|منتجات)/.test(question) && /(مخزون|ستوك|نواقص|ناقص|قليل|قرب يخلص|رصيد|كميه)/.test(question);
+    const asksMessages = /(رسائل|محادثات|انبوكس|الرد)/.test(question);
+    const asksTasks = /(مهام|مهمه|متاخر)/.test(question);
+    const asksOrders = /(طلب|طلبات|اوردر)/.test(question) && !asksSales;
+    const asksStaff = /(موظف|الموظفين|الفريق)/.test(question) && /(اكثر|افضل|احسن|مكمل|منو|مين)/.test(question);
+
+    if (asksSales) {
+      answers.push(`المبيعات: ${completedToday.length} طلب مكتمل اليوم بقيمة ${moneySummary(totalCompleted("IQD"), totalCompleted("USD"))}. هذا مجموع الطلبات المكتملة ضمن آخر 500 طلب محمّل، مو بالضرورة المبلغ المقبوض.`);
+    }
+    if (asksFinance) {
+      if (!manager) answers.push("تفاصيل الحسابات المالية متاحة للمدير فقط.");
       else {
         const rows = finance.filter((row) => row.transaction_date === today);
         const sum = (kind: string, currency: string) => rows.filter((row) => row.kind === kind && row.currency_code === currency).reduce((total, row) => total + Number(row.amount || 0), 0);
-        answer = `حركات اليوم المسجلة: الإيرادات ${moneySummary(sum("income", "IQD"), sum("income", "USD"))}، والمصروفات ${moneySummary(sum("expense", "IQD"), sum("expense", "USD"))}. صافي الحركات المسجلة حسب الحركات المحمّلة ${moneySummary(sum("income", "IQD") - sum("expense", "IQD"), sum("income", "USD") - sum("expense", "USD"))}. هذا مو صافي ربح محاسبي.`;
+        answers.push(`الحسابات: إيرادات اليوم ${moneySummary(sum("income", "IQD"), sum("income", "USD"))}، والمصروفات ${moneySummary(sum("expense", "IQD"), sum("expense", "USD"))}. صافي الحركات المسجلة ${moneySummary(sum("income", "IQD") - sum("expense", "IQD"), sum("income", "USD") - sum("expense", "USD"))}، وليس صافي ربح محاسبي. يعتمد على آخر 300 حركة مالية محمّلة.`);
       }
-    } else if (/(مخزون|ستوك|نواقص|ناقص|قليل|قرب يخلص)/.test(question)) {
-      const tracked = products.filter((product) => product.low_stock_threshold !== null && Number(product.stock_quantity) <= Number(product.low_stock_threshold));
-      answer = tracked.length ? `عندي ${tracked.length} منتج وصل لحد التنبيه أو أقل: ${tracked.slice(0, 8).map((product) => `${product.name}، المتبقي ${Number(product.stock_quantity).toLocaleString("en-US")}`).join("؛ ")}.` : "ماكو منتجات وصلت لحد التنبيه المسجل. إذا بعض المنتجات ما محدد إلها حد تنبيه، ما أگدر أحكم على مخزونها.";
-    } else if (/(رسائل|محادثات|انبوكس|الرد)/.test(question)) {
-      answer = `حالياً عندك ${waitingConversations.length} محادثة بحالة انتظار الرد من أصل ${conversations.length} محادثة محمّلة.`;
-    } else if (/(مهام|مهمة|متأخر)/.test(question)) {
-      answer = `عندك ${openTasks.length} مهمة مفتوحة، منها ${overdueTasks.length} تجاوزت موعدها حسب التاريخ والوقت المسجل.`;
-    } else if (/(طلب|طلبات|اوردر)/.test(question)) {
-      answer = `الطلبات المفتوحة حالياً ${activeOrders.length}. والطلبات المكتملة اليوم ${completedToday.length}.`;
-    } else if (/(أفضل موظف|احسن موظف|أحسن موظف|الموظف الافضل|منو الافضل|اكثر موظف|أكثر موظف|منو مكمل اكثر)/.test(question)) {
+    }
+    if (asksStock) {
+      const tracked = products.filter((product) => product.stock_quantity !== null && product.low_stock_threshold !== null && product.stock_quantity <= product.low_stock_threshold);
+      answers.push(tracked.length
+        ? `المخزون: ${tracked.length} منتج وصل لحد التنبيه أو أقل: ${tracked.slice(0, 8).map((product) => `${product.name}، المتبقي ${Number(product.stock_quantity).toLocaleString("en-US")}`).join("؛ ")}.`
+        : "المخزون: ماكو منتجات وصلت لحد التنبيه المسجل. المنتجات اللي ما محدد إلها حد تنبيه أو كميتها غير متتبعة ما أگدر أحكم عليها.");
+    }
+    if (asksMessages) answers.push(`الرسائل: ${waitingConversations.length} محادثة تنتظر الرد من أصل ${conversations.length} محادثة محمّلة (بحد أقصى 500).`);
+    if (asksTasks) answers.push(`المهام: ${openTasks.length} مهمة مفتوحة، منها ${overdueTasks.length} متأخرة حسب الموعد المسجل (ضمن آخر 500 مهمة محمّلة).`);
+    if (asksOrders) answers.push(`الطلبات: ${activeOrders.length} طلب مفتوح حالياً، و${completedToday.length} طلب مكتمل اليوم ضمن آخر 500 طلب محمّل.`);
+    if (asksStaff) {
       const ranked = [...staffMetrics].sort((a, b) => b.completedOrders - a.completedOrders);
-      answer = ranked.length && ranked[0].completedOrders > 0 ? `حسب عدد الطلبات المكتملة المسندة فقط، المتصدر هو ${ranked[0].display_name} بعدد ${ranked[0].completedOrders} طلب. هذا مو تقييم شامل لجودة الموظف.` : "ما عندي طلبات مكتملة مسندة كافية حتى أحدد المتصدر.";
-    } else {
-      answer = "أگدر أجاوبك حالياً عن مبيعات اليوم، الحركات المالية، المخزون الناقص، الرسائل المنتظرة، الطلبات المفتوحة، المهام المتأخرة، أو الموظف الأكثر إكمالاً للطلبات. جرّب سؤال أوضح.";
+      answers.push(ranked.length && ranked[0].completedOrders > 0
+        ? `الفريق: حسب عدد الطلبات المكتملة المسندة فقط، المتصدر ${ranked[0].display_name} بعدد ${ranked[0].completedOrders} طلب ضمن البيانات المحمّلة. هذا مو تقييم شامل لجودة الموظف.`
+        : "الفريق: ما عندي طلبات مكتملة مسندة كافية حتى أحدد المتصدر.");
+    }
+    if (!answers.length) {
+      answers.push("ما حددت المقصود بدقة. أگدر أجاوب عن المبيعات، الحسابات، المخزون، الرسائل، الطلبات، المهام، أو أداء الفريق. تگدر تجمع أكثر من سؤال بجملة وحدة.");
     }
     setAssistantQuestion(rawQuestion);
-    setAssistantAnswer(answer);
+    setAssistantAnswer(answers.join("\\n\\n"));
   }
 
   function startVoiceAssistant() {
