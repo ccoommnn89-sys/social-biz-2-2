@@ -18,7 +18,7 @@ const groups: { label: string; items: NavEntry[] }[] = [
     { to: "/", label: "لوحة التحكم", icon: LayoutDashboard, moduleKey: "dashboard" },
     { to: "/command-center", label: "مركز السيطرة", icon: Activity, managerOnly: true, moduleKey: "dashboard" },
   ]},
-  { label: "العملاء والمبيعات", items: [
+  { label: "الزبائن والمبيعات", items: [
     { to: "/customers", label: "إدارة الزبائن", icon: Users, moduleKey: "customers" },
     { to: "/sales", label: "مسار المبيعات", icon: BarChart3, moduleKey: "sales" },
     { label: "إدارة الطلبات", icon: ShoppingCart, children: [
@@ -27,37 +27,33 @@ const groups: { label: string; items: NavEntry[] }[] = [
       { to: "/order-tracking", label: "متابعة استفسارات الزبائن", icon: PackageCheck, moduleKey: "orders" },
       { to: "/invoices", label: "الفواتير", icon: FileText, moduleKey: "orders" },
     ]},
-    { label: "مركز خدمة العملاء", icon: Headset, children: [
+    { label: "خدمة العملاء", icon: Headset, children: [
       { to: "/inbox", label: "الرسائل", icon: Inbox, moduleKey: "inbox" },
       { to: "/handoff", label: "تحويل المساعد الذكي", icon: Bot, moduleKey: "inbox" },
       { to: "/moderation", label: "مراجعة التعليقات", icon: MessageSquareWarning, moduleKey: "content" },
       { to: "/tickets", label: "الشكاوى والتذاكر", icon: Ticket },
     ]},
   ]},
-  { label: "", items: [
-    { to: "/team-management", label: "إضافة موظفين", icon: Users },
-    { to: "/employees", label: "إدارة رواتب الموظفين", icon: WalletCards, managerOnly: true },
+  { label: "إدارة الفريق والعمل اليومي", items: [
+    { to: "/team-management", label: "إضافة وإدارة الموظفين", icon: Users },
+    { to: "/employees", label: "الرواتب", icon: WalletCards, managerOnly: true },
     { to: "/branches", label: "فروع الشركة", icon: GitBranch, managerOnly: true },
-  ]},
-  { label: "مركز التواصل", items: [
+    { to: "/tasks", label: "إدارة المهام", icon: ClipboardList, moduleKey: "tasks" },
     { to: "/team-chat", label: "دردشة الفريق", icon: MessageCircle, moduleKey: "team_chat" },
     { to: "/notifications", label: "التنبيهات", icon: Bell },
-  ]},
-  { label: "إدارة ومتابعة الأداء", items: [
-    { to: "/tasks", label: "إدارة المهام", icon: ClipboardList, moduleKey: "tasks" },
     { to: "/employee-account", label: "كشف راتبي", icon: WalletCards, employeeAccountOnly: true },
-    { to: "/audit", label: "سجل المراقبة", icon: ShieldCheck, managerOnly: true },
-    { to: "/reports", label: "التقارير", icon: BarChart3, moduleKey: "reports" },
   ]},
-  { label: "إدارة المحتوى", items: [
-    { to: "/content", label: "المحتوى والجدولة", icon: CalendarClock, moduleKey: "content" },
-  ]},
-  { label: "إدارة الأعمال", items: [
+  { label: "إدارة النشاط والمحتوى", items: [
     { to: "/business-tools", label: "أدوات إدارة الأعمال", icon: BarChart3 },
+    { to: "/content", label: "المحتوى والجدولة", icon: CalendarClock, moduleKey: "content" },
     { to: "/knowledge", label: "المنتجات والأسعار والأسئلة", icon: BookOpen, moduleKey: "products" },
     { to: "/purchases", label: "المشتريات", icon: Package, managerOnly: true },
   ]},
-  { label: "الإعدادات والاشتراكات", items: [
+  { label: "التقارير والرقابة", items: [
+    { to: "/reports", label: "التقارير", icon: BarChart3, moduleKey: "reports" },
+    { to: "/audit", label: "سجل المراقبة", icon: ShieldCheck, managerOnly: true },
+  ]},
+  { label: "الإعدادات والربط", items: [
     { to: "/integrations", label: "الربط مع المنصات", icon: Plug, managerOnly: true, moduleKey: "social" },
     { to: "/file-integrations", label: "ربط الملفات", icon: FolderSync, managerOrSupervisorOnly: true },
     { to: "/settings", label: "الإعدادات", icon: Settings },
@@ -181,7 +177,7 @@ function Sidebar({ onNavigate, logoUrl, mobile = false }: { onNavigate?: () => v
     <div className="mt-auto pt-6">
       <div className="flex items-center justify-between rounded-2xl border border-sidebar-border bg-sidebar-accent/50 px-3 py-3">
         <span className="text-xs font-bold text-sidebar-foreground">الإصدار</span>
-        <span dir="ltr" className="rounded-full bg-primary/10 px-3 py-1.5 text-[11px] font-extrabold text-primary">V3.12</span>
+        <span dir="ltr" className="rounded-full bg-primary/10 px-3 py-1.5 text-[11px] font-extrabold text-primary">V3.13</span>
       </div>
     </div>
   </div>;
