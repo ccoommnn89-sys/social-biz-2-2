@@ -62,7 +62,7 @@ function Dashboard(){
  return <Page>
   <PageHeader title="لوحة التحكم 👋" subtitle={`أنت تتصفح كـ ${roleLabels[role]} · ${membership?.companyName??""}`}/>
   <div className="mb-1 flex flex-wrap items-center gap-2 text-[11px] text-muted-foreground"><span className="inline-flex items-center gap-1.5 rounded-full border border-primary/15 bg-primary/5 px-3 py-1.5 font-semibold text-primary"><span className="size-1.5 rounded-full bg-primary"/> مساحة العمل نشطة</span><span>ملخص مباشر لعمليات الشركة</span></div>
-  <Hero kicker="مساحة خدمة العملاء الموحّدة" title="ردّ على عملائك وبِع أكثر باحتراف" text="إدارة محادثات الشركة والمنتجات والفريق من مكان واحد."/>
+  <Hero kicker="MADARIK INTELLIGENCE · ذكاء الأعمال" title="إدارة أذكى. رؤية أوضح. قرارات أقوى." text="نعمل على تطوير مركز ذكاء موحّد يحوّل بيانات شركتك إلى مؤشرات وتقارير وتنبيهات تساعدك على فهم الأداء واكتشاف الفرص واتخاذ قرارات أفضل. هذا هو التوجه القادم لمدارك."/>
 
   <section className="space-y-3">
    <SectionTitle title="الوصول السريع للأقسام" hint="كل أدوات مدارك بأيقونات واضحة وأسماء مباشرة"/>
