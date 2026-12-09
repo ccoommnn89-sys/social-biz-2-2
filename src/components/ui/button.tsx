@@ -18,10 +18,10 @@ const buttonVariants = cva(
         link: "text-primary underline-offset-4 hover:underline",
       },
       size: {
-        default: "min-h-[var(--madarik-control-height)] px-4 py-2",
-        sm: "min-h-[calc(var(--madarik-control-height)-0.25rem)] rounded-xl px-3 text-xs",
-        lg: "min-h-[calc(var(--madarik-control-height)+0.25rem)] rounded-xl px-8",
-        icon: "size-[var(--madarik-icon-button-size)] rounded-xl",
+        default: "h-9 px-4 py-2",
+        sm: "h-9 rounded-xl px-3 text-xs",
+        lg: "h-11 rounded-xl px-8",
+        icon: "size-10 rounded-xl",
       },
     },
     defaultVariants: {
