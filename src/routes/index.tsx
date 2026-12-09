@@ -125,9 +125,9 @@ function Dashboard(){
    const {count,error:messageError}=await supabase.from("messages").select("id",{count:"exact",head:true}).in("conversation_id",conversationIds).eq("sender_type","customer").gte("created_at",from).lt("created_at",to);
    if(messageError){messageCount=null;errors.push(messageError);}else messageCount=count??0;
   }
-  if(conversationError)errors.push({message:conversationError});
   setMetrics({tasks:taskResult.error?null:taskProgress,attendance:notes.attendanceNote.startsWith("تعذر")?null:attendanceProgress,orders:orderResult.error?null:orderResult.count??0,messages:messageCount,...notes});
   if(errors.length)setMetricsError(getArabicErrorMessage(errors[0],"تعذر تحميل بعض مؤشرات لوحة التحكم."));
+  else if(conversationError)setMetricsError(conversationError);
   setMetricsLoading(false);
  },[membership,user,role]);
  useEffect(()=>{void load()},[load]);
