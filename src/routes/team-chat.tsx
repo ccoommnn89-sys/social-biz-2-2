@@ -95,7 +95,7 @@ function TeamChatPage() {
           <p className="font-bold">كروب الشركة العام</p>
           <p className="text-xs text-muted-foreground">كل أعضاء الشركة يگدرون يقرون ويرسلون رسائل</p>
         </div>
-        <button type="button" onClick={() => { setLoading(true); void loadMessages(); }} className="rounded-lg border p-2" aria-label="تحديث"><RefreshCw className="size-4"/></button>
+        <button type="button" onClick={() => { setLoading(true); void loadMessages(); }} className="rounded-lg border p-2" aria-label="تحديث"><RefreshCw className="size-4 text-sky-500"/></button>
       </div>
       <div className="flex-1 space-y-3 overflow-y-auto p-4">
         {loading ? <p className="py-10 text-center text-sm text-muted-foreground">جارٍ تحميل رسائل الكروب...</p> :
@@ -109,7 +109,7 @@ function TeamChatPage() {
               </div>
             </div>;
           })}
-        {!loading && !messages.length && <div className="grid min-h-48 place-items-center text-center text-sm text-muted-foreground"><div><MessageCircle className="mx-auto mb-2 size-8 opacity-40"/><p>الكروب فارغ. اكتب أول رسالة للفريق.</p></div></div>}
+        {!loading && !messages.length && <div className="grid min-h-48 place-items-center text-center text-sm text-muted-foreground"><div><MessageCircle className="mx-auto mb-2 size-8 text-sky-500 opacity-70"/><p>الكروب فارغ. اكتب أول رسالة للفريق.</p></div></div>}
       </div>
       <form onSubmit={(event) => void sendMessage(event)} className="flex items-end gap-2 border-t p-3">
         <textarea value={draft} onChange={(event) => setDraft(event.target.value)} rows={2} maxLength={4000}
