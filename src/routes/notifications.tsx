@@ -17,9 +17,9 @@ type Notification = {
   id: string; company_id: string; notification_type: string; title: string;
   body: string; entity_id: string | null; created_at: string; read_at: string | null;
 };
-const typeLabel = (value: string) => value === "task" ? "مهمة" : value === "order" ? "طلب" : value === "message" ? "رسالة" : "تنبيه";
+const typeLabel = (value: string) => value === "task" ? "مهمة" : value === "order" ? "طلب" : value === "message" ? "رسالة" : value === "financial" ? "خصم / عقوبة" : "تنبيه";
 const typeTone = (value: string): "primary" | "success" | "warning" | "muted" =>
-  value === "message" ? "primary" : value === "order" ? "success" : value === "task" ? "warning" : "muted";
+  value === "message" ? "primary" : value === "order" ? "success" : value === "task" || value === "financial" ? "warning" : "muted";
 
 function NotificationsPage() {
   const { membership, user } = useAuth();

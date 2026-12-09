@@ -14,7 +14,7 @@ export const Route = createFileRoute("/employee-account")({
 });
 
 type Account = { display_name: string; username: string; branch_name: string; monthly_salary: number; currency_code: string; avatar_path: string | null; avatar_url: string | null };
-type FinancialRecord = { id: string; record_type: "salary" | "penalty" | "reward"; title: string; amount: number; currency_code: string; period_month: string | null; paid_at: string | null; notes: string | null; created_at: string; deleted_at: string | null };
+type FinancialRecord = { id: string; record_type: "salary" | "penalty" | "deduction" | "reward"; title: string; amount: number; currency_code: string; period_month: string | null; paid_at: string | null; notes: string | null; created_at: string; deleted_at: string | null };
 type Loan = { id: string; amount: number; currency_code: string; reason: string; requested_installments: number; status: string; manager_note: string | null; created_at: string };
 type Attendance = { id: string; work_date: string; check_in_at: string; check_out_at: string | null; worked_minutes: number | null; earned_amount: number | null; currency_code: string; late_minutes: number; late_deduction_amount: number };
 const input = "min-w-0 rounded-xl border bg-background px-3 py-3 text-sm";
@@ -23,7 +23,7 @@ const statusLabel: Record<string, string> = { pending: "قيد المراجعة"
 const sections = [
   { id: "payroll", label: "كشف راتبي", hint: "راتبي وسجل الاستلام", icon: WalletCards },
   { id: "loans", label: "طلب سلفة", hint: "إرسال ومتابعة الطلبات", icon: HandCoins },
-  { id: "penalties", label: "العقوبات", hint: "سجل العقوبات", icon: ShieldAlert },
+  { id: "penalties", label: "الخصومات والعقوبات", hint: "كل ما تم تسجيله عليك", icon: ShieldAlert },
   { id: "rewards", label: "المكافآت", hint: "سجل المكافآت", icon: Gift },
   { id: "attendance", label: "الدوام", hint: "الحضور والانصراف", icon: CalendarCheck },
   { id: "deleted", label: "المحذوفات", hint: "السجلات المؤرشفة", icon: Trash2 },
@@ -131,7 +131,7 @@ function EmployeeAccountPage() {
   const activeRecords = records.filter((r) => !r.deleted_at);
   const deletedRecords = records.filter((r) => Boolean(r.deleted_at));
   const salaryRecords = activeRecords.filter((r) => r.record_type === "salary");
-  const penalties = activeRecords.filter((r) => r.record_type === "penalty");
+  const penalties = activeRecords.filter((r) => r.record_type === "penalty" || r.record_type === "deduction");
   const rewards = activeRecords.filter((r) => r.record_type === "reward");
   const currentBaghdadMonth = new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Baghdad", year: "numeric", month: "2-digit" }).format(new Date());
   const currentMonthAttendance = attendance.filter((r) => r.work_date.startsWith(currentBaghdadMonth));
@@ -185,7 +185,7 @@ function EmployeeAccountPage() {
             <p className="mt-1 text-[11px] text-muted-foreground">{currentMonthAttendance.filter((r) => r.check_out_at && r.earned_amount != null).length} يوم مكتمل بالبصمة · خصم التأخير: {money(currentMonthLateDeduction, currentMonthAttendance[0]?.currency_code || account?.currency_code || "IQD")}</p>
             <p className="mt-2 text-[10px] leading-5 text-muted-foreground">هذا المبلغ محسوب من سجلات الدخول والخروج المكتملة، وليس بديلاً عن سجل الراتب الشهري الذي تعتمده الإدارة.</p>
           </div>
-          {salaryRecords.length === 0 ? <p className="mt-4 rounded-xl bg-muted/40 p-4 text-center text-xs text-muted-foreground">لا توجد رواتب مسجلة حتى الآن.</p> : <div className="mt-3 divide-y">{salaryRecords.map((r) => <div key={r.id} className="flex items-center justify-between gap-3 py-3"><div><p className="text-sm font-semibold">{r.title}</p><p className="mt-1 text-[11px] text-muted-foreground">{r.period_month ? new Date(r.period_month).toLocaleDateString("ar-IQ", { month: "long", year: "numeric" }) : r.paid_at || new Date(r.created_at).toLocaleDateString("ar-IQ")}</p>{r.notes && <p className="mt-1 text-xs text-muted-foreground">{r.notes}</p>}</div><p className="shrink-0 font-bold tabular-nums">{money(Number(r.amount), r.currency_code)}</p></div>)}</div>}
+          {salaryRecords.length === 0 ? <p className="mt-4 rounded-xl bg-muted/40 p-4 text-center text-xs text-muted-foreground">لا توجد رواتب مسجلة حتى الآن.</p> : <div className="mt-3 divide-y">{salaryRecords.map((r) => <div key={r.id} className="flex items-center justify-between gap-3 py-3"><div><p className="text-sm font-semibold">{r.title}</p><p className="mt-1 text-[11px] text-muted-foreground">{r.period_month ? new Date(r.period_month).toLocaleDateString("ar-IQ", { month: "long", year: "numeric" }) : r.paid_at || new Date(r.created_at).toLocaleDateString("ar-IQ")}</p>{r.notes && <p className="mt-1 text-xs text-muted-foreground">{r.notes}</p>}</div><p className="shrink-0 font-bold tabular-nums">{money(Number(r.amount), r.currency_code)}</p></div>)}</div>}<div className="mt-5 border-t pt-4"><div className="flex items-center justify-between gap-2"><h3 className="text-sm font-bold">الخصومات والعقوبات المسجلة عليك</h3><span className="rounded-full bg-secondary px-2.5 py-1 text-[11px]">{penalties.length} سجل</span></div><p className="mt-1 text-[11px] text-muted-foreground">للعلم والتوثيق فقط؛ لا يتم طرح هذه المبالغ تلقائياً من راتبك الشهري.</p>{penalties.length === 0 ? <p className="mt-3 rounded-xl bg-muted/40 p-3 text-center text-xs text-muted-foreground">لا توجد خصومات أو عقوبات مسجلة.</p> : <div className="mt-3 divide-y">{penalties.map((r) => <div key={r.id} className="flex items-start justify-between gap-3 py-3"><div className="min-w-0"><p className="text-sm font-semibold">{r.title}</p><p className="mt-1 text-[11px] text-muted-foreground">{r.record_type === "deduction" ? "خصم مسجل" : "عقوبة مسجلة"} · {new Date(r.created_at).toLocaleDateString("ar-IQ")}</p>{r.period_month && <p className="mt-1 text-[11px] text-muted-foreground">الشهر: {new Date(r.period_month).toLocaleDateString("ar-IQ", { month: "long", year: "numeric" })}</p>}{r.notes && <p className="mt-1 text-xs text-muted-foreground">{r.notes}</p>}</div><p className="shrink-0 font-bold tabular-nums text-destructive">{money(Number(r.amount), r.currency_code)}</p></div>)}</div>}</div>
         </section>
       </Card>
 
@@ -204,7 +204,7 @@ function EmployeeAccountPage() {
       </Card>
 
       <div className="grid gap-3 sm:grid-cols-2">
-        <Card><section id="penalties" className="scroll-mt-24"><h2 className="font-bold">العقوبات</h2><div className="mt-3 space-y-3">{penalties.length === 0 ? <p className="text-xs text-muted-foreground">لا توجد عقوبات مسجلة.</p> : penalties.map((r) => <div key={r.id} className="rounded-xl bg-muted/40 p-3"><div className="flex justify-between gap-2"><p className="text-sm font-semibold">{r.title}</p><b className="shrink-0 text-sm">{money(Number(r.amount), r.currency_code)}</b></div>{r.notes && <p className="mt-2 text-xs text-muted-foreground">{r.notes}</p>}<p className="mt-2 text-[10px] text-muted-foreground">{new Date(r.created_at).toLocaleDateString("ar-IQ")}</p></div>)}</div></section></Card>
+        <Card><section id="penalties" className="scroll-mt-24"><h2 className="font-bold">الخصومات والعقوبات</h2><div className="mt-3 space-y-3">{penalties.length === 0 ? <p className="text-xs text-muted-foreground">لا توجد عقوبات مسجلة.</p> : penalties.map((r) => <div key={r.id} className="rounded-xl bg-muted/40 p-3"><div className="flex justify-between gap-2"><p className="text-sm font-semibold">{r.title}</p><b className="shrink-0 text-sm">{money(Number(r.amount), r.currency_code)}</b></div>{r.notes && <p className="mt-2 text-xs text-muted-foreground">{r.notes}</p>}<p className="mt-2 text-[10px] text-muted-foreground">{new Date(r.created_at).toLocaleDateString("ar-IQ")}</p></div>)}</div></section></Card>
         <Card><section id="rewards" className="scroll-mt-24"><h2 className="font-bold">المكافآت</h2><div className="mt-3 space-y-3">{rewards.length === 0 ? <p className="text-xs text-muted-foreground">لا توجد مكافآت مسجلة.</p> : rewards.map((r) => <div key={r.id} className="rounded-xl bg-muted/40 p-3"><div className="flex justify-between gap-2"><p className="text-sm font-semibold">{r.title}</p><b className="shrink-0 text-sm">{money(Number(r.amount), r.currency_code)}</b></div>{r.notes && <p className="mt-2 text-xs text-muted-foreground">{r.notes}</p>}<p className="mt-2 text-[10px] text-muted-foreground">{new Date(r.created_at).toLocaleDateString("ar-IQ")}</p></div>)}</div></section></Card>
       </div>
 
@@ -219,7 +219,7 @@ function EmployeeAccountPage() {
         <section id="deleted" className="scroll-mt-24">
           <div className="flex items-center gap-2"><Trash2 className="size-5 text-muted-foreground" /><h2 className="font-bold">المحذوفات</h2></div>
           <p className="mt-1 text-xs text-muted-foreground">السجلات المالية التي أرشفتها الإدارة. لا تُحذف نهائياً من هنا.</p>
-          {deletedRecords.length === 0 ? <p className="mt-4 rounded-xl bg-muted/40 p-4 text-center text-xs text-muted-foreground">سلة المحذوفات فارغة.</p> : <div className="mt-3 space-y-2">{deletedRecords.map((r) => <div key={r.id} className="rounded-xl border border-dashed p-3 opacity-80"><div className="flex flex-wrap items-center justify-between gap-2"><div><p className="text-sm font-semibold">{r.title}</p><p className="mt-1 text-[11px] text-muted-foreground">{r.record_type === "salary" ? "راتب" : r.record_type === "penalty" ? "عقوبة" : "مكافأة"} · أرشف بتاريخ {new Date(r.deleted_at!).toLocaleDateString("ar-IQ")}</p></div><b className="text-sm">{money(Number(r.amount), r.currency_code)}</b></div></div>)}</div>}
+          {deletedRecords.length === 0 ? <p className="mt-4 rounded-xl bg-muted/40 p-4 text-center text-xs text-muted-foreground">سلة المحذوفات فارغة.</p> : <div className="mt-3 space-y-2">{deletedRecords.map((r) => <div key={r.id} className="rounded-xl border border-dashed p-3 opacity-80"><div className="flex flex-wrap items-center justify-between gap-2"><div><p className="text-sm font-semibold">{r.title}</p><p className="mt-1 text-[11px] text-muted-foreground">{r.record_type === "salary" ? "راتب" : r.record_type === "penalty" ? "عقوبة" : r.record_type === "deduction" ? "خصم" : "مكافأة"} · أرشف بتاريخ {new Date(r.deleted_at!).toLocaleDateString("ar-IQ")}</p></div><b className="text-sm">{money(Number(r.amount), r.currency_code)}</b></div></div>)}</div>}
         </section>
       </Card>
       <div className="flex justify-center"><button type="button" onClick={() => void load()} className="inline-flex items-center gap-2 rounded-xl border px-4 py-2 text-xs font-semibold"><RefreshCw className="size-3" /> تحديث الحساب</button></div>
