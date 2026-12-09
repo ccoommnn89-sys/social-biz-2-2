@@ -1,8 +1,8 @@
 import { Link, useRouterState } from "@tanstack/react-router";
 import { useEffect, useState, type ReactNode } from "react";
 import {
-  LayoutDashboard, Inbox, Bot, CalendarClock, ShieldCheck, MessageSquareWarning, Building2, Users, UserPlus, ShoppingCart, ClipboardList, Printer, Bell, FileText, Headset, MapPinCheck, MessageCircle, Activity, GitBranch,
-  BookOpen, BarChart3, Settings, Plug, CreditCard, Menu, X, Home, Ticket, Package, PackageCheck, ChevronDown, FolderSync, UserRound, WalletCards,
+  LayoutDashboard, Inbox, Bot, CalendarClock, ShieldCheck, MessageSquareWarning, Building2, Users, UserPlus, ShoppingCart, ClipboardList, Printer, Bell, FileText, MapPinCheck, MessageCircle, Activity, GitBranch,
+  BookOpen, BarChart3, Settings, Plug, CreditCard, Menu, X, Home, Ticket, Package, PackageCheck, FolderSync, UserRound, WalletCards,
 } from "lucide-react";
 import { roleLabels, useRole } from "@/lib/role";
 import { useAuth } from "@/lib/auth";
@@ -12,7 +12,7 @@ import { LanguageSwitcher, useLanguage } from "@/lib/i18n";
 type NavPath = "/employee-account" | "/branches" | "/team-management" | "/" | "/customers" | "/sales" | "/orders" | "/daily-orders" | "/invoices" | "/tasks" | "/notifications" | "/tickets" | "/content" | "/inbox" | "/handoff" | "/shifts" | "/attendance" | "/audit" | "/moderation" | "/companies" | "/employees" | "/team-chat" | "/command-center" | "/business-tools" | "/knowledge" | "/reports" | "/integrations" | "/settings" | "/leave" | "/subscription" | "/platform-admin" | "/debts" | "/purchases" | "/order-tracking" | "/file-integrations";
 
 type NavItem = { to: NavPath; label: string; icon: typeof Inbox; managerOnly?: boolean; managerOrSupervisorOnly?: boolean; platformAdminOnly?: boolean; employeeAccountOnly?: boolean; moduleKey?: string };
-type NavEntry = NavItem | { label: string; icon: typeof Inbox; children: NavItem[] };
+type NavEntry = NavItem;
 const groups: { label: string; items: NavEntry[] }[] = [
   { label: "الرئيسية", items: [
     { to: "/", label: "لوحة التحكم", icon: LayoutDashboard, moduleKey: "dashboard" },
@@ -130,17 +130,10 @@ function Sidebar({ onNavigate, logoUrl, mobile = false }: { onNavigate?: () => v
     (role !== "agent" || employeePaths.includes(item.to));
   const visibleGroups = groups.map((group) => ({
     ...group,
-    items: group.items.flatMap((entry) => {
-      if ("children" in entry) {
-        const children = entry.children.filter(canSeeItem);
-        return children.length ? [{ ...entry, children }] : [];
-      }
-      return canSeeItem(entry) ? [entry] : [];
-    }),
+    items: group.items.filter(canSeeItem),
   })).filter((group) => group.items.length > 0);
   const currentPath = useRouterState({ select: (state) => state.location.pathname });
-  const activeGroup = (entry: NavEntry) =>
-    "children" in entry ? entry.children.some((child) => child.to === currentPath) : entry.to === currentPath;
+  const activeGroup = (entry: NavEntry) => entry.to === currentPath;
   const sectionIsActive = (section: typeof visibleGroups[number]) =>
     section.items.some((entry) => activeGroup(entry));
   return <div className={`flex h-full min-h-0 flex-col overflow-y-auto overscroll-contain rounded-3xl bg-sidebar px-3 ${mobile ? "pt-[calc(env(safe-area-inset-top)+3.5rem)] pb-[calc(env(safe-area-inset-bottom)+1.5rem)]" : "py-6"}`} style={{ WebkitOverflowScrolling: "touch" }}>
@@ -154,17 +147,6 @@ function Sidebar({ onNavigate, logoUrl, mobile = false }: { onNavigate?: () => v
     <nav className={`${mobile ? "mt-5" : "mt-8"} space-y-5`}>{visibleGroups.map((g) => <section key={g.label} className="space-y-1">
       <h2 className={`px-3 pb-1 text-xs font-extrabold tracking-wide ${sectionIsActive(g) ? "text-sidebar-primary" : "text-muted-foreground"}`}>{t(g.label)}</h2>
       <ul className="space-y-1">{g.items.map((it) => {
-        if ("children" in it) {
-          const expanded = expandedGroups[it.label] ?? activeGroup(it);
-          return <li key={it.label}>
-            <button type="button" aria-expanded={expanded} onClick={() => setExpandedGroups((current) => ({ ...current, [it.label]: !expanded }))} className="group flex w-full items-center gap-3 rounded-2xl px-3 py-3 text-start text-sm font-semibold text-sidebar-foreground/90 transition-colors hover:bg-sidebar-accent">
-              <it.icon className="size-4 shrink-0 opacity-80"/><span className="min-w-0 flex-1 truncate">{t(it.label)}</span><ChevronDown className={`size-4 shrink-0 transition-transform ${expanded ? "rotate-180" : ""}`}/>
-            </button>
-            {expanded && <ul className="ms-4 mt-1 space-y-1 border-s border-sidebar-border/70 ps-2">{it.children.map((child) => <li key={child.to}><Link to={child.to} onClick={onNavigate} activeOptions={{ exact: child.to === "/" }} className="group flex items-center gap-2 rounded-xl px-3 py-2.5 text-sm font-medium text-sidebar-foreground/80 transition-colors hover:bg-sidebar-accent" activeProps={{ className: "bg-sidebar-accent font-bold text-sidebar-accent-foreground" }}>
-              <child.icon className="size-4 shrink-0 opacity-75"/><span className="min-w-0 flex-1 truncate">{t(activityLabels[primaryCategory]?.[child.to] ?? child.label)}</span>
-            </Link></li>)}</ul>}
-          </li>;
-        }
         const locked = it.managerOnly && role === "agent";
         return <li key={it.to}><Link to={it.to} onClick={onNavigate} activeOptions={{ exact: it.to === "/" }} className="group flex items-center gap-3 rounded-2xl px-3 py-3 text-sm font-semibold text-sidebar-foreground/90 transition-colors hover:bg-sidebar-accent" activeProps={{ className: "bg-sidebar-accent font-extrabold text-sidebar-accent-foreground shadow-sm" }}>
           <it.icon className="size-4 shrink-0 opacity-80 transition-transform group-hover:scale-110"/><span className="min-w-0 flex-1 truncate">{t(activityLabels[primaryCategory]?.[it.to] ?? it.label)}</span>{locked&&<span className="text-[10px] text-muted-foreground">للمدير</span>}
