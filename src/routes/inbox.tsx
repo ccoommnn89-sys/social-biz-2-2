@@ -766,6 +766,15 @@ function InboxContent() {
               {recording && <p className="mt-1 text-center text-xs font-semibold text-red-400">جارٍ تسجيل الصوت...</p>}
               <p className="mt-1 text-center text-[9px] text-[#777777]">المحادثة محفوظة داخل مدارك</p>
             </form>
+            <div className="z-20 shrink-0 border-t border-[#242424] bg-[#111111] px-2 py-2">
+              <div className="flex gap-2 overflow-x-auto overscroll-x-contain pb-0.5">
+                <button type="button" onClick={() => toggleQuickDraft("مرحباً بك 👋 فريق الدعم الفني حاضر لمساعدتك. اكتب لنا المشكلة أو الاستفسار بالتفصيل.")} className="flex min-w-[82px] shrink-0 flex-col items-center gap-1 rounded-[18px] bg-[#202124] px-2 py-2.5 text-[11px] font-semibold text-white"><Headset className="size-7 text-violet-400"/>الدعم الفني</button>
+                <button type="button" onClick={() => toggleQuickDraft("مرحباً، هذه معلومات التوصيل. يرجى تزويدنا بالعنوان ورقم الهاتف لتأكيد التوصيل.")} className="flex min-w-[82px] shrink-0 flex-col items-center gap-1 rounded-[18px] bg-[#202124] px-2 py-2.5 text-[11px] font-semibold text-white"><Truck className="size-7 text-emerald-400"/>معلومات التوصيل</button>
+                <button type="button" onClick={() => { toggleSalesPanel("invoice"); setSalesSearch(""); }} disabled={!canCreateSalesOrder} className="flex min-w-[82px] shrink-0 flex-col items-center gap-1 rounded-[18px] bg-[#202124] px-2 py-2.5 text-[11px] font-semibold text-white disabled:opacity-40"><ReceiptText className="size-7 text-purple-400"/>فاتورة الطلب</button>
+                <button type="button" onClick={() => { toggleSalesPanel("sizes"); setSalesSearch(""); }} disabled={!canCreateSalesOrder} className="flex min-w-[82px] shrink-0 flex-col items-center gap-1 rounded-[18px] bg-[#202124] px-2 py-2.5 text-[11px] font-semibold text-white disabled:opacity-40"><Ruler className="size-7 text-sky-400"/>المقاسات</button>
+                <button type="button" onClick={() => { toggleSalesPanel("products"); setSalesSearch(""); }} disabled={!canCreateSalesOrder} className="flex min-w-[82px] shrink-0 flex-col items-center gap-1 rounded-[18px] bg-[#202124] px-2 py-2.5 text-[11px] font-semibold text-white disabled:opacity-40"><ShoppingBag className="size-7 text-amber-400"/>المنتجات</button>
+              </div>
+            </div>
           </> : null}
       </div>, document.body) : null}
     </Page>
