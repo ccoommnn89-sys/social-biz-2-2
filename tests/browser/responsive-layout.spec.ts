@@ -225,7 +225,8 @@ test("inbox list, conversation, composer and scrolling fit target widths and sho
     }
   }
 
-  await page.goto("/inbox");
+  await page.getByRole("link", { name: /صندوق الرسائل/ }).first().click();
+  await expect(page.getByRole("heading", { name: "المحادثات" })).toBeVisible();
   await page.screenshot({ path: "test-results/screenshots/inbox-list-390x844.png" });
 
   const conversationRow = page.locator("button").filter({ hasText: "اسم عميل طويل جداً" }).first();
