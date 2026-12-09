@@ -149,14 +149,14 @@ function Sidebar({ onNavigate, logoUrl, mobile = false }: { onNavigate?: () => v
       <ul className="space-y-1">{g.items.map((it) => {
         const locked = it.managerOnly && role === "agent";
         return <li key={it.to}><Link to={it.to} onClick={onNavigate} activeOptions={{ exact: it.to === "/" }} className="group flex items-center gap-3 rounded-2xl px-3 py-3 text-sm font-semibold text-sidebar-foreground/90 transition-colors hover:bg-sidebar-accent" activeProps={{ className: "bg-sidebar-accent font-extrabold text-sidebar-accent-foreground shadow-sm" }}>
-          <it.icon className="size-4 shrink-0 opacity-80 transition-transform group-hover:scale-110"/><span className="min-w-0 flex-1 truncate">{t(activityLabels[primaryCategory]?.[it.to] ?? it.label)}</span>{locked&&<span className="text-[10px] text-muted-foreground">للمدير</span>}
+          <span className="grid size-9 shrink-0 place-items-center rounded-xl bg-sidebar-accent/70 text-sidebar-primary transition-colors group-hover:bg-sidebar-primary group-hover:text-sidebar-primary-foreground"><it.icon className="size-[18px] opacity-90 transition-transform group-hover:scale-110"/></span><span className="min-w-0 flex-1 truncate">{t(activityLabels[primaryCategory]?.[it.to] ?? it.label)}</span>{locked&&<span className="text-[10px] text-muted-foreground">للمدير</span>}
         </Link>{it.to === "/settings" && <div className="px-3 py-1"><LanguageSwitcher /></div>}</li>;
       })}</ul>
     </section>)}</nav>
     <div className="mt-auto pt-6">
       <div className="flex items-center justify-between rounded-2xl border border-sidebar-border bg-sidebar-accent/50 px-3 py-3">
         <span className="text-xs font-bold text-sidebar-foreground">الإصدار</span>
-        <span dir="ltr" className="rounded-full bg-primary/10 px-3 py-1.5 text-[11px] font-extrabold text-primary">V3.16</span>
+        <span dir="ltr" className="rounded-full bg-primary/10 px-3 py-1.5 text-[11px] font-extrabold text-primary">V3.17</span>
       </div>
     </div>
   </div>;
