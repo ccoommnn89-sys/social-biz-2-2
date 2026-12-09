@@ -222,7 +222,7 @@ function DebtsPage() {
           </label>
           <textarea value={notes} maxLength={1000} onChange={(event) => setNotes(event.target.value)} rows={2} placeholder="ملاحظات..." className="rounded-xl border bg-background px-3 py-3 text-sm sm:col-span-2" />
           <button disabled={busy} className="inline-flex items-center justify-center gap-2 rounded-xl bg-primary px-5 py-3 text-sm font-bold text-primary-foreground disabled:opacity-50 sm:col-span-2">
-            <Plus className="size-4" />{busy ? "جارٍ الحفظ..." : "حفظ الذمة"}
+            <Plus className="size-4 text-emerald-500" />{busy ? "جارٍ الحفظ..." : "حفظ الذمة"}
           </button>
         </form>
       </Card>
@@ -263,7 +263,7 @@ function DebtsPage() {
                   </button>
                 </div>}
                 <div className="mt-4">
-                  <p className="flex items-center gap-2 text-xs font-bold"><Wallet className="size-4" /> سجل التسديدات ({debtPayments.length})</p>
+                  <p className="flex items-center gap-2 text-xs font-bold"><Wallet className="size-4 text-violet-500" /> سجل التسديدات ({debtPayments.length})</p>
                   {debtPayments.length ? <div className="mt-2 space-y-2">{debtPayments.slice(0, 4).map((payment) => (
                     <div key={payment.id} className="flex items-center justify-between gap-3 rounded-lg bg-muted/40 px-3 py-2 text-xs">
                       <div><p className="font-semibold">{money(Number(payment.amount), debt.currency_code)}</p><p className="mt-1 text-[10px] text-muted-foreground">{new Date(payment.payment_date + "T00:00:00").toLocaleDateString("ar-IQ")}{payment.note ? " · " + payment.note : ""}</p></div>
