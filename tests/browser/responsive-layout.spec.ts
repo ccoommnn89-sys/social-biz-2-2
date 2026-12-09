@@ -174,7 +174,20 @@ test("inbox list, conversation, composer and scrolling fit target widths and sho
   await installAuthenticatedSession(page);
   await mockWorkspaceApi(page);
   await page.setViewportSize({ width: 390, height: 844 });
+  const apiRequests: string[] = [];
+  page.on("request", (request) => {
+    if (request.url().includes("supabase.co")) apiRequests.push(request.method() + " " + new URL(request.url()).pathname);
+  });
+  page.on("pageerror", (error) => console.log("INBOX_PAGE_ERROR", error.message));
   await page.goto("/inbox");
+  await page.waitForTimeout(2500);
+  console.log("INBOX_DEBUG", {
+    url: page.url(),
+    body: (await page.locator("body").innerText()).slice(0, 1800),
+    storedSession: Boolean(await page.evaluate(() => localStorage.getItem("sb-xgumnyoqwdhsywlhiayr-auth-token"))),
+    apiRequests,
+  });
+  await page.screenshot({ path: "test-results/screenshots/inbox-before-row-check.png" });
 
   const conversationRow = page.locator("button").filter({ hasText: "اسم عميل طويل جداً" }).first();
   await expect(conversationRow).toBeVisible({ timeout: 30_000 });
