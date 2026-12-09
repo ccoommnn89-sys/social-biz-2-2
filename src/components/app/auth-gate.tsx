@@ -1,6 +1,6 @@
 import { useEffect, useState, type FormEvent, type ReactNode } from "react";
 import { supabase } from "@/lib/supabase";
-import { Building2, LockKeyhole, Mail, UserRound, ShieldCheck, BriefcaseBusiness, Users, CheckCircle2, Sparkles, BrainCircuit } from "lucide-react";
+import { Building2, LockKeyhole, Mail, UserRound, ShieldCheck, BriefcaseBusiness, Users } from "lucide-react";
 import { useAuth, type WorkspaceMembership } from "@/lib/auth";
 import { getArabicErrorMessage } from "@/lib/error-messages";
 import { LanguageSwitcher, useLanguage } from "@/lib/i18n";
@@ -38,7 +38,6 @@ export function AuthGate({children}:{children:ReactNode}){
  const [businessCategory,setBusinessCategory]=useState("food_restaurants");const [businessSubtype,setBusinessSubtype]=useState("");const [customActivityName,setCustomActivityName]=useState("");
  const selectedActivity=businessActivities.find(item=>item.code===businessCategory)??businessActivities[0];
  const [error,setError]=useState("");const [notice,setNotice]=useState("");const [busy,setBusy]=useState(false);
- const [introVisible,setIntroVisible]=useState(false);const [introStage,setIntroStage]=useState(0);
  const [recoveryMode,setRecoveryMode]=useState(()=>typeof window!=="undefined"&&window.location.hash.includes("type=recovery"));
  const [newPassword,setNewPassword]=useState("");const [confirmNewPassword,setConfirmNewPassword]=useState("");
  useEffect(()=>{
@@ -47,21 +46,6 @@ export function AuthGate({children}:{children:ReactNode}){
   });
   return ()=>subscription.unsubscribe();
  },[]);
- useEffect(()=>{
-  if(loading||!user||!membership||recoveryMode)return;
-  setIntroStage(0);
-  setIntroVisible(true);
- },[loading,user?.id,membership?.companyId,recoveryMode]);
- useEffect(()=>{
-  if(!introVisible||!user||!membership)return;
-  const timers=[
-   window.setTimeout(()=>setIntroStage(1),650),
-   window.setTimeout(()=>setIntroStage(2),1350),
-   window.setTimeout(()=>setIntroStage(3),2050),
-   window.setTimeout(()=>setIntroVisible(false),4200),
-  ];
-  return ()=>timers.forEach(window.clearTimeout);
- },[introVisible,user?.id,membership?.companyId]);
  async function requestPasswordReset(){
   setError("");setNotice("");
   if(role!=="manager"){setError("استعادة حساب الموظف أو المشرف تتم عن طريق المدير.");return;}
@@ -97,33 +81,8 @@ export function AuthGate({children}:{children:ReactNode}){
  }
  if(loading)return <main dir="rtl" className="fixed inset-0 z-[100] grid min-h-[100dvh] w-full place-items-center overflow-hidden bg-[#07110F] px-6 text-white"><div className="pointer-events-none absolute inset-0 bg-[radial-gradient(ellipse_at_48%_32%,rgba(16,185,129,0.20),transparent_58%)]"/><div className="relative z-10 w-full max-w-sm text-center"><div className="mx-auto grid size-24 place-items-center rounded-[2rem] border border-emerald-300/20 bg-emerald-400/10 p-4 shadow-[0_0_70px_rgba(16,185,129,0.16)]"><img src="/madarik-logo.svg" alt="مدارك" className="size-full object-contain drop-shadow-[0_0_18px_rgba(52,211,153,0.35)]"/></div><p dir="ltr" className="mt-6 text-xs font-bold tracking-[0.38em] text-emerald-300">MADARIK</p><h1 className="mt-3 text-2xl font-extrabold tracking-tight">مدارك</h1><p className="mt-2 text-sm text-emerald-50/65">ذكاء يدير أعمالك</p><div className="mx-auto mt-8 h-1.5 w-40 overflow-hidden rounded-full bg-white/10"><div className="h-full w-1/2 animate-pulse rounded-full bg-gradient-to-r from-emerald-500 to-teal-200"/></div><p className="mt-4 text-xs text-emerald-100/65">تهيئة تجربة العمل الذكية</p></div></main>;
  if(recoveryMode)return <main dir={direction} className="grid min-h-[100dvh] w-full place-items-center overflow-y-auto bg-background px-3 py-3 sm:px-4 sm:py-8"><section className="w-full max-w-md max-h-[calc(100dvh-1.5rem)] overflow-y-auto rounded-3xl border bg-card p-4 shadow-card sm:max-h-[calc(100dvh-4rem)] sm:p-8"><h1 className="text-center text-xl font-bold">تعيين كلمة مرور جديدة</h1><p className="mt-1.5 text-center text-[11px] leading-5 text-muted-foreground">أنشئ كلمة مرور قوية لحساب المدير.</p><form onSubmit={saveRecoveredPassword} className="mt-4 space-y-2.5"><label className="block text-xs font-semibold">كلمة المرور الجديدة<input required minLength={12} type="password" autoComplete="new-password" value={newPassword} onChange={e=>setNewPassword(e.target.value)} className="mt-2 w-full rounded-xl border bg-background px-3 py-3 text-sm" placeholder="12 حرفاً على الأقل"/></label><label className="block text-xs font-semibold">تأكيد كلمة المرور<input required minLength={12} type="password" autoComplete="new-password" value={confirmNewPassword} onChange={e=>setConfirmNewPassword(e.target.value)} className="mt-2 w-full rounded-xl border bg-background px-3 py-3 text-sm"/></label>{error&&<p role="alert" className="rounded-xl bg-destructive/10 p-3 text-xs text-destructive">{error}</p>}<button disabled={busy} className="w-full rounded-xl bg-primary px-4 py-3 text-sm font-bold text-primary-foreground disabled:opacity-60">{busy?"جارٍ الحفظ...":"حفظ كلمة المرور الجديدة"}</button></form></section></main>;
- if(user&&membership)return <>{children}{introVisible&&<div role="dialog" aria-modal="true" aria-live="polite" aria-label="مرحباً بك في مدارك" className="fixed inset-0 z-[100] grid place-items-center overflow-hidden bg-[#07110F] px-6 text-white">
-  <div className="pointer-events-none absolute inset-0 bg-[radial-gradient(ellipse_at_48%_32%,rgba(16,185,129,0.20),transparent_58%)]"/>
-  <div className="relative z-10 w-full max-w-sm text-center">
-   <div className="mx-auto grid size-24 place-items-center rounded-[2rem] border border-emerald-300/20 bg-emerald-400/10 p-4 shadow-[0_0_70px_rgba(16,185,129,0.16)]">
-    <img src="/madarik-logo.svg" alt="مدارك" className="size-full object-contain drop-shadow-[0_0_18px_rgba(52,211,153,0.35)]"/>
-   </div>
-   <p dir="ltr" className="mt-6 text-xs font-bold tracking-[0.38em] text-emerald-300">MADARIK</p>
-   <h1 className="mt-3 text-2xl font-extrabold tracking-tight">مرحباً بعودتك</h1>
-   <p className="mt-2 text-sm text-emerald-50/65">ذكاء يدير أعمالك</p>
-   <div className="mt-8 rounded-2xl border border-white/10 bg-white/[0.045] p-4 text-right backdrop-blur-xl">
-    <div className="mb-4 flex items-center justify-between gap-3">
-     <div><p className="text-sm font-bold text-white">{membership.companyName}</p><p className="mt-1 text-[11px] text-emerald-100/55">مساحة العمل النشطة</p></div>
-     <Sparkles className="size-5 shrink-0 text-emerald-300"/>
-    </div>
-    <div className="space-y-3">
-     {[{label:"تم التحقق من الحساب",icon:ShieldCheck,stage:1},{label:"تم تحميل مساحة الشركة",icon:Building2,stage:2},{label:"تم تحديد الصلاحيات",icon:CheckCircle2,stage:3}].map(item=><div key={item.label} className="flex items-center gap-3">
-      <span className="grid size-8 shrink-0 place-items-center rounded-xl bg-emerald-400/10 text-emerald-300"><item.icon className="size-4"/></span>
-      <span className="flex-1 text-xs font-semibold text-white/85">{item.label}</span>
-      <CheckCircle2 className={`size-[18px] shrink-0 transition-all duration-500 ${introStage>=item.stage?"scale-100 text-emerald-300 opacity-100":"scale-75 text-white/15 opacity-30"}`}/>
-     </div>)}
-    </div>
-    <div className="mt-5 h-1.5 overflow-hidden rounded-full bg-white/10"><div className="h-full rounded-full bg-gradient-to-r from-emerald-500 to-teal-200 transition-all duration-700 ease-out" style={{width:`${Math.max(12,introStage/3*100)}%`}}/></div>
-    <div className="mt-4 flex items-center gap-2 text-[11px] text-emerald-100/65"><BrainCircuit className="size-4 text-emerald-300"/><span>{introStage>=3?"مدارك جاهز لإدارة أعمالك":"تهيئة تجربة العمل الذكية"}</span></div>
-   </div>
-   <button type="button" onClick={()=>setIntroVisible(false)} className="mt-6 rounded-full border border-white/15 px-5 py-2.5 text-xs font-semibold text-white/65 transition-colors hover:border-emerald-300/50 hover:text-white">تخطي والدخول الآن</button>
-  </div>
- </div>}</>;
+ if(user&&membership)return <>{children}</>;
+
  const workspaceOnly=Boolean(user&&!membership);
  const compactLogin=mode==="login"&&!workspaceOnly;
  return <main dir={direction} className="fixed inset-0 z-50 grid place-items-center overflow-hidden bg-background bg-[radial-gradient(ellipse_at_top,hsl(var(--primary)/0.12),transparent_58%)] px-5 py-4">
