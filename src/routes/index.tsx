@@ -3,7 +3,7 @@ import { Command, CommandEmpty, CommandGroup, CommandInput, CommandItem, Command
 import { getArabicErrorMessage } from "@/lib/error-messages";
 import { useCallback,useEffect,useState } from "react";
 import { Card,Page,PageHeader,PlatformBadge,Pill,SectionTitle,Stat } from "@/components/app/ui";
-import { roleLabels,useRole } from "@/lib/role";
+import { getRoleLabel,useRole } from "@/lib/role";
 import { useAuth } from "@/lib/auth";
 import { supabase } from "@/lib/supabase";
 import { pageHead } from "@/lib/seo";
@@ -200,7 +200,7 @@ function Dashboard(){
   (!item.moduleKey||(enabledModules!==null&&enabledModules.includes(item.moduleKey)))
  ):[];
  return <Page>
-  <PageHeader title="لوحة التحكم 👋" subtitle={`أنت تتصفح كـ ${roleLabels[role]} · ${membership?.companyName??""}`}/>
+  <PageHeader title="لوحة التحكم 👋" subtitle={`أنت تتصفح كـ ${getRoleLabel(role,membership?.employeeType)} · ${membership?.companyName??""}`}/>
   <section aria-label="شريط الأوامر السريع" className="space-y-1.5">
    <Command dir="rtl" className="overflow-hidden rounded-2xl border border-border/70 bg-card shadow-card">
     <CommandInput
