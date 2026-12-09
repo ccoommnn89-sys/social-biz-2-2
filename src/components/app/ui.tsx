@@ -5,24 +5,24 @@ import { platformLabels, type Platform } from "@/lib/demo-data";
 export function PageHeader({ title, subtitle }: { title: string; subtitle: string }) {
   return (
     <div className="min-w-0">
-      <h1 className="truncate text-xl font-bold sm:text-2xl">{title}</h1>
-      <p className="mt-1 text-xs text-muted-foreground sm:text-sm">{subtitle}</p>
+      <h1 className="madarik-page-title min-w-0 font-bold">{title}</h1>
+      <p className="mt-1 text-[length:var(--madarik-text-sm)] text-muted-foreground">{subtitle}</p>
     </div>
   );
 }
 
 export function Hero({ kicker, title, text }: { kicker: string; title: string; text: string }) {
   return (
-    <section className="relative isolate overflow-hidden rounded-3xl border border-border bg-card px-5 py-6 shadow-card sm:px-8 sm:py-7">
+    <section className="madarik-hero relative isolate overflow-hidden rounded-3xl border border-border bg-card px-5 py-6 shadow-card sm:px-8 sm:py-7">
       <div aria-hidden="true" className="absolute inset-y-0 end-0 w-1.5 bg-primary" />
       <div aria-hidden="true" className="pointer-events-none absolute -end-10 -top-16 size-48 rounded-full bg-primary/10 blur-2xl" />
       <div className="relative flex items-start gap-4">
-        <div className="grid size-12 shrink-0 place-items-center rounded-2xl bg-primary/10 text-primary ring-1 ring-primary/15">
+        <div className="madarik-icon-tile grid shrink-0 place-items-center rounded-2xl bg-primary/10 text-primary ring-1 ring-primary/15">
           <Sparkles className="size-6" strokeWidth={1.8} />
         </div>
         <div className="min-w-0 flex-1">
           <p className="text-xs font-bold text-primary sm:text-sm">{kicker}</p>
-          <h2 className="mt-2 text-xl font-extrabold leading-relaxed text-foreground sm:text-2xl">{title}</h2>
+          <h2 className="madarik-page-title mt-2 font-extrabold leading-relaxed text-foreground">{title}</h2>
           <p className="mt-2 max-w-2xl text-sm leading-6 text-muted-foreground">{text}</p>
         </div>
         <ArrowUpLeft aria-hidden="true" className="mt-1 hidden size-5 shrink-0 text-emerald-700 sm:block" />
@@ -32,13 +32,13 @@ export function Hero({ kicker, title, text }: { kicker: string; title: string; t
 }
 
 export function Card({ children, className = "" }: { children: ReactNode; className?: string }) {
-  return <div className={`rounded-2xl border bg-card p-4 shadow-card sm:p-5 ${className}`}>{children}</div>;
+  return <div className={`madarik-card rounded-2xl border bg-card shadow-card ${className}`}>{children}</div>;
 }
 
 export function SectionTitle({ title, hint }: { title: string; hint?: string }) {
   return (
     <div className="mb-3 flex items-end justify-between gap-3">
-      <h2 className="text-base font-bold">{title}</h2>
+      <h2 className="madarik-section-heading font-bold">{title}</h2>
       {hint && <span className="text-xs text-muted-foreground">{hint}</span>}
     </div>
   );
@@ -48,7 +48,7 @@ export function Stat({ label, value, note }: { label: string; value: string | nu
   return (
     <Card>
       <p className="text-xs text-muted-foreground">{label}</p>
-      <p className="mt-2 text-2xl font-bold">{value}</p>
+      <p className="madarik-stat-value mt-2 font-bold">{value}</p>
       <p className="mt-1 text-xs text-success">{note}</p>
     </Card>
   );
@@ -114,5 +114,5 @@ export function DemoNotice({ children }: { children?: ReactNode }) {
 }
 
 export function Page({ children }: { children: ReactNode }) {
-  return <div className="space-y-6">{children}</div>;
+  return <div className="madarik-page-flow">{children}</div>;
 }
