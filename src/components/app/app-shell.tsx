@@ -52,7 +52,7 @@ const groups: { label: string; items: NavEntry[] }[] = [
   ]},
   { label: "الإعدادات والربط", items: [
     { to: "/integrations", label: "الربط مع المنصات", icon: Plug, managerOnly: true, moduleKey: "social" },
-    { to: "/file-integrations", label: "ربط الملفات", icon: FolderSync, managerOrSupervisorOnly: true },
+    { to: "/file-integrations", label: "ربط الملفات", icon: FolderSync, managerOnly: true },
     { to: "/settings", label: "الإعدادات", icon: Settings },
     { to: "/subscription", label: "اشتراك الشركة", icon: CreditCard },
     { to: "/platform-admin", label: "إدارة اشتراكات المنصة", icon: ShieldCheck, platformAdminOnly: true },
