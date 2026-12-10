@@ -88,7 +88,7 @@ function TeamChatPage() {
   return <Page>
     <PageHeader title="كروب الفريق" subtitle="محادثة عامة تجمع المدير والمشرفين وجميع الموظفين." />
     {error && <p role="alert" className="rounded-xl bg-destructive/10 px-3 py-2 text-xs text-destructive">{error}</p>}
-    <Card className="flex min-h-[65vh] min-w-0 flex-col p-0">
+    <Card className="flex min-h-[min(65dvh,34rem)] min-w-0 flex-col p-0">
       <div className="flex items-center gap-3 border-b p-4">
         <span className="grid size-11 place-items-center rounded-full bg-primary/10 text-primary"><MessageCircle className="size-5"/></span>
         <div className="min-w-0 flex-1">
