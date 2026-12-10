@@ -232,9 +232,8 @@ test("inbox list, conversation, composer and scrolling fit target widths and sho
   const conversationRow = page.locator("button").filter({ hasText: "اسم عميل طويل جداً" }).first();
   await expect(conversationRow).toBeVisible({ timeout: 30_000 });
   await conversationRow.click();
-  await expect(page.getByRole("button", { name: "العودة إلى الصفحة الرئيسية" })).toBeVisible();
-
   const overlay = page.locator('body > div[dir="rtl"]').last();
+  await expect(overlay.getByRole("button", { name: "العودة إلى الصفحة الرئيسية" })).toBeVisible();
   const composer = overlay.locator('textarea[placeholder="اكتب رسالة..."]').locator("xpath=ancestor::form[1]");
   const quickActions = overlay.locator("div.overflow-x-auto").last().locator("xpath=ancestor::div[1]");
   const messagePane = overlay.locator("div[style*='background-image']").first();
