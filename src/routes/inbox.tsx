@@ -691,7 +691,7 @@ function InboxContent() {
     <Page>
       <section dir="rtl" className="flex h-[100dvh] min-h-0 min-w-0 flex-col overflow-hidden bg-[#0b141a] text-[#e9edef] sm:rounded-2xl sm:border sm:border-[#26343b]">
         <header className="flex min-h-[calc(52px+env(safe-area-inset-top))] shrink-0 items-center justify-between border-b border-white/10 bg-[#0b141a] px-4 pt-[env(safe-area-inset-top)]">
-          <div className="flex items-center gap-3"><span className="text-2xl text-[#e9edef]">›</span><h1 className="text-[19px] font-extrabold tracking-tight text-[#20c875]">المحادثات</h1><button type="button" onClick={() => setTeamGroupOpen(true)} className="inbox-plain-control rounded-full bg-[#202d34] px-3 py-1.5 text-[11px] font-bold text-white">مجموعة الفريق</button></div>
+          <div className="flex items-center gap-3"><button type="button" onClick={() => navigate({ to: "/" })} aria-label="العودة إلى الصفحة الرئيسية" className="inbox-plain-control grid size-9 place-items-center rounded-full text-2xl text-[#e9edef] hover:bg-white/10">›</button><h1 className="text-[19px] font-extrabold tracking-tight text-[#20c875]">المحادثات</h1><button type="button" onClick={() => setTeamGroupOpen(true)} className="inbox-plain-control rounded-full bg-[#202d34] px-3 py-1.5 text-[11px] font-bold text-white">مجموعة الفريق</button></div>
           <button onClick={() => void loadConversations()} className="grid size-9 place-items-center rounded-full text-[#d7e0e4] hover:bg-white/10" aria-label="تحديث المحادثات"><RefreshCw className="size-5"/></button>
         </header>
         <div className="shrink-0 space-y-2 px-3 pb-2 pt-2">
