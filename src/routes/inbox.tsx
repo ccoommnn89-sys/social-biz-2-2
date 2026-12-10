@@ -147,7 +147,7 @@ function InboxContent() {
   }, []);
 
   useEffect(() => { void loadConversations(); }, [loadConversations]);
-  useEffect(() => { if (teamGroupOpen) void loadTeamGroupMessages(); }, [teamGroupOpen, membership]);
+  useEffect(() => { if (teamGroupOpen) void loadTeamGroupMessages(); }, [teamGroupOpen, loadTeamGroupMessages]);
   useEffect(() => {
     if (!membership || role !== "manager") { setBranches([]); setBranchFilter("all"); return; }
     let active = true;
@@ -356,12 +356,12 @@ function InboxContent() {
     }, () => setError("تعذر تحديد موقعك. اسمح للمتصفح بالوصول للموقع وحاول مجدداً."), { enableHighAccuracy: true, timeout: 12000 });
   }
 
-  async function loadTeamGroupMessages() {
+  const loadTeamGroupMessages = useCallback(async () => {
     if (!membership) return;
     const { data, error: groupError } = await supabase.from("company_group_messages").select("id,sender_id,body,created_at").eq("company_id", membership.companyId).order("created_at", { ascending: true }).limit(200);
     if (groupError) setError(getArabicErrorMessage(groupError));
     else setTeamGroupMessages((data ?? []) as {id:string;sender_id:string;body:string;created_at:string}[]);
-  }
+  }, [membership]);
 
   async function sendTeamGroupMessage() {
     if (!membership || !user || !teamGroupDraft.trim() || teamGroupSending) return;
@@ -682,7 +682,7 @@ function InboxContent() {
     <Page>
       <section dir="rtl" className="flex h-[100dvh] min-h-0 min-w-0 flex-col overflow-hidden bg-[#0b141a] text-[#e9edef] sm:rounded-2xl sm:border sm:border-[#26343b]">
         <header className="flex min-h-[calc(52px+env(safe-area-inset-top))] shrink-0 items-center justify-between border-b border-white/10 bg-[#0b141a] px-4 pt-[env(safe-area-inset-top)]">
-          <div className="flex items-center gap-3"><span className="text-2xl text-[#e9edef]">›</span><h1 className="text-[19px] font-extrabold tracking-tight text-[#20c875]">المحادثات</h1><button type="button" onClick={() => setTeamGroupOpen(true)} className="inbox-plain-control rounded-full bg-[#202d34] px-3 py-1.5 text-[11px] font-bold text-white">إنشاء مجموعة</button></div>
+          <div className="flex items-center gap-3"><span className="text-2xl text-[#e9edef]">›</span><h1 className="text-[19px] font-extrabold tracking-tight text-[#20c875]">المحادثات</h1><button type="button" onClick={() => setTeamGroupOpen(true)} className="inbox-plain-control rounded-full bg-[#202d34] px-3 py-1.5 text-[11px] font-bold text-white">مجموعة الفريق</button></div>
           <button onClick={() => void loadConversations()} className="grid size-9 place-items-center rounded-full text-[#d7e0e4] hover:bg-white/10" aria-label="تحديث المحادثات"><RefreshCw className="size-5"/></button>
         </header>
         <div className="shrink-0 space-y-2 px-3 pb-2 pt-2">
