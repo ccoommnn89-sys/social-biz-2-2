@@ -363,6 +363,13 @@ function InboxContent() {
   }, [membership]);
 
   useEffect(() => { if (teamGroupOpen) void loadTeamGroupMessages(); }, [teamGroupOpen, loadTeamGroupMessages]);
+  useEffect(() => {
+    if (!teamGroupOpen || !membership) return;
+    const channel = supabase.channel("company-group-" + membership.companyId)
+      .on("postgres_changes", { event: "*", schema: "public", table: "company_group_messages", filter: "company_id=eq." + membership.companyId }, () => { void loadTeamGroupMessages(); })
+      .subscribe();
+    return () => { void supabase.removeChannel(channel); };
+  }, [teamGroupOpen, membership, loadTeamGroupMessages]);
 
   async function sendTeamGroupMessage() {
     if (!membership || !user || !teamGroupDraft.trim() || teamGroupSending) return;
