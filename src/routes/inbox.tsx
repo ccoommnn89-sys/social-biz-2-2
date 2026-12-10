@@ -2,7 +2,7 @@ import { createFileRoute } from "@tanstack/react-router";
 import { createPortal } from "react-dom";
 import { getArabicErrorMessage } from "@/lib/error-messages";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { ArrowRight, RefreshCw, Send, UserRound, Utensils, Plus, Minus, Search, ShoppingBasket, X, Paperclip, Mic, Square, FileText, LoaderCircle, Camera, ShoppingBag, ReceiptText, Ruler, Truck, Headset, ClipboardList, Phone, Video, MoreVertical, CheckCheck, Smile, Crown, ShoppingCart } from "lucide-react";
+import { ArrowRight, RefreshCw, Send, UserRound, Utensils, Plus, Minus, Search, ShoppingBasket, X, Paperclip, Mic, Square, FileText, LoaderCircle, Camera, ShoppingBag, ReceiptText, Ruler, Truck, Headset, ClipboardList, Phone, Video, MoreVertical, CheckCheck, Smile, Crown, ShoppingCart, ChevronDown, MapPin, ImagePlus } from "lucide-react";
 import { Card, Page, PageHeader, PlatformBadge, Pill } from "@/components/app/ui";
 import { platformLabels, conversations as demoConversations, type Platform } from "@/lib/demo-data";
 import { useAuth } from "@/lib/auth";
@@ -69,6 +69,7 @@ function InboxContent() {
   const messagesEndRef = useRef<HTMLDivElement | null>(null);
   const messagesScrollRef = useRef<HTMLDivElement | null>(null);
   const fileInputRef = useRef<HTMLInputElement | null>(null);
+  const cameraInputRef = useRef<HTMLInputElement | null>(null);
   const recorderRef = useRef<MediaRecorder | null>(null);
   const recordingStreamRef = useRef<MediaStream | null>(null);
   const audioChunksRef = useRef<Blob[]>([]);
@@ -76,6 +77,13 @@ function InboxContent() {
   const [recording, setRecording] = useState(false);
   const [draft, setDraft] = useState("");
   const [chatViewport, setChatViewport] = useState({ height: 0, top: 0 });
+  const [composerMenuOpen, setComposerMenuOpen] = useState(false);
+  const [emojiPickerOpen, setEmojiPickerOpen] = useState(false);
+  const [chatMenuOpen, setChatMenuOpen] = useState(false);
+  const [teamGroupOpen, setTeamGroupOpen] = useState(false);
+  const [teamGroupMessages, setTeamGroupMessages] = useState<{id:string;sender_id:string;body:string;created_at:string}[]>([]);
+  const [teamGroupDraft, setTeamGroupDraft] = useState("");
+  const [teamGroupSending, setTeamGroupSending] = useState(false);
 
   const [loading, setLoading] = useState(true);
   const [sending, setSending] = useState(false);
@@ -323,6 +331,53 @@ function InboxContent() {
       setSalesPanelKey(panel);
       setSalesOpen(true);
     }
+  }
+
+  async function addStoreLocationToDraft() {
+    if (!selected || !membership) return;
+    setComposerMenuOpen(false); setError("");
+    const { data, error: branchError } = await supabase.from("company_branches").select("name,address").eq("company_id", membership.companyId).eq("id", selected.branch_id).maybeSingle();
+    if (branchError) { setError(getArabicErrorMessage(branchError)); return; }
+    const address = data?.address?.trim();
+    if (!address) { setError("عنوان المتجر غير مسجل لهذا الفرع. أضف عنوان الفرع من إعدادات الفروع أولاً."); return; }
+    const mapUrl = "https://www.google.com/maps/search/?api=1&query=" + encodeURIComponent(address);
+    setDraft((current) => (current.trim() ? current.trim() + "\n\n" : "") + "📍 موقع المتجر - " + (data?.name || "الفرع") + "\n" + mapUrl);
+    setNotice("أُضيف رابط موقع الفرع إلى مربع الرسالة. راجعه قبل الإرسال.");
+  }
+
+  function addCurrentLocationToDraft() {
+    setComposerMenuOpen(false);
+    if (!navigator.geolocation) { setError("تحديد الموقع غير مدعوم في هذا الجهاز."); return; }
+    navigator.geolocation.getCurrentPosition((position) => {
+      const url = "https://www.google.com/maps?q=" + position.coords.latitude + "," + position.coords.longitude;
+      setDraft((current) => (current.trim() ? current.trim() + "\n\n" : "") + "📍 موقعي الحالي: " + url);
+      setNotice("أُضيف موقع جهازك إلى الرسالة. راجعه قبل الإرسال.");
+    }, () => setError("تعذر تحديد موقعك. اسمح للمتصفح بالوصول للموقع وحاول مجدداً."), { enableHighAccuracy: true, timeout: 12000 });
+  }
+
+  const loadTeamGroupMessages = useCallback(async () => {
+    if (!membership) return;
+    const { data, error: groupError } = await supabase.from("company_group_messages").select("id,sender_id,body,created_at").eq("company_id", membership.companyId).order("created_at", { ascending: true }).limit(200);
+    if (groupError) setError(getArabicErrorMessage(groupError));
+    else setTeamGroupMessages((data ?? []) as {id:string;sender_id:string;body:string;created_at:string}[]);
+  }, [membership]);
+
+  useEffect(() => { if (teamGroupOpen) void loadTeamGroupMessages(); }, [teamGroupOpen, loadTeamGroupMessages]);
+  useEffect(() => {
+    if (!teamGroupOpen || !membership) return;
+    const channel = supabase.channel("company-group-" + membership.companyId)
+      .on("postgres_changes", { event: "*", schema: "public", table: "company_group_messages", filter: "company_id=eq." + membership.companyId }, () => { void loadTeamGroupMessages(); })
+      .subscribe();
+    return () => { void supabase.removeChannel(channel); };
+  }, [teamGroupOpen, membership, loadTeamGroupMessages]);
+
+  async function sendTeamGroupMessage() {
+    if (!membership || !user || !teamGroupDraft.trim() || teamGroupSending) return;
+    setTeamGroupSending(true);
+    const { error: groupError } = await supabase.from("company_group_messages").insert({ company_id: membership.companyId, sender_id: user.id, body: teamGroupDraft.trim() });
+    if (groupError) setError(getArabicErrorMessage(groupError));
+    else { setTeamGroupDraft(""); await loadTeamGroupMessages(); }
+    setTeamGroupSending(false);
   }
 
   function toggleQuickDraft(message: string) {
@@ -635,7 +690,7 @@ function InboxContent() {
     <Page>
       <section dir="rtl" className="flex h-[100dvh] min-h-0 min-w-0 flex-col overflow-hidden bg-[#0b141a] text-[#e9edef] sm:rounded-2xl sm:border sm:border-[#26343b]">
         <header className="flex min-h-[calc(52px+env(safe-area-inset-top))] shrink-0 items-center justify-between border-b border-white/10 bg-[#0b141a] px-4 pt-[env(safe-area-inset-top)]">
-          <div className="flex items-center gap-3"><span className="text-2xl text-[#e9edef]">›</span><h1 className="text-[19px] font-extrabold tracking-tight text-[#20c875]">المحادثات</h1></div>
+          <div className="flex items-center gap-3"><span className="text-2xl text-[#e9edef]">›</span><h1 className="text-[19px] font-extrabold tracking-tight text-[#20c875]">المحادثات</h1><button type="button" onClick={() => setTeamGroupOpen(true)} className="inbox-plain-control rounded-full bg-[#202d34] px-3 py-1.5 text-[11px] font-bold text-white">مجموعة الفريق</button></div>
           <button onClick={() => void loadConversations()} className="grid size-9 place-items-center rounded-full text-[#d7e0e4] hover:bg-white/10" aria-label="تحديث المحادثات"><RefreshCw className="size-5"/></button>
         </header>
         <div className="shrink-0 space-y-2 px-3 pb-2 pt-2">
@@ -666,15 +721,13 @@ function InboxContent() {
         <button type="button" onClick={()=>setNotice("إنشاء محادثة جديدة غير متاح في وضع الاختبار الحالي. ستظهر المحادثات عند وصولها عبر القنوات الرسمية بعد ربطها.")} aria-label="محادثة جديدة" className="fixed bottom-[calc(env(safe-area-inset-bottom)+1rem)] left-[calc(env(safe-area-inset-left)+1rem)] z-30 grid size-12 place-items-center rounded-2xl bg-[#20c875] text-[#071b16] shadow-xl hover:bg-[#18b969]"><span className="relative grid size-8 place-items-center rounded-lg bg-[#06251b] text-[#20c875]"><Plus className="size-5"/><span className="absolute -bottom-1 -right-1 text-sm">●</span></span></button>
       </div>
       </section>
+      {teamGroupOpen && typeof document !== "undefined" ? createPortal(<div dir="rtl" className="fixed inset-0 z-[2147483647] flex flex-col bg-[#0b141a] text-[#e9edef]" style={{paddingTop:"env(safe-area-inset-top)",paddingBottom:"env(safe-area-inset-bottom)"}}><header className="flex min-h-[68px] items-center gap-3 border-b border-white/10 bg-[#111b21] px-4"><button type="button" onClick={() => setTeamGroupOpen(false)} aria-label="رجوع" className="grid size-10 place-items-center rounded-full hover:bg-white/10"><ArrowRight className="size-5"/></button><div className="min-w-0 flex-1"><p className="font-bold">مجموعة فريق العمل</p><p className="text-[11px] text-[#aebac1]">مجموعة داخلية لموظفي الشركة</p></div></header><div className="min-h-0 flex-1 space-y-3 overflow-y-auto px-3 py-4">{teamGroupMessages.length ? teamGroupMessages.map((message) => <div key={message.id} className={"flex "+(message.sender_id===user?.id?"justify-end":"justify-start")}><div className={"max-w-[85%] rounded-2xl px-3 py-2 text-sm leading-6 "+(message.sender_id===user?.id?"bg-[#075e45] text-white":"bg-[#202c33] text-[#e9edef]")}><p>{message.body}</p><p className="mt-1 text-[9px] text-white/55">{message.sender_id===user?.id?"أنت":"عضو بالفريق"} · {new Date(message.created_at).toLocaleTimeString("ar-IQ",{hour:"2-digit",minute:"2-digit"})}</p></div></div>) : <p className="mt-10 text-center text-xs text-[#aebac1]">ماكو رسائل بعد. ابدأ محادثة الفريق.</p>}</div><form onSubmit={(event)=>{event.preventDefault();void sendTeamGroupMessage();}} className="flex shrink-0 items-center gap-2 border-t border-white/10 bg-[#111b21] p-3"><input value={teamGroupDraft} onChange={(event)=>setTeamGroupDraft(event.target.value)} placeholder="اكتب رسالة للفريق..." className="min-w-0 flex-1 rounded-full bg-[#202c33] px-4 py-3 text-sm text-white outline-none"/><button type="submit" disabled={!teamGroupDraft.trim()||teamGroupSending} className="grid size-11 shrink-0 place-items-center rounded-full bg-[#00c875] text-[#071b16] disabled:opacity-40"><Send className="size-5"/></button></form></div>,document.body) : null}
       {selectedDemo && typeof document !== "undefined" ? createPortal(<div dir="rtl" className="fixed inset-0 z-[2147483647] flex h-auto min-h-0 w-auto flex-col overflow-hidden bg-[#0b141a] text-[#e9edef]" style={{position:"fixed",top:0,right:0,bottom:0,left:0,width:"auto",height:"auto",boxSizing:"border-box",paddingTop:"env(safe-area-inset-top)",paddingBottom:"env(safe-area-inset-bottom)",isolation:"isolate"}}><header className="flex min-h-[76px] shrink-0 items-center gap-3 border-b border-white/10 bg-[#111b21] px-3"><button onClick={()=>setDemoSelectedId(null)} aria-label="رجوع" className="grid size-10 place-items-center rounded-full hover:bg-white/10"><ArrowRight className="size-5"/></button><div className="grid size-10 shrink-0 place-items-center rounded-full bg-[#263b43] text-lg font-bold">{selectedDemo.customer.slice(0,1)}</div><div className="min-w-0 flex-1"><p className="truncate font-bold">{selectedDemo.customer}</p><p className="text-xs text-[#aebac1]">{platformLabels[selectedDemo.platform]} · {selectedDemo.company}</p></div><span className="rounded-full bg-[#183b32] px-2 py-1 text-[10px] text-[#69d9a8]">تجريبي</span></header><div className="flex-1 space-y-3 overflow-y-auto bg-[#0b141a] px-3 py-5">{selectedDemo.messages.map((m,i)=><div key={selectedDemo.id+"-"+i} className={"flex "+(m.from==="customer"?"justify-start":"justify-end")}><div className={"max-w-[86%] rounded-2xl px-3 py-2.5 text-sm leading-7 shadow "+(m.from==="customer"?"rounded-tr-sm bg-[#202c33] text-[#e9edef]":"rounded-tl-sm bg-[#005c4b] text-white")}><p>{m.text}</p><p className="mt-1 text-[9px] text-white/55">{m.from==="customer"?"الزبون":m.from==="system"?"النظام":m.from==="ai"?"المساعد الذكي":"الموظف"} · رسالة اختبار</p></div></div>)}</div><div className="shrink-0 border-t border-white/10 bg-[#111b21] px-3 py-3"><div className="rounded-xl border border-[#39464d] bg-[#202c33] px-3 py-3 text-center text-xs leading-6 text-[#b7c5cc]">هذه محادثة تجريبية للعرض فقط. لن تُرسل رسائل ولن تُحفظ أي تغييرات.</div></div></div>, document.body) : null}{selected && typeof document !== "undefined" ? createPortal(<div dir="rtl" className="inbox-chat-plain-buttons fixed inset-x-0 z-[2147483647] flex h-auto min-h-0 w-auto flex-col overflow-hidden overscroll-none bg-[#0b141a] text-[#e9edef]" style={{ position: "fixed", top: chatViewport.top, left: 0, right: 0, bottom: chatViewport.height ? Math.max(0, window.innerHeight - chatViewport.top - chatViewport.height) + "px" : 0, width: "auto", height: "auto", boxSizing: "border-box", minHeight: 0, maxHeight: "none", paddingTop: "env(safe-area-inset-top)", paddingBottom: "env(safe-area-inset-bottom)", backgroundColor: "#0b141a", isolation: "isolate", zIndex: 2147483647 }}>
           {selected ? <>
             <div className="relative z-10 flex min-h-[82px] shrink-0 items-center gap-2 border-b border-[#262626] bg-[#111111] px-3 py-2 text-white shadow-lg sm:px-4">
               <button aria-label="رجوع إلى صندوق الرسائل" onClick={() => setSelectedId(null)} className="grid size-9 shrink-0 place-items-center rounded-full text-white hover:bg-white/10"><ArrowRight className="size-6"/></button>
               <div className="grid size-10 shrink-0 place-items-center rounded-full bg-[#263b43] text-sm font-bold text-white">{selected.customer_name.slice(0,1)}</div>
-              <div className="min-w-0 flex-1">
-                <p className="truncate text-[15px] font-bold text-white">{selected.customer_name}</p>
-                <p className="text-[10px] text-[#aebac1]">{platformLabels[selected.platform]}</p>
-              </div>
+              <div className="min-w-0 flex-1"><p className="truncate text-[15px] font-bold text-white">{selected.customer_name}</p><p className="text-[10px] text-[#aebac1]">{platformLabels[selected.platform]}</p></div><div className="relative shrink-0"><button type="button" aria-label="خيارات المحادثة" onClick={() => setChatMenuOpen((open) => !open)} className="inbox-plain-control grid size-9 place-items-center rounded-full text-white hover:bg-white/10"><ChevronDown className="size-5"/></button>{chatMenuOpen && <div className="absolute left-0 top-10 z-50 min-w-44 rounded-xl border border-[#39464d] bg-[#17232a] p-1 shadow-xl"><button type="button" onClick={() => { setChatMenuOpen(false); void loadMessages(selected.id); }} className="block w-full rounded-lg px-3 py-2 text-right text-xs text-white hover:bg-white/10">تحديث المحادثة</button><button type="button" onClick={() => { setChatMenuOpen(false); setTeamGroupOpen(true); }} className="block w-full rounded-lg px-3 py-2 text-right text-xs text-white hover:bg-white/10">مجموعة فريق العمل</button><button type="button" onClick={() => { setChatMenuOpen(false); void navigator.clipboard.writeText(selected.id).then(() => setNotice("تم نسخ رقم المحادثة.")); }} className="block w-full rounded-lg px-3 py-2 text-right text-xs text-white hover:bg-white/10">نسخ رقم المحادثة</button></div>}</div>
               {selected.assigned_to === user?.id ? <span className="shrink-0 rounded-full bg-[#0b8055] px-2 py-1 text-[10px] font-bold text-white">مستلم</span> : role === "agent" || (canManage && selected.status !== "closed" && !selected.assigned_to) ? <button onClick={() => void takeConversation()} className="shrink-0 rounded-full bg-[#0b8055] px-2.5 py-2 text-[10px] font-bold text-white">استلام</button> : null}
             </div>
             {isRestaurant && quotes.length > 0 && <div className="border-b bg-card p-3"><div className="mb-2 flex items-center justify-between"><p className="text-xs font-bold">عروض الطلبات</p><button type="button" onClick={() => selected && void loadQuotes(selected.id)} className="text-[11px] text-primary">تحديث الحالة</button></div><div className="space-y-2">{quotes.map((quote) => <div key={quote.id} className="flex flex-wrap items-center justify-between gap-2 rounded-xl border p-2.5"><div><p className="text-xs font-semibold">{Number(quote.total_amount).toLocaleString("en-US")} {quote.currency_code}</p><p className="mt-1 text-[10px] text-muted-foreground">{quote.status === "pending_customer" ? "بانتظار تأكيد الزبون" : quote.status === "confirmed" ? "الزبون أكد الطلب" : quote.status === "sent_to_kitchen" ? "أُرسل للمطبخ" : quote.status === "expired" ? "انتهت الصلاحية" : "ملغي"}</p></div>{quote.status === "confirmed" && <button type="button" disabled={dispatchingQuote === quote.id} onClick={() => void dispatchQuote(quote)} className="rounded-lg bg-primary px-3 py-2 text-xs font-bold text-primary-foreground disabled:opacity-50">{dispatchingQuote === quote.id ? "جارٍ الإرسال..." : "إرسال للمطبخ"}</button>}{quote.status === "pending_customer" && <Pill tone="warning">بانتظار الزبون</Pill>}{["pending_customer", "confirmed"].includes(quote.status) && <button type="button" disabled={cancelingQuote === quote.id} onClick={() => void cancelQuote(quote)} className="rounded-lg border border-destructive/30 px-3 py-2 text-xs font-semibold text-destructive disabled:opacity-50">{cancelingQuote === quote.id ? "جارٍ الإلغاء..." : "إلغاء العرض"}</button>}{quote.status === "sent_to_kitchen" && <Pill tone="success">قيد التحضير</Pill>}</div>)}</div></div>}
@@ -753,14 +806,14 @@ function InboxContent() {
               </div>}
             </div>}
             <form onSubmit={(e) => { e.preventDefault(); void sendMessage(); }} className="z-20 shrink-0 border-t border-[#242424] bg-[#111111] px-2.5 pt-2.5 pb-2 shadow-[0_-8px_28px_rgba(0,0,0,.22)] sm:px-3 sm:pt-3">
-              <input ref={fileInputRef} type="file" accept="image/*,video/mp4,video/quicktime,video/webm,audio/*,.pdf,.doc,.docx,.xls,.xlsx,.txt,.zip" className="hidden" onChange={(event) => { const file = event.target.files?.[0]; if (file) void uploadAttachment(file); event.target.value = ""; }}/>
+              <input ref={fileInputRef} type="file" accept="image/*,video/mp4,video/quicktime,video/webm,audio/*,.pdf,.doc,.docx,.xls,.xlsx,.txt,.zip" className="hidden" onChange={(event) => { const file = event.target.files?.[0]; if (file) void uploadAttachment(file); event.target.value = ""; }}/><input ref={cameraInputRef} type="file" accept="image/*" capture="environment" className="hidden" onChange={(event) => { const file = event.target.files?.[0]; if (file) void uploadAttachment(file); event.target.value = ""; }}/>
               <div className="flex items-center gap-2">
-                <button type="button" disabled={uploadingAttachment || recording} onClick={() => fileInputRef.current?.click()} aria-label="إرفاق ملف أو صورة" className="inbox-plain-control grid size-10 shrink-0 place-items-center rounded-full text-white transition-colors hover:bg-white/10 disabled:opacity-40"><Plus className="size-7 stroke-[1.8]"/></button>
+                <div className="relative shrink-0"><button type="button" disabled={uploadingAttachment || recording} onClick={() => setComposerMenuOpen((open) => !open)} aria-label="إضافة مرفق" className="inbox-plain-control grid size-10 place-items-center rounded-full text-white transition-colors hover:bg-white/10 disabled:opacity-40"><Plus className="size-7 stroke-[1.8]"/></button>{composerMenuOpen && <div className="absolute bottom-12 right-0 z-50 grid min-w-48 gap-1 rounded-2xl border border-[#39464d] bg-[#17232a] p-2 shadow-2xl"><button type="button" onClick={() => { setComposerMenuOpen(false); fileInputRef.current?.click(); }} className="flex items-center gap-2 rounded-lg px-3 py-2 text-right text-xs text-white hover:bg-white/10"><ImagePlus className="size-4"/>صور وفيديو وملفات</button><button type="button" onClick={() => { setComposerMenuOpen(false); cameraInputRef.current?.click(); }} className="flex items-center gap-2 rounded-lg px-3 py-2 text-right text-xs text-white hover:bg-white/10"><Camera className="size-4"/>فتح الكاميرا</button><button type="button" onClick={() => void addStoreLocationToDraft()} className="flex items-center gap-2 rounded-lg px-3 py-2 text-right text-xs text-white hover:bg-white/10"><MapPin className="size-4"/>موقع المتجر</button><button type="button" onClick={addCurrentLocationToDraft} className="flex items-center gap-2 rounded-lg px-3 py-2 text-right text-xs text-white hover:bg-white/10"><MapPin className="size-4"/>موقعي الحالي</button><button type="button" onClick={() => { setComposerMenuOpen(false); setTeamGroupOpen(true); }} className="flex items-center gap-2 rounded-lg px-3 py-2 text-right text-xs text-white hover:bg-white/10"><UserRound className="size-4"/>مجموعة فريق العمل</button></div>}</div>
                 <div className="flex min-h-[50px] min-w-0 flex-1 items-center rounded-full border border-[#414141] bg-[#242424] px-3 shadow-inner">
-                  <Smile className="me-2 size-6 shrink-0 text-[#d0d0d0]"/><textarea value={draft} onChange={(e) => setDraft(e.target.value)} onKeyDown={(e) => { if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); void sendMessage(); } }} rows={1} placeholder="اكتب رسالة..." className="max-h-28 min-h-8 min-w-0 flex-1 resize-none bg-transparent py-2 text-base leading-6 text-[#f5f7f8] caret-[#00c875] outline-none placeholder:text-[#aebac1]" style={{ fontSize: "16px", WebkitTextFillColor: "#f5f7f8" }}/><Paperclip className="ms-1 size-5 shrink-0 rotate-[-35deg] text-[#d0d0d0]"/>
+                  <div className="relative"><button type="button" aria-label="فتح الإيموجي" onClick={() => setEmojiPickerOpen((open) => !open)} className="inbox-plain-control me-2 grid size-8 shrink-0 place-items-center rounded-full text-[#d0d0d0]"><Smile className="size-6"/></button>{emojiPickerOpen && <div className="absolute bottom-10 right-0 z-50 grid w-56 grid-cols-6 gap-1 rounded-xl border border-[#39464d] bg-[#17232a] p-2 shadow-xl">{["😀","😂","🥰","😍","😊","😉","❤️","👍","🙏","🔥","🎉","😢","😎","🤝","👏","💚","📍","✅"].map((emoji) => <button key={emoji} type="button" onClick={() => { setDraft((current) => current + emoji); setEmojiPickerOpen(false); }} className="inbox-plain-control grid size-8 place-items-center rounded-lg text-lg hover:bg-white/10">{emoji}</button>)}</div>}</div><textarea value={draft} onChange={(e) => setDraft(e.target.value)} onKeyDown={(e) => { if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); void sendMessage(); } }} rows={1} placeholder="اكتب رسالة..." className="max-h-28 min-h-8 min-w-0 flex-1 resize-none bg-transparent py-2 text-base leading-6 text-[#f5f7f8] caret-[#00c875] outline-none placeholder:text-[#aebac1]" style={{ fontSize: "16px", WebkitTextFillColor: "#f5f7f8" }}/><Paperclip className="ms-1 size-5 shrink-0 rotate-[-35deg] text-[#d0d0d0]"/>
                   {uploadingAttachment && <LoaderCircle className="size-4 animate-spin text-[#aebac1]"/>}
                 </div>
-                <button type="button" disabled={uploadingAttachment || recording} onClick={() => fileInputRef.current?.click()} aria-label="إضافة صورة من الكاميرا أو الصور" className="inbox-plain-control grid size-10 shrink-0 place-items-center rounded-full text-white hover:bg-white/10 disabled:opacity-40"><Camera className="size-6"/></button>
+                <button type="button" disabled={uploadingAttachment || recording} onClick={() => cameraInputRef.current?.click()} aria-label="فتح الكاميرا" className="inbox-plain-control grid size-10 shrink-0 place-items-center rounded-full text-white hover:bg-white/10 disabled:opacity-40"><Camera className="size-6"/></button>
                 <button type="button" disabled={uploadingAttachment} onClick={() => draft.trim() ? void sendMessage() : void toggleVoiceRecording()} aria-label={recording ? "إيقاف التسجيل الصوتي" : draft.trim() ? "إرسال الرسالة" : "بدء تسجيل صوتي"} className={"inbox-plain-control grid size-12 shrink-0 place-items-center rounded-full text-[#071b16] shadow-md transition-transform active:scale-95 disabled:opacity-40 " + (recording ? "bg-red-500 text-white" : "bg-[#00c875]")}>{recording ? <Square className="size-4"/> : draft.trim() ? <Send className="size-5"/> : <Mic className="size-6"/>}</button>
               </div>
               {recording && <p className="mt-1 text-center text-xs font-semibold text-red-400">جارٍ تسجيل الصوت...</p>}
@@ -769,10 +822,10 @@ function InboxContent() {
             <div className="z-20 shrink-0 border-t border-[#242424] bg-[#111111] px-2 py-2">
               <div className="flex gap-2 overflow-x-auto overscroll-x-contain pb-0.5">
                 <button type="button" onClick={() => toggleQuickDraft("مرحباً بك 👋 فريق الدعم الفني حاضر لمساعدتك. اكتب لنا المشكلة أو الاستفسار بالتفصيل.")} className="inbox-plain-control flex min-w-[82px] shrink-0 flex-col items-center gap-1 rounded-[18px] bg-[#202124] px-2 py-2.5 text-[11px] font-semibold text-white"><Headset className="size-7 text-violet-400"/>الدعم الفني</button>
-                <button type="button" onClick={() => toggleQuickDraft("مرحباً، هذه معلومات التوصيل. يرجى تزويدنا بالعنوان ورقم الهاتف لتأكيد التوصيل.")} className="flex min-w-[82px] shrink-0 flex-col items-center gap-1 rounded-[18px] bg-[#202124] px-2 py-2.5 text-[11px] font-semibold text-white"><Truck className="size-7 text-emerald-400"/>معلومات التوصيل</button>
-                <button type="button" onClick={() => { toggleSalesPanel("invoice"); setSalesSearch(""); }} disabled={!canCreateSalesOrder} className="flex min-w-[82px] shrink-0 flex-col items-center gap-1 rounded-[18px] bg-[#202124] px-2 py-2.5 text-[11px] font-semibold text-white disabled:opacity-40"><ReceiptText className="size-7 text-purple-400"/>فاتورة الطلب</button>
-                <button type="button" onClick={() => { toggleSalesPanel("sizes"); setSalesSearch(""); }} disabled={!canCreateSalesOrder} className="flex min-w-[82px] shrink-0 flex-col items-center gap-1 rounded-[18px] bg-[#202124] px-2 py-2.5 text-[11px] font-semibold text-white disabled:opacity-40"><Ruler className="size-7 text-sky-400"/>المقاسات</button>
-                <button type="button" onClick={() => { toggleSalesPanel("products"); setSalesSearch(""); }} disabled={!canCreateSalesOrder} className="flex min-w-[82px] shrink-0 flex-col items-center gap-1 rounded-[18px] bg-[#202124] px-2 py-2.5 text-[11px] font-semibold text-white disabled:opacity-40"><ShoppingBag className="size-7 text-amber-400"/>المنتجات</button>
+                <button type="button" onClick={() => toggleQuickDraft("مرحباً، هذه معلومات التوصيل. يرجى تزويدنا بالعنوان ورقم الهاتف لتأكيد التوصيل.")} className="inbox-plain-control flex min-w-[82px] shrink-0 flex-col items-center gap-1 rounded-[18px] bg-[#202124] px-2 py-2.5 text-[11px] font-semibold text-white"><Truck className="size-7 text-emerald-400"/>معلومات التوصيل</button>
+                <button type="button" onClick={() => { toggleSalesPanel("invoice"); setSalesSearch(""); }} disabled={!canCreateSalesOrder} className="inbox-plain-control flex min-w-[82px] shrink-0 flex-col items-center gap-1 rounded-[18px] bg-[#202124] px-2 py-2.5 text-[11px] font-semibold text-white disabled:opacity-40"><ReceiptText className="size-7 text-purple-400"/>فاتورة الطلب</button>
+                <button type="button" onClick={() => { toggleSalesPanel("sizes"); setSalesSearch(""); }} disabled={!canCreateSalesOrder} className="inbox-plain-control flex min-w-[82px] shrink-0 flex-col items-center gap-1 rounded-[18px] bg-[#202124] px-2 py-2.5 text-[11px] font-semibold text-white disabled:opacity-40"><Ruler className="size-7 text-sky-400"/>المقاسات</button>
+                <button type="button" onClick={() => { toggleSalesPanel("products"); setSalesSearch(""); }} disabled={!canCreateSalesOrder} className="inbox-plain-control flex min-w-[82px] shrink-0 flex-col items-center gap-1 rounded-[18px] bg-[#202124] px-2 py-2.5 text-[11px] font-semibold text-white disabled:opacity-40"><ShoppingBag className="size-7 text-amber-400"/>المنتجات</button><button type="button" onClick={() => void addStoreLocationToDraft()} className="inbox-plain-control flex min-w-[82px] shrink-0 flex-col items-center gap-1 rounded-[18px] bg-[#202124] px-2 py-2.5 text-[11px] font-semibold text-white"><MapPin className="size-7 text-rose-400"/>موقع المتجر</button>
               </div>
             </div>
           </> : null}
