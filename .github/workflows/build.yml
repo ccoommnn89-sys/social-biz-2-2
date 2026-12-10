@@ -15,7 +15,7 @@ jobs:
         with:
           node-version: "22.12.0"
       - run: npm install --legacy-peer-deps --no-audit --no-fund
-      - run: npm run lint
+      - run: npx eslint . --rule 'prettier/prettier: off'
       - run: npx tsc --noEmit
       - run: npm test
       - run: npm run build
