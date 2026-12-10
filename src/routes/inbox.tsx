@@ -2,7 +2,7 @@ import { createFileRoute } from "@tanstack/react-router";
 import { createPortal } from "react-dom";
 import { getArabicErrorMessage } from "@/lib/error-messages";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { ArrowRight, RefreshCw, Send, UserRound, Utensils, Plus, Minus, Search, ShoppingBasket, X, Paperclip, Mic, Square, FileText, LoaderCircle, Camera, ShoppingBag, ReceiptText, Ruler, Truck, Headset, ClipboardList, Phone, Video, MoreVertical, CheckCheck, Smile, Crown, ShoppingCart } from "lucide-react";
+import { ArrowRight, RefreshCw, Send, UserRound, Utensils, Plus, Minus, Search, ShoppingBasket, X, Paperclip, Mic, Square, FileText, LoaderCircle, Camera, ShoppingBag, ReceiptText, Ruler, Truck, Headset, ClipboardList, Phone, Video, MoreVertical, CheckCheck, Smile, Crown, ShoppingCart, ChevronDown, MapPin, ImagePlus } from "lucide-react";
 import { Card, Page, PageHeader, PlatformBadge, Pill } from "@/components/app/ui";
 import { platformLabels, conversations as demoConversations, type Platform } from "@/lib/demo-data";
 import { useAuth } from "@/lib/auth";
@@ -69,6 +69,7 @@ function InboxContent() {
   const messagesEndRef = useRef<HTMLDivElement | null>(null);
   const messagesScrollRef = useRef<HTMLDivElement | null>(null);
   const fileInputRef = useRef<HTMLInputElement | null>(null);
+  const cameraInputRef = useRef<HTMLInputElement | null>(null);
   const recorderRef = useRef<MediaRecorder | null>(null);
   const recordingStreamRef = useRef<MediaStream | null>(null);
   const audioChunksRef = useRef<Blob[]>([]);
@@ -76,6 +77,13 @@ function InboxContent() {
   const [recording, setRecording] = useState(false);
   const [draft, setDraft] = useState("");
   const [chatViewport, setChatViewport] = useState({ height: 0, top: 0 });
+  const [composerMenuOpen, setComposerMenuOpen] = useState(false);
+  const [emojiPickerOpen, setEmojiPickerOpen] = useState(false);
+  const [chatMenuOpen, setChatMenuOpen] = useState(false);
+  const [teamGroupOpen, setTeamGroupOpen] = useState(false);
+  const [teamGroupMessages, setTeamGroupMessages] = useState<{id:string;sender_id:string;body:string;created_at:string}[]>([]);
+  const [teamGroupDraft, setTeamGroupDraft] = useState("");
+  const [teamGroupSending, setTeamGroupSending] = useState(false);
 
   const [loading, setLoading] = useState(true);
   const [sending, setSending] = useState(false);
@@ -139,6 +147,7 @@ function InboxContent() {
   }, []);
 
   useEffect(() => { void loadConversations(); }, [loadConversations]);
+  useEffect(() => { if (teamGroupOpen) void loadTeamGroupMessages(); }, [teamGroupOpen, membership]);
   useEffect(() => {
     if (!membership || role !== "manager") { setBranches([]); setBranchFilter("all"); return; }
     let active = true;
@@ -323,6 +332,44 @@ function InboxContent() {
       setSalesPanelKey(panel);
       setSalesOpen(true);
     }
+  }
+
+  async function addStoreLocationToDraft() {
+    if (!selected || !membership) return;
+    setComposerMenuOpen(false); setError("");
+    const { data, error: branchError } = await supabase.from("company_branches").select("name,address").eq("company_id", membership.companyId).eq("id", selected.branch_id).maybeSingle();
+    if (branchError) { setError(getArabicErrorMessage(branchError)); return; }
+    const address = data?.address?.trim();
+    if (!address) { setError("عنوان المتجر غير مسجل لهذا الفرع. أضف عنوان الفرع من إعدادات الفروع أولاً."); return; }
+    const mapUrl = "https://www.google.com/maps/search/?api=1&query=" + encodeURIComponent(address);
+    setDraft((current) => (current.trim() ? current.trim() + "\n\n" : "") + "📍 موقع المتجر - " + (data?.name || "الفرع") + "\n" + mapUrl);
+    setNotice("أُضيف رابط موقع الفرع إلى مربع الرسالة. راجعه قبل الإرسال.");
+  }
+
+  function addCurrentLocationToDraft() {
+    setComposerMenuOpen(false);
+    if (!navigator.geolocation) { setError("تحديد الموقع غير مدعوم في هذا الجهاز."); return; }
+    navigator.geolocation.getCurrentPosition((position) => {
+      const url = "https://www.google.com/maps?q=" + position.coords.latitude + "," + position.coords.longitude;
+      setDraft((current) => (current.trim() ? current.trim() + "\n\n" : "") + "📍 موقعي الحالي: " + url);
+      setNotice("أُضيف موقع جهازك إلى الرسالة. راجعه قبل الإرسال.");
+    }, () => setError("تعذر تحديد موقعك. اسمح للمتصفح بالوصول للموقع وحاول مجدداً."), { enableHighAccuracy: true, timeout: 12000 });
+  }
+
+  async function loadTeamGroupMessages() {
+    if (!membership) return;
+    const { data, error: groupError } = await supabase.from("company_group_messages").select("id,sender_id,body,created_at").eq("company_id", membership.companyId).order("created_at", { ascending: true }).limit(200);
+    if (groupError) setError(getArabicErrorMessage(groupError));
+    else setTeamGroupMessages((data ?? []) as {id:string;sender_id:string;body:string;created_at:string}[]);
+  }
+
+  async function sendTeamGroupMessage() {
+    if (!membership || !user || !teamGroupDraft.trim() || teamGroupSending) return;
+    setTeamGroupSending(true);
+    const { error: groupError } = await supabase.from("company_group_messages").insert({ company_id: membership.companyId, sender_id: user.id, body: teamGroupDraft.trim() });
+    if (groupError) setError(getArabicErrorMessage(groupError));
+    else { setTeamGroupDraft(""); await loadTeamGroupMessages(); }
+    setTeamGroupSending(false);
   }
 
   function toggleQuickDraft(message: string) {
