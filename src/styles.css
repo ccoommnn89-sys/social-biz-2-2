@@ -166,6 +166,19 @@
   }
 }
 
+/* Inbox list controls: preserve their existing fills and layout without green frames. */
+@layer utilities {
+  .inbox-plain-control,
+  .inbox-plain-control:hover,
+  .inbox-plain-control:focus,
+  .inbox-plain-control:focus-visible,
+  .inbox-plain-control:active {
+    border: 0 !important;
+    box-shadow: none !important;
+    outline: none !important;
+  }
+}
+
 @utility bg-hero { background-image: var(--gradient-primary); box-shadow: var(--shadow-hero); }
 @utility shadow-card { box-shadow: var(--shadow-card); }
 
