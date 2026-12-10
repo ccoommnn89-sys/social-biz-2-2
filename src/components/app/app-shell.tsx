@@ -2,7 +2,7 @@ import { Link, useRouterState } from "@tanstack/react-router";
 import { useEffect, useState, type ReactNode } from "react";
 import {
   LayoutDashboard, Inbox, Bot, CalendarClock, ShieldCheck, MessageSquareWarning, Building2, Users, UserPlus, ShoppingCart, ClipboardList, Printer, Bell, FileText, MapPinCheck, MessageCircle, Activity, GitBranch,
-  BookOpen, BarChart3, Settings, Plug, CreditCard, Menu, X, Home, Ticket, Package, PackageCheck, FolderSync, UserRound, WalletCards, ArrowRight, Banknote,
+  BookOpen, BarChart3, Settings, Plug, Menu, X, Home, Ticket, Package, PackageCheck, FolderSync, UserRound, WalletCards, ArrowRight, Banknote,
 } from "lucide-react";
 import { roleLabels, useRole } from "@/lib/role";
 import { useAuth } from "@/lib/auth";
@@ -21,7 +21,6 @@ type NavEntry = NavItem;
     "/attendance": "text-orange-600 dark:text-orange-400",
     "/notifications": "text-rose-600 dark:text-rose-400",
     "/tickets": "text-red-600 dark:text-red-400",
-    "/subscription": "text-emerald-600 dark:text-emerald-400",
     "/team-management": "text-amber-700 dark:text-amber-400",
     "/team-chat": "text-cyan-600 dark:text-cyan-400",
     "/leave": "text-teal-600 dark:text-teal-400",
@@ -88,7 +87,6 @@ const groups: { label: string; items: NavEntry[] }[] = [
     { to: "/integrations", label: "الربط مع المنصات", icon: Plug, managerOnly: true, moduleKey: "social" },
     { to: "/file-integrations", label: "ربط الملفات", icon: FolderSync, managerOnly: true },
     { to: "/settings", label: "الإعدادات", icon: Settings },
-    { to: "/subscription", label: "اشتراك الشركة", icon: CreditCard },
     { to: "/platform-admin", label: "إدارة اشتراكات المنصة", icon: ShieldCheck, platformAdminOnly: true },
   ]},
 ];
@@ -159,7 +157,7 @@ function Sidebar({ onNavigate, logoUrl, mobile = false, isPlatformAdmin = false 
     professional_services: { "/business-tools":"إدارة الشركة والمشاريع", "/knowledge":"الخدمات والأسعار", "/orders":"العقود والفواتير" },
     other: { "/business-tools":"أدوات إدارة النشاط", "/knowledge":"المنتجات والخدمات", "/orders":"الطلبات والمبيعات" },
   };
-  const employeePaths: NavPath[] = ["/team-management", "/employee-account", "/", "/customers", "/sales", "/orders", "/daily-orders", "/order-tracking", "/invoices", "/inbox", "/handoff", "/shifts", "/leave", "/attendance", "/team-chat", "/tasks", "/notifications", "/tickets", "/subscription"];
+  const employeePaths: NavPath[] = ["/team-management", "/employee-account", "/", "/customers", "/sales", "/orders", "/daily-orders", "/order-tracking", "/invoices", "/inbox", "/handoff", "/shifts", "/leave", "/attendance", "/team-chat", "/tasks", "/notifications", "/tickets"];
   const canSeeItem = (item: NavItem) =>
     (!role ? Boolean(item.platformAdminOnly) : true) &&
     (!item.platformAdminOnly || isPlatformAdmin) &&
