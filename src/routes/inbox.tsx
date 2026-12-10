@@ -147,7 +147,6 @@ function InboxContent() {
   }, []);
 
   useEffect(() => { void loadConversations(); }, [loadConversations]);
-  useEffect(() => { if (teamGroupOpen) void loadTeamGroupMessages(); }, [teamGroupOpen, loadTeamGroupMessages]);
   useEffect(() => {
     if (!membership || role !== "manager") { setBranches([]); setBranchFilter("all"); return; }
     let active = true;
@@ -362,6 +361,8 @@ function InboxContent() {
     if (groupError) setError(getArabicErrorMessage(groupError));
     else setTeamGroupMessages((data ?? []) as {id:string;sender_id:string;body:string;created_at:string}[]);
   }, [membership]);
+
+  useEffect(() => { if (teamGroupOpen) void loadTeamGroupMessages(); }, [teamGroupOpen, loadTeamGroupMessages]);
 
   async function sendTeamGroupMessage() {
     if (!membership || !user || !teamGroupDraft.trim() || teamGroupSending) return;
