@@ -145,8 +145,8 @@ export function ShiftsPage() {
   async function save(event: React.FormEvent) {
     event.preventDefault();
     if (!membership || !selectedUser || !isManager) return;
-    if (!start || !end || start === end) {
-      setError("حدد وقت بداية ونهاية مختلفين للوردية.");
+    if (!start || !end || start >= end) {
+      setError("يجب أن يكون وقت نهاية الوردية بعد وقت بدايتها؛ الورديات العابرة لمنتصف الليل غير مدعومة حالياً.");
       return;
     }
 
