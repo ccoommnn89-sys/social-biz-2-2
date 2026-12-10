@@ -232,7 +232,7 @@ test("inbox list, conversation, composer and scrolling fit target widths and sho
   const conversationRow = page.locator("button").filter({ hasText: "اسم عميل طويل جداً" }).first();
   await expect(conversationRow).toBeVisible({ timeout: 30_000 });
   await conversationRow.click();
-  await expect(page.getByRole("button", { name: "رجوع إلى صندوق الرسائل" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "العودة إلى الصفحة الرئيسية" })).toBeVisible();
 
   const overlay = page.locator('body > div[dir="rtl"]').last();
   const composer = overlay.locator('textarea[placeholder="اكتب رسالة..."]').locator("xpath=ancestor::form[1]");
@@ -295,7 +295,7 @@ test("inbox list, conversation, composer and scrolling fit target widths and sho
   expect(keyboardComposerBox).not.toBeNull();
   expect(keyboardComposerBox!.y + keyboardComposerBox!.height).toBeLessThanOrEqual(422);
 
-  await overlay.getByRole("button", { name: "رجوع إلى صندوق الرسائل" }).click();
+  await overlay.getByRole("button", { name: "العودة إلى الصفحة الرئيسية" }).click();
   await expect(conversationRow).toBeVisible();
   await page.goBack();
   await expect(page.getByRole("heading", { name: /لوحة التحكم/ })).toBeVisible();
