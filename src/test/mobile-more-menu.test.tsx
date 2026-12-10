@@ -49,7 +49,7 @@ describe("MADARIK mobile More menu", () => {
     expect(scrollArea).not.toBeNull();
     expect(scrollArea).toHaveClass("overflow-y-auto", "overscroll-contain", "touch-pan-y", "[-webkit-overflow-scrolling:touch]");
     expect(scrollArea?.firstElementChild).toHaveClass("min-h-full", "overflow-visible");
-    expect(within(dialog).getByText("اشتراك الشركة")).toBeInTheDocument();
+    expect(within(dialog).queryByText("اشتراك الشركة")).not.toBeInTheDocument();
   });
 
   it("closes the menu after a navigation item is selected", () => {
@@ -57,7 +57,7 @@ describe("MADARIK mobile More menu", () => {
 
     fireEvent.click(screen.getByRole("button", { name: "المزيد وفتح القائمة" }));
     const dialog = screen.getByRole("dialog", { name: "قائمة المزيد" });
-    fireEvent.click(within(dialog).getByText("اشتراك الشركة"));
+    fireEvent.click(within(dialog).getByText("الإعدادات"));
 
     expect(screen.queryByRole("dialog", { name: "قائمة المزيد" })).not.toBeInTheDocument();
   });
