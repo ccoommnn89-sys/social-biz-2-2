@@ -152,12 +152,41 @@ async function expectNoHorizontalOverflow(page: Page) {
 
 test("splash and login remain centered and usable across target viewport sizes", async ({ page }) => {
   mkdirSync("test-results/screenshots", { recursive: true });
-  await page.setViewportSize({ width: 390, height: 844 });
-  await page.goto("/");
-  await expect(page.locator('img[src="/madarik-logo.svg"]').first()).toBeVisible();
-  await page.screenshot({ path: "test-results/screenshots/splash-390x844.png" });
-  await expect(page.getByRole("heading", { name: "تسجيل الدخول" })).toBeVisible();
 
+  for (let index = 0; index < widths.length; index += 1) {
+    const width = widths[index];
+    const height = heights[index];
+    await page.setViewportSize({ width, height });
+    await page.goto("/");
+    const logo = page.locator('img[src="/madarik-logo.svg"]').first();
+    await expect(logo).toBeVisible();
+    await expectNoHorizontalOverflow(page);
+
+    const splashContent = page.locator("main > div.relative").first();
+    const contentBox = await splashContent.boundingBox();
+    const logoBox = await logo.locator("xpath=..").boundingBox();
+    expect(contentBox, "splash content should have a rendered box").not.toBeNull();
+    expect(logoBox, "logo frame should have a rendered box").not.toBeNull();
+    expect(Math.abs(contentBox!.x + contentBox!.width / 2 - width / 2)).toBeLessThanOrEqual(1);
+    expect(Math.abs(contentBox!.y + contentBox!.height / 2 - height / 2)).toBeLessThanOrEqual(2);
+    expect(logoBox!.x).toBeGreaterThanOrEqual(-1);
+    expect(logoBox!.x + logoBox!.width).toBeLessThanOrEqual(width + 1);
+
+    const initialLogoBox = logoBox!;
+    await page.waitForTimeout(120);
+    const animatedLogoBox = await logo.locator("xpath=..").boundingBox();
+    expect(animatedLogoBox).not.toBeNull();
+    expect(Math.abs(animatedLogoBox!.x - initialLogoBox.x)).toBeLessThanOrEqual(0.5);
+    expect(Math.abs(animatedLogoBox!.y - initialLogoBox.y)).toBeLessThanOrEqual(0.5);
+    expect(Math.abs(animatedLogoBox!.width - initialLogoBox.width)).toBeLessThanOrEqual(0.5);
+    expect(Math.abs(animatedLogoBox!.height - initialLogoBox.height)).toBeLessThanOrEqual(0.5);
+
+    if ([320, 390, 768, 1440].includes(width)) {
+      await page.screenshot({ path: `test-results/screenshots/splash-${width}x${height}.png` });
+    }
+  }
+
+  await expect(page.getByRole("heading", { name: "تسجيل الدخول" })).toBeVisible();
   for (let index = 0; index < widths.length; index += 1) {
     const width = widths[index];
     const height = heights[index];
@@ -170,6 +199,8 @@ test("splash and login remain centered and usable across target viewport sizes",
     expect(box, "login panel should have a rendered box").not.toBeNull();
     expect(box!.x).toBeGreaterThanOrEqual(-1);
     expect(box!.x + box!.width).toBeLessThanOrEqual(width + 1);
+    expect(box!.y).toBeGreaterThanOrEqual(-1);
+    expect(box!.y + box!.height).toBeLessThanOrEqual(height + 1);
 
     if ([320, 390, 768, 1440].includes(width)) {
       await page.screenshot({ path: `test-results/screenshots/login-${width}x${height}.png` });
@@ -182,7 +213,20 @@ test("inbox list, conversation, composer and scrolling fit target widths and sho
   await installAuthenticatedSession(page);
   await mockWorkspaceApi(page);
   await page.setViewportSize({ width: 390, height: 844 });
-  await page.goto("/inbox");
+  await page.goto("/");
+  await expect(page.getByRole("heading", { name: /لوحة التحكم/ })).toBeVisible({ timeout: 30_000 });
+  for (let index = 0; index < widths.length; index += 1) {
+    const width = widths[index];
+    const height = heights[index];
+    await page.setViewportSize({ width, height });
+    await expectNoHorizontalOverflow(page);
+    if ([320, 390, 768, 1440].includes(width)) {
+      await page.screenshot({ path: `test-results/screenshots/dashboard-${width}x${height}.png` });
+    }
+  }
+
+  await page.getByRole("link", { name: /صندوق الرسائل/ }).first().click();
+  await expect(page.getByRole("heading", { name: "المحادثات", exact: true })).toBeVisible();
   await page.screenshot({ path: "test-results/screenshots/inbox-list-390x844.png" });
 
   const conversationRow = page.locator("button").filter({ hasText: "اسم عميل طويل جداً" }).first();
@@ -227,7 +271,16 @@ test("inbox list, conversation, composer and scrolling fit target widths and sho
     scrollTop: element.scrollTop,
   }));
   expect(scrollMetrics.scrollHeight).toBeGreaterThan(scrollMetrics.clientHeight);
-  expect(scrollMetrics.scrollTop + scrollMetrics.clientHeight).toBeGreaterThanOrEqual(scrollMetrics.scrollHeight - 8);
+  await expect.poll(async () => messagePane.evaluate((element) =>
+    element.scrollTop + element.clientHeight >= element.scrollHeight - 8
+  ), { timeout: 5_000 }).toBe(true);
+
+  await messagePane.evaluate((element) => { element.scrollTop = 0; });
+  await expect.poll(() => messagePane.evaluate((element) => element.scrollTop), { timeout: 2_000 }).toBe(0);
+  await messagePane.evaluate((element) => { element.scrollTop = element.scrollHeight; });
+  await expect.poll(async () => messagePane.evaluate((element) =>
+    element.scrollTop + element.clientHeight >= element.scrollHeight - 8
+  ), { timeout: 2_000 }).toBe(true);
 
   const input = overlay.locator('textarea[placeholder="اكتب رسالة..."]');
   await input.fill("اختبار إرسال رسالة من المتصفح");
@@ -241,4 +294,12 @@ test("inbox list, conversation, composer and scrolling fit target widths and sho
   const keyboardComposerBox = await composer.boundingBox();
   expect(keyboardComposerBox).not.toBeNull();
   expect(keyboardComposerBox!.y + keyboardComposerBox!.height).toBeLessThanOrEqual(422);
+
+  await overlay.getByRole("button", { name: "رجوع إلى صندوق الرسائل" }).click();
+  await expect(conversationRow).toBeVisible();
+  await page.goBack();
+  await expect(page.getByRole("heading", { name: /لوحة التحكم/ })).toBeVisible();
+  await page.goForward();
+  await expect(page.getByRole("heading", { name: "المحادثات", exact: true })).toBeVisible();
+  await expect(conversationRow).toBeVisible();
 });
