@@ -549,3 +549,17 @@ main[data-app-content="true"] :where(.overflow-x-auto, .overflow-auto) {
   -webkit-overflow-scrolling: touch;
 }
 
+
+
+/* Remove default green button frames throughout the open conversation only. */
+@layer utilities {
+  .inbox-chat-plain-buttons button:not([class*="border-"]),
+  .inbox-chat-plain-buttons button:not([class*="border-"]):hover,
+  .inbox-chat-plain-buttons button:not([class*="border-"]):focus,
+  .inbox-chat-plain-buttons button:not([class*="border-"]):focus-visible,
+  .inbox-chat-plain-buttons button:not([class*="border-"]):active {
+    border: 0 !important;
+    box-shadow: none !important;
+    outline: none !important;
+  }
+}
