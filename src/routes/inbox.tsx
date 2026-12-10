@@ -633,7 +633,7 @@ function InboxContent() {
 
   return (
     <Page>
-      <section dir="rtl" className="flex min-h-[100dvh] min-w-0 flex-col bg-[#0b141a] text-[#e9edef] sm:rounded-2xl sm:border sm:border-[#26343b]">
+      <section dir="rtl" className="flex h-[100dvh] min-h-0 min-w-0 flex-col overflow-hidden bg-[#0b141a] text-[#e9edef] sm:rounded-2xl sm:border sm:border-[#26343b]">
         <header className="flex min-h-[calc(52px+env(safe-area-inset-top))] shrink-0 items-center justify-between border-b border-white/10 bg-[#0b141a] px-4 pt-[env(safe-area-inset-top)]">
           <div className="flex items-center gap-3"><span className="text-2xl text-[#e9edef]">›</span><h1 className="text-[19px] font-extrabold tracking-tight text-[#20c875]">المحادثات</h1></div>
           <button onClick={() => void loadConversations()} className="grid size-9 place-items-center rounded-full text-[#d7e0e4] hover:bg-white/10" aria-label="تحديث المحادثات"><RefreshCw className="size-5"/></button>
@@ -650,15 +650,15 @@ function InboxContent() {
           </div>
           {role === "manager" && <div className="flex items-center gap-2 text-[#dce5e9]"><label htmlFor="inbox-branch-filter" className="text-[11px] font-semibold">الفرع</label><select id="inbox-branch-filter" value={branchFilter} onChange={e=>setBranchFilter(e.target.value)} className="min-w-32 rounded-lg border border-[#3a4a52] bg-[#202d34] px-2 py-1.5 text-[11px] text-white"><option value="all">كل الفروع</option>{branches.map(b=><option key={b.id} value={b.id}>{b.name}</option>)}</select></div>}
         </div>
-      <div className="relative min-h-[12rem] min-w-0 flex-1 overflow-y-auto overscroll-contain touch-pan-y">
+      <div className="relative min-h-0 min-w-0 flex-1 overflow-y-auto overscroll-y-contain touch-pan-y" style={{ WebkitOverflowScrolling: "touch" }}>
         {error && <p role="alert" className="mx-4 mb-3 rounded-xl bg-red-950/50 px-3 py-2 text-xs text-red-200">{error}</p>}
         {notice && <p role="status" className="mx-4 mb-3 rounded-xl bg-[#123b2e] px-3 py-2 text-xs leading-6 text-[#b8f0d0]">{notice}</p>}
         {loading && visible.length===0 && demoVisible.length===0 ? <p className="py-10 text-center text-sm text-[#91a1a9]">جارٍ تحميل المحادثات...</p> : (visible.length || demoVisible.length) ? <ul className="space-y-0">
-          {visible.map((c)=><li key={c.id}><button onClick={()=>{setDemoSelectedId(null);setSelectedId(c.id);}} className="flex min-h-[96px] w-full min-w-0 items-center gap-4 px-4 py-3 text-right hover:bg-white/[0.035]">
+          {visible.map((c)=><li key={c.id}><button onClick={()=>{setDemoSelectedId(null);setSelectedId(c.id);}} className="flex min-h-[96px] w-full min-w-0 items-center gap-4 px-4 py-3 text-right hover:bg-white/[0.035]" style={{ border: "0", boxShadow: "none", borderRadius: 0 }}>
             <div className="grid size-[60px] shrink-0 place-items-center rounded-full bg-[#7968ad] text-white"><UserRound className="size-8"/></div>
             <div className="min-w-0 flex-1"><div className="flex items-center justify-between gap-3"><p className="min-w-0 truncate text-[19px] font-extrabold text-[#e9edef]">{c.customer_name}</p><span className="shrink-0 text-[14px] font-medium text-[#91a1a9]">{new Date(c.last_message_at).toLocaleDateString("ar-IQ",{day:"numeric",month:"numeric"})}</span></div><p className="mt-0.5 truncate text-[12px] text-[#91a1a9]">{platformLabels[c.platform]} · محادثة محفوظة</p><p className="mt-0.5 truncate text-[10px] text-[#70828b]">{statusLabels[c.status]}</p></div>
           </button></li>)}
-          {demoVisible.map((c)=><li key={c.id}><button onClick={()=>{setSelectedId(null);setDemoSelectedId(c.id);}} className="flex min-h-[96px] w-full items-center gap-4 px-4 py-3 text-right hover:bg-white/[0.035]">
+          {demoVisible.map((c)=><li key={c.id}><button onClick={()=>{setSelectedId(null);setDemoSelectedId(c.id);}} className="flex min-h-[96px] w-full items-center gap-4 px-4 py-3 text-right hover:bg-white/[0.035]" style={{ border: "0", boxShadow: "none", borderRadius: 0 }}>
             <div className="grid size-[60px] shrink-0 place-items-center rounded-full bg-[#7968ad] text-white"><UserRound className="size-8"/></div>
             <div className="min-w-0 flex-1"><div className="flex items-center justify-between gap-3"><p className="truncate text-[19px] font-extrabold text-[#e9edef]">{c.customer}</p><span className="shrink-0 text-[14px] font-medium text-[#91a1a9]">{c.time}</span></div><p className="mt-0.5 truncate text-[12px] text-[#91a1a9]">{c.preview}</p><p className="mt-0.5 truncate text-[10px] text-[#657780]">{c.company} · {platformLabels[c.platform]} · اختبار</p></div>
           </button></li>)}
