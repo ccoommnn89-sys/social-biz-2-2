@@ -401,3 +401,17 @@
   .madarik-inbox-premium *,
   .madarik-inbox-chat-premium * { animation-duration: .01ms !important; transition-duration: .01ms !important; }
 }
+
+.madarik-inbox-chat-premium .madarik-assignee-select {
+  max-width: min(150px, 27vw);
+  border-color: rgba(163,177,205,.18) !important;
+  background: #0d1423 !important;
+  color: #dce4f3 !important;
+  font-size: 10px !important;
+}
+@media (max-width: 420px) {
+  .madarik-inbox-chat-premium .madarik-assignee-select {
+    max-width: 108px;
+    padding-inline: 5px !important;
+  }
+}
