@@ -69,6 +69,9 @@ function InboxContent() {
   const [demoSelectedId, setDemoSelectedId] = useState<string | null>(null);
   const [messages, setMessages] = useState<Message[]>([]);
   const [conversationAssignees, setConversationAssignees] = useState<{ user_id: string; display_name: string }[]>([]);
+  const [hasOlderMessages, setHasOlderMessages] = useState(false);
+  const [loadingOlderMessages, setLoadingOlderMessages] = useState(false);
+  const olderScrollAnchorRef = useRef<{ scrollTop: number; scrollHeight: number } | null>(null);
   const messagesEndRef = useRef<HTMLDivElement | null>(null);
   const messagesScrollRef = useRef<HTMLDivElement | null>(null);
   const fileInputRef = useRef<HTMLInputElement | null>(null);
@@ -136,7 +139,11 @@ function InboxContent() {
   }, [membership, role, user, selectedId]);
 
   const loadMessages = useCallback(async (conversationId: string) => {
-    const { data, error: fetchError } = await supabase.from("messages").select("id,sender_type,body,created_at,attachment_path,attachment_name,attachment_mime_type,attachment_size_bytes,attachment_kind").eq("conversation_id", conversationId).order("created_at", { ascending: true }).limit(300);
+    const { data, error: fetchError } = await supabase.from("messages")
+      .select("id,sender_type,body,created_at,attachment_path,attachment_name,attachment_mime_type,attachment_size_bytes,attachment_kind")
+      .eq("conversation_id", conversationId)
+      .order("created_at", { ascending: false })
+      .limit(50);
     if (fetchError) setError(getArabicErrorMessage(fetchError));
     else {
       const hydrated = await Promise.all((data ?? []).map(async (row) => {
@@ -145,7 +152,8 @@ function InboxContent() {
         const { data: signed } = await supabase.storage.from("inbox-attachments").createSignedUrl(message.attachment_path, 3600);
         return { ...message, attachment_url: signed?.signedUrl ?? null };
       }));
-      setMessages(hydrated);
+      setHasOlderMessages(hydrated.length === 50);
+      setMessages(hydrated.reverse());
     }
   }, []);
 
@@ -293,7 +301,13 @@ function InboxContent() {
     // Keep the latest message visible inside the message pane when messages
     // arrive or the keyboard changes the available viewport height.
     const frame = window.requestAnimationFrame(() => {
-      container.scrollTop = container.scrollHeight;
+      const anchor = olderScrollAnchorRef.current;
+      if (anchor) {
+        container.scrollTop = anchor.scrollTop + (container.scrollHeight - anchor.scrollHeight);
+        olderScrollAnchorRef.current = null;
+      } else {
+        container.scrollTop = container.scrollHeight;
+      }
     });
     return () => window.cancelAnimationFrame(frame);
   }, [messages, selectedId, chatViewport.height]);
@@ -670,6 +684,39 @@ function InboxContent() {
     setSalesBusy(false);
   }
 
+  async function loadOlderMessages() {
+    if (!selected || loadingOlderMessages || !hasOlderMessages || !messages.length) return;
+    const container = messagesScrollRef.current;
+    if (container) olderScrollAnchorRef.current = { scrollTop: container.scrollTop, scrollHeight: container.scrollHeight };
+    setLoadingOlderMessages(true);
+    const oldestCreatedAt = messages[0].created_at;
+    const { data, error: olderError } = await supabase.from("messages")
+      .select("id,sender_type,body,created_at,attachment_path,attachment_name,attachment_mime_type,attachment_size_bytes,attachment_kind")
+      .eq("conversation_id", selected.id)
+      .lt("created_at", oldestCreatedAt)
+      .order("created_at", { ascending: false })
+      .limit(50);
+    if (olderError) {
+      olderScrollAnchorRef.current = null;
+      setError(getArabicErrorMessage(olderError));
+      setLoadingOlderMessages(false);
+      return;
+    }
+    const hydrated = await Promise.all((data ?? []).map(async (row) => {
+      const message = row as Message;
+      if (!message.attachment_path) return message;
+      const { data: signed } = await supabase.storage.from("inbox-attachments").createSignedUrl(message.attachment_path, 3600);
+      return { ...message, attachment_url: signed?.signedUrl ?? null };
+    }));
+    setHasOlderMessages(hydrated.length === 50);
+    setMessages((current) => {
+      const existingIds = new Set(current.map((message) => message.id));
+      const olderUnique = hydrated.filter((message) => !existingIds.has(message.id)).reverse();
+      return [...olderUnique, ...current];
+    });
+    setLoadingOlderMessages(false);
+  }
+
   async function sendMessage() {
     if (!selected || !user || !membership || !draft.trim()) return;
     if (selected.status === "closed") { setError("المحادثة مغلقة. أعد فتحها قبل إضافة رد جديد."); return; }
@@ -837,7 +884,8 @@ function InboxContent() {
               {cart.length > 0 && <div className="mt-3 rounded-xl border border-primary/20 bg-primary/5 p-3"><div className="mb-2 flex items-center justify-between"><p className="flex items-center gap-2 text-sm font-bold"><ShoppingBasket className="size-4"/>الطلب الحالي ({cartCount})</p><button type="button" onClick={() => setCart([])} className="text-[11px] text-muted-foreground">مسح الكل</button></div><div className="space-y-2">{cart.map((line) => <div key={line.item.id} className="flex items-center justify-between gap-2 text-xs"><span className="min-w-0 flex-1 truncate">{line.item.name} — {(Number(line.item.price) * line.quantity).toLocaleString("en-US")}</span><div className="flex items-center gap-2"><button type="button" onClick={() => changeMenuQuantity(line.item.id, -1)} className="grid size-7 place-items-center rounded-lg border bg-background" aria-label="تقليل الكمية"><Minus className="size-3"/></button><span className="w-4 text-center font-bold">{line.quantity}</span><button type="button" onClick={() => changeMenuQuantity(line.item.id, 1)} className="grid size-7 place-items-center rounded-lg border bg-background" aria-label="زيادة الكمية"><Plus className="size-3"/></button></div></div>)}</div><div className="mt-3 flex items-center justify-between border-t pt-2 text-sm font-extrabold"><span>المجموع</span><span>{cartTotal.toLocaleString("en-US")} IQD</span></div><button type="button" disabled={quoteSaving} onClick={() => void saveQuoteToConversation()} className="mt-3 w-full rounded-xl bg-primary px-4 py-3 text-sm font-bold text-primary-foreground disabled:opacity-50">{quoteSaving ? "جارٍ الحفظ..." : "حفظ عرض السعر بالمحادثة"}</button><p className="mt-2 text-[10px] leading-5 text-muted-foreground">يُحفظ العرض داخلياً للمراجعة فقط؛ الإرسال الفعلي للزبون يحتاج ربط واتساب الرسمي وتأكيده قبل المطبخ.</p></div>}
             </div>}
             <div ref={messagesScrollRef} className="madarik-message-scroll relative min-h-0 flex-1 space-y-3 overflow-x-hidden overflow-y-auto overscroll-contain bg-[#090909] px-3 py-4 sm:px-[clamp(1rem,5vw,4rem)] sm:py-5" style={{ backgroundImage: "radial-gradient(rgba(255,255,255,.075) .8px, transparent .8px), radial-gradient(rgba(255,255,255,.045) .8px, transparent .8px)", backgroundPosition: "0 0, 11px 11px", backgroundSize: "22px 22px" }}>
-              <div className="mx-auto mb-4 w-fit rounded-lg border border-black/5 bg-[#182229] px-3 py-1.5 text-[10px] font-medium text-[#c5d1d8] shadow-sm">بداية المحادثة</div>
+              {hasOlderMessages && <div className="flex justify-center pb-2"><button type="button" onClick={() => void loadOlderMessages()} disabled={loadingOlderMessages} className="rounded-full border border-white/10 bg-[#182238] px-4 py-2 text-[11px] font-semibold text-[#c8d3e7] disabled:opacity-50">{loadingOlderMessages ? "جارٍ تحميل الرسائل..." : "تحميل رسائل أقدم"}</button></div>}
+            <div className="mx-auto mb-4 w-fit rounded-lg border border-black/5 bg-[#182229] px-3 py-1.5 text-[10px] font-medium text-[#c5d1d8] shadow-sm">بداية المحادثة</div>
               {messages.length ? messages.map((m) => <div key={m.id} className={m.sender_type === "customer" ? "flex justify-start" : m.sender_type === "system" ? "flex justify-center" : "flex justify-end"}>
                 {m.sender_type === "system" ? <div className="max-w-[90%] rounded-xl bg-card/80 px-3 py-1.5 text-center text-[11px] text-muted-foreground shadow-sm">{m.body}<span className="ms-2 text-[9px] opacity-70">{new Date(m.created_at).toLocaleTimeString("ar-IQ",{hour:"2-digit",minute:"2-digit"})}</span></div> :
                 <div className={"relative max-w-[88%] rounded-[18px] px-3.5 py-2.5 text-[14px] leading-[1.5rem] shadow-[0_2px_3px_rgba(0,0,0,.22)] sm:max-w-[72%] " + (m.sender_type === "customer" ? "rounded-tr-[5px] bg-[#242629] text-[#f5f5f5]" : m.sender_type === "ai" ? "rounded-tl-[5px] bg-[#343044] text-[#eee8ff]" : "rounded-tl-[5px] bg-[#075e45] text-white")}>
