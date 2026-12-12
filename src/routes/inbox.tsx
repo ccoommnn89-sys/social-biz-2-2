@@ -692,10 +692,29 @@ function InboxContent() {
     <Page>
       <section dir="rtl" className="madarik-inbox-premium flex h-[100dvh] min-h-0 min-w-0 flex-col overflow-hidden bg-[#0b141a] text-[#e9edef] sm:rounded-2xl sm:border sm:border-[#26343b]">
         <header className="flex min-h-[calc(52px+env(safe-area-inset-top))] shrink-0 items-center justify-between border-b border-white/10 bg-[#0b141a] px-4 pt-[env(safe-area-inset-top)]">
-          <div className="flex items-center gap-3"><button type="button" onClick={() => navigate({ to: "/" })} aria-label="العودة إلى الصفحة الرئيسية" className="inbox-plain-control grid size-9 place-items-center rounded-full text-2xl text-[#e9edef] hover:bg-white/10">›</button><h1 className="text-[19px] font-extrabold tracking-tight text-[#20c875]">المحادثات</h1><button type="button" onClick={() => setTeamGroupOpen(true)} className="inbox-plain-control rounded-full bg-[#202d34] px-3 py-1.5 text-[11px] font-bold text-white">مجموعة الفريق</button></div>
+          <div className="flex items-center gap-3"><button type="button" onClick={() => navigate({ to: "/" })} aria-label="العودة إلى الصفحة الرئيسية" className="inbox-plain-control grid size-9 place-items-center rounded-full text-2xl text-[#e9edef] hover:bg-white/10">›</button><div className="flex flex-col leading-tight"><h1 className="text-[19px] font-extrabold tracking-tight text-violet-200">مدارك</h1><span className="text-[9px] font-bold tracking-[.2em] text-violet-400">MADARIK</span></div><button type="button" onClick={() => setTeamGroupOpen(true)} className="inbox-plain-control rounded-full bg-[#202d34] px-3 py-1.5 text-[11px] font-bold text-white">مجموعة الفريق</button></div>
           <button onClick={() => void loadConversations()} className="grid size-9 place-items-center rounded-full text-[#d7e0e4] hover:bg-white/10" aria-label="تحديث المحادثات"><RefreshCw className="size-5"/></button>
         </header>
-        <div className="shrink-0 space-y-2 px-3 pb-2 pt-2">
+        <div className="madarik-inbox-hero mx-3 mt-3 shrink-0 overflow-hidden rounded-[24px] border border-violet-400/30 px-4 py-4">
+          <div className="flex items-center justify-between gap-3">
+            <div className="min-w-0">
+              <p className="text-[10px] font-bold tracking-[.22em] text-violet-300">MADARIK · وَصْلُكَ بِالزبائن</p>
+              <h2 className="mt-2 text-[19px] font-extrabold text-white">مركز الرسائل الموحّد</h2>
+              <p className="mt-1 text-[11px] text-violet-100/75">إدارة محادثات منصات التواصل من مكان واحد</p>
+              <div className="mt-3 inline-flex items-center gap-2 rounded-full border border-violet-300/20 bg-black/20 px-3 py-1.5 text-[11px] text-violet-100"><span className="size-2 rounded-full bg-emerald-400 shadow-[0_0_10px_#34d399]"/> {visible.length} محادثة ظاهرة</div>
+            </div>
+            <div className="madarik-hero-orbit grid size-[104px] shrink-0 place-items-center rounded-full">
+              <div className="grid size-[76px] place-items-center rounded-full border border-violet-300/40 bg-[#17102f] text-[48px] font-black italic text-violet-400">M</div>
+            </div>
+          </div>
+          <div className="mt-3 flex items-center gap-2 text-[11px] font-bold">
+            <span className="rounded-xl bg-gradient-to-br from-fuchsia-500 to-orange-400 px-2.5 py-1.5 text-white">◎ Instagram</span>
+            <span className="rounded-xl bg-blue-600 px-2.5 py-1.5 text-white">f Facebook</span>
+            <span className="rounded-xl bg-emerald-600 px-2.5 py-1.5 text-white">◉ WhatsApp</span>
+            <span className="rounded-xl bg-black px-2.5 py-1.5 text-white">♪ TikTok</span>
+          </div>
+        </div>
+        <div className="shrink-0 space-y-2 px-3 pb-2 pt-3">
           <label className="flex h-[42px] items-center gap-2 rounded-full bg-[#202d34] px-3 text-[#8fa0a8]">
             <Search className="size-4 shrink-0"/><input value={inboxSearch} onChange={(event)=>setInboxSearch(event.target.value)} placeholder="بحث" aria-label="بحث في المحادثات" className="min-w-0 flex-1 bg-transparent text-right text-[14px] font-medium text-white outline-none placeholder:text-[#8fa0a8]"/>
           </label>
