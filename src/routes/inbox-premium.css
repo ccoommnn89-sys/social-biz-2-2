@@ -1,322 +1,403 @@
-/* MADARIK premium inbox redesign — presentation only; data and actions remain in inbox.tsx. */
+/* MADARIK Messaging Workspace — premium, responsive, data-preserving UI layer. */
 .madarik-inbox-premium {
-  --inbox-violet: #8b5cf6;
-  --inbox-violet-bright: #a78bfa;
-  --inbox-violet-soft: rgba(139, 92, 246, .14);
-  --inbox-surface: #111326;
-  --inbox-surface-raised: #191c35;
-  --inbox-line: rgba(167, 139, 250, .17);
-  background:
-    radial-gradient(ellipse at 88% 0%, rgba(124, 58, 237, .19), transparent 38%),
-    radial-gradient(ellipse at 5% 42%, rgba(59, 130, 246, .08), transparent 35%),
-    #090b18 !important;
-  color: #f5f3ff !important;
-  border-color: rgba(167, 139, 250, .28) !important;
+  --madarik-bg: #0c1020;
+  --madarik-panel: #12182a;
+  --madarik-panel-raised: #192238;
+  --madarik-line: rgba(163, 177, 205, .14);
+  --madarik-text: #eef2fb;
+  --madarik-muted: #9aa8bf;
+  --madarik-accent: #9b83f5;
+  --madarik-accent-strong: #7657df;
+  position: relative;
+  isolation: isolate;
+  min-width: 0;
+  color: var(--madarik-text) !important;
+  background: var(--madarik-bg) !important;
+  border-color: var(--madarik-line) !important;
+  font-family: inherit;
 }
+.madarik-inbox-premium *,
+.madarik-inbox-chat-premium * { box-sizing: border-box; }
+.madarik-inbox-premium button,
+.madarik-inbox-chat-premium button { -webkit-tap-highlight-color: transparent; }
 .madarik-inbox-premium > header {
-  min-height: calc(68px + env(safe-area-inset-top)) !important;
-  padding-inline: clamp(16px, 3vw, 28px) !important;
-  background: rgba(12, 13, 29, .88) !important;
-  border-color: var(--inbox-line) !important;
-  backdrop-filter: blur(22px);
+  min-height: calc(64px + env(safe-area-inset-top)) !important;
+  padding: calc(8px + env(safe-area-inset-top)) clamp(14px, 2vw, 24px) 8px !important;
+  background: rgba(16, 22, 39, .96) !important;
+  border-color: var(--madarik-line) !important;
+  box-shadow: 0 1px 0 rgba(255,255,255,.025);
+  backdrop-filter: blur(18px);
 }
 .madarik-inbox-premium > header h1 {
-  color: #c4b5fd !important;
+  color: #eee9ff !important;
+  font-size: 19px !important;
   letter-spacing: -.035em;
-  font-size: 20px !important;
 }
+.madarik-inbox-premium > header span { color: #a99af2 !important; }
 .madarik-inbox-premium > header button,
-.madarik-inbox-premium .inbox-plain-control {
-  transition: background .2s ease, border-color .2s ease, transform .2s ease, box-shadow .2s ease;
+.madarik-inbox-premium .inbox-plain-control,
+.madarik-inbox-chat-premium button {
+  transition: background-color .16s ease, border-color .16s ease, color .16s ease, box-shadow .16s ease, transform .16s ease;
 }
-.madarik-inbox-premium > header button:nth-child(2) {
-  background: linear-gradient(135deg, #6d28d9, #9333ea) !important;
-  color: white !important;
-  border: 1px solid rgba(216, 180, 254, .28);
-  box-shadow: 0 7px 22px rgba(124, 58, 237, .22);
-}
-.madarik-inbox-premium > div:nth-of-type(1) {
-  padding: 16px clamp(14px, 3vw, 26px) 13px !important;
-  background: rgba(17, 19, 38, .72);
-  border-bottom: 1px solid var(--inbox-line);
-  gap: 12px !important;
-}
-.madarik-inbox-premium > div:nth-of-type(1) label {
-  height: 48px !important;
-  border: 1px solid var(--inbox-line);
-  border-radius: 16px !important;
-  background: rgba(31, 32, 59, .86) !important;
-  color: #b9a8ed !important;
-  box-shadow: inset 0 1px rgba(255,255,255,.035);
-}
-.madarik-inbox-premium > div:nth-of-type(1) label:focus-within {
-  border-color: rgba(167, 139, 250, .65);
-  box-shadow: 0 0 0 3px rgba(139, 92, 246, .12);
-}
-.madarik-inbox-premium > div:nth-of-type(1) label input {
-  color: #f5f3ff !important;
-}
-.madarik-inbox-premium > div:nth-of-type(1) > div {
-  scrollbar-width: none;
-}
-.madarik-inbox-premium > div:nth-of-type(1) > div::-webkit-scrollbar { display: none; }
-.madarik-inbox-premium > div:nth-of-type(1) > div button {
-  min-height: 36px;
-  border: 1px solid var(--inbox-line);
-  background: rgba(30, 31, 57, .8) !important;
-  color: #c4bfdc !important;
-  border-radius: 999px !important;
-  padding-inline: 15px !important;
-}
-.madarik-inbox-premium > div:nth-of-type(1) > div button[class*="bg-[#073f2c]"],
-.madarik-inbox-premium > div:nth-of-type(1) > div button[class*="bg-[#0b8055]"] {
-  background: linear-gradient(135deg, #6d28d9, #9333ea) !important;
-  border-color: rgba(216, 180, 254, .35) !important;
-  color: #fff !important;
-  box-shadow: 0 5px 16px rgba(124, 58, 237, .2);
-}
-.madarik-inbox-premium > div.relative > ul {
-  padding: 10px clamp(10px, 2.5vw, 22px) 92px;
-  display: grid;
-  gap: 9px;
-}
-.madarik-inbox-premium > div.relative > ul > li {
-  border: 1px solid rgba(167, 139, 250, .13);
-  border-radius: 20px;
-  overflow: hidden;
-  background: linear-gradient(115deg, rgba(25, 27, 52, .96), rgba(17, 19, 38, .94));
-  box-shadow: 0 5px 18px rgba(0,0,0,.13);
-}
-.madarik-inbox-premium > div.relative > ul > li:has(button:focus-visible),
-.madarik-inbox-premium > div.relative > ul > li:hover {
-  border-color: rgba(167, 139, 250, .48);
-  box-shadow: 0 8px 26px rgba(91, 33, 182, .16);
-}
-.madarik-inbox-premium > div.relative > ul > li > button {
-  min-height: 88px !important;
-  padding: 14px 16px !important;
-  gap: 14px !important;
-}
-.madarik-inbox-premium > div.relative > ul > li > button > div:first-child {
-  width: 54px !important;
-  height: 54px !important;
-  border: 2px solid rgba(196, 181, 253, .65);
-  background: linear-gradient(145deg, #7c3aed, #312e81) !important;
-  box-shadow: 0 5px 18px rgba(124, 58, 237, .28);
-}
-.madarik-inbox-premium > div.relative > ul > li > button p:first-child {
-  color: #f5f3ff !important;
-  font-size: 15px !important;
-}
-.madarik-inbox-premium > div.relative > ul > li > button p:not(:first-child) {
-  color: #aaa8c6 !important;
-}
-.madarik-inbox-premium > div.relative > button[aria-label="محادثة جديدة"] {
-  background: linear-gradient(145deg, #a855f7, #6d28d9) !important;
-  color: white !important;
-  border: 1px solid rgba(221, 214, 254, .4);
-  box-shadow: 0 10px 30px rgba(109, 40, 217, .4);
-  border-radius: 19px !important;
-}
-.madarik-inbox-chat-premium {
-  background:
-    radial-gradient(ellipse at 100% 0%, rgba(124, 58, 237, .17), transparent 38%),
-    #090b18 !important;
-  color: #f5f3ff !important;
-}
-.madarik-inbox-chat-premium > header {
-  min-height: 76px !important;
-  background: rgba(13, 14, 31, .94) !important;
-  border-color: var(--inbox-line) !important;
-  backdrop-filter: blur(22px);
-}
-.madarik-inbox-chat-premium > header > div:nth-of-type(1) {
-  background: linear-gradient(145deg, #7c3aed, #312e81) !important;
-  border: 2px solid rgba(196, 181, 253, .55);
-}
-.madarik-inbox-chat-premium > header p:first-child {
-  color: #fff !important;
-  font-size: 16px !important;
-}
-.madarik-inbox-chat-premium > header p:nth-child(2) {
-  color: #b9b2d5 !important;
-}
-.madarik-inbox-chat-premium > header button[class*="bg-[#0b8055]"] {
-  background: linear-gradient(135deg, #7c3aed, #9333ea) !important;
-}
-.madarik-inbox-chat-premium [class*="bg-[#090909]"] {
-  background-color: #0b0d1d !important;
-  background-image:
-    radial-gradient(rgba(167, 139, 250, .09) .8px, transparent .8px),
-    radial-gradient(rgba(167, 139, 250, .045) .8px, transparent .8px) !important;
-}
-.madarik-inbox-chat-premium [class*="bg-[#242629]"] {
-  background: #20213a !important;
-  color: #f1efff !important;
-  border: 1px solid rgba(167, 139, 250, .12);
-}
-.madarik-inbox-chat-premium [class*="bg-[#075e45]"],
-.madarik-inbox-chat-premium [class*="bg-[#0b8055]"] {
-  background: linear-gradient(145deg, #6d28d9, #4c1d95) !important;
-  color: #fff !important;
-  border: 1px solid rgba(196, 181, 253, .28);
-}
-.madarik-inbox-chat-premium [class*="bg-[#111111]"] {
-  background: rgba(14, 15, 32, .96) !important;
-}
-.madarik-inbox-chat-premium [class*="bg-[#202124]"],
-.madarik-inbox-chat-premium [class*="bg-[#202d34]"] {
-  background: #1c1d36 !important;
-  border-color: var(--inbox-line) !important;
-}
-.madarik-inbox-chat-premium input,
-.madarik-inbox-chat-premium textarea {
-  color: #f5f3ff !important;
-}
-.madarik-inbox-chat-premium button:focus-visible,
-.madarik-inbox-premium button:focus-visible,
-.madarik-inbox-chat-premium input:focus-visible {
-  outline: 2px solid #c4b5fd;
-  outline-offset: 3px;
-}
-@media (min-width: 768px) {
-  .madarik-inbox-premium {
-    border-radius: 26px;
-    margin: 12px;
-    height: calc(100dvh - 24px) !important;
-  }
-}
-@media (prefers-reduced-motion: no-preference) {
-  .madarik-inbox-premium > div.relative > ul > li {
-    animation: madarik-inbox-enter .28s ease both;
-  }
-  @keyframes madarik-inbox-enter {
-    from { opacity: 0; transform: translateY(5px); }
-    to { opacity: 1; transform: translateY(0); }
-  }
-}
+.madarik-inbox-premium > header button:hover,
+.madarik-inbox-chat-premium button:hover { filter: brightness(1.08); }
+.madarik-inbox-premium > header button:active,
+.madarik-inbox-chat-premium button:active { transform: scale(.98); }
 
-
-/* Reference-match pass: neon violet MADARIK visual language, without demo data. */
-.madarik-inbox-premium {
-  background:
-    radial-gradient(ellipse at 50% -12%, rgba(124,58,237,.34), transparent 42%),
-    radial-gradient(ellipse at 0% 58%, rgba(88,28,135,.16), transparent 38%),
-    #080817 !important;
-  border: 1px solid rgba(168,85,247,.48) !important;
-  box-shadow: 0 0 0 1px rgba(124,58,237,.12), 0 0 34px rgba(109,40,217,.22), inset 0 0 40px rgba(76,29,149,.08);
-}
-.madarik-inbox-premium > header {
-  background: linear-gradient(180deg, rgba(10,8,27,.98), rgba(13,10,31,.9)) !important;
-  border-bottom-color: rgba(168,85,247,.24) !important;
-}
-.madarik-inbox-premium > header h1 { color: #f5edff !important; }
-.madarik-inbox-premium > header span { color: #b98aff !important; }
-.madarik-inbox-hero {
-  background:
-    radial-gradient(circle at 18% 72%, rgba(168,85,247,.32), transparent 34%),
-    linear-gradient(120deg, rgba(28,14,62,.98), rgba(16,15,43,.96) 58%, rgba(41,17,81,.98));
-  box-shadow: inset 0 1px rgba(255,255,255,.08), 0 9px 28px rgba(0,0,0,.22), 0 0 22px rgba(124,58,237,.12);
-}
-.madarik-hero-orbit {
-  border: 1px solid rgba(192,132,252,.55);
-  background: radial-gradient(circle, rgba(168,85,247,.28), rgba(76,29,149,.05) 68%, transparent 70%);
-  box-shadow: 0 0 24px rgba(168,85,247,.25), inset 0 0 18px rgba(168,85,247,.16);
-}
+/* Search and filters */
 .madarik-inbox-premium > div:nth-of-type(2) {
-  background: rgba(13,10,31,.82) !important;
-  border-bottom: 1px solid rgba(168,85,247,.18);
+  display: grid;
+  gap: 10px !important;
+  padding: 14px clamp(12px, 2vw, 20px) 13px !important;
+  background: var(--madarik-panel) !important;
+  border-bottom: 1px solid var(--madarik-line);
 }
 .madarik-inbox-premium > div:nth-of-type(2) label {
-  background: #17152f !important;
-  border: 1px solid rgba(167,139,250,.22);
-  border-radius: 18px !important;
+  height: 44px !important;
+  border: 1px solid var(--madarik-line);
+  border-radius: 13px !important;
+  background: #0d1425 !important;
+  color: #aeb9ce !important;
+  box-shadow: inset 0 1px 2px rgba(0,0,0,.16);
 }
-.madarik-inbox-premium > div:nth-of-type(2) > div button {
-  background: #191731 !important;
-  border: 1px solid rgba(167,139,250,.2);
-  color: #d9ccff !important;
-  border-radius: 999px !important;
+.madarik-inbox-premium > div:nth-of-type(2) label:focus-within {
+  border-color: rgba(155,131,245,.72);
+  box-shadow: 0 0 0 3px rgba(155,131,245,.12);
 }
-.madarik-inbox-premium > div:nth-of-type(2) > div button[class*="bg-[#0b8055]"],
-.madarik-inbox-premium > div:nth-of-type(2) > div button[class*="bg-[#073f2c]"] {
-  background: linear-gradient(135deg,#7c3aed,#a21caf) !important;
+.madarik-inbox-premium > div:nth-of-type(2) label input {
+  min-width: 0;
+  color: var(--madarik-text) !important;
+}
+.madarik-inbox-premium > div:nth-of-type(2) > div {
+  min-width: 0;
+  scrollbar-width: none;
+}
+.madarik-inbox-premium > div:nth-of-type(2) > div::-webkit-scrollbar { display: none; }
+.madarik-inbox-premium .madarik-filter-chip {
+  min-height: 34px;
+  padding-inline: 12px !important;
+  border: 1px solid var(--madarik-line);
+  border-radius: 10px !important;
+  background: #182138 !important;
+  color: #b9c4d8 !important;
+  white-space: nowrap;
+}
+.madarik-inbox-premium .madarik-filter-chip.is-active {
+  border-color: rgba(155,131,245,.58) !important;
+  background: rgba(118,87,223,.2) !important;
+  color: #e7ddff !important;
+  box-shadow: inset 0 0 0 1px rgba(155,131,245,.1);
+}
+
+/* Compact brand panel on phones; list remains the primary surface. */
+.madarik-inbox-hero {
+  background: linear-gradient(125deg, #201b3d, #171b31 58%, #20213e) !important;
+  border-color: rgba(155,131,245,.22) !important;
+  box-shadow: 0 8px 22px rgba(0,0,0,.13);
+}
+.madarik-inbox-hero h2 { color: #f3efff !important; }
+.madarik-hero-orbit {
+  border: 1px solid rgba(188,174,255,.35);
+  background: rgba(118,87,223,.12);
+  box-shadow: inset 0 0 18px rgba(155,131,245,.12);
+}
+
+/* Conversation list */
+.madarik-inbox-premium > div.relative.min-h-0 {
+  min-height: 0;
+  background: #0e1424;
+  scrollbar-color: #3a4560 transparent;
+  scrollbar-width: thin;
+}
+.madarik-inbox-premium > div.relative.min-h-0 > ul {
+  display: grid;
+  gap: 5px;
+  padding: 8px 10px calc(84px + env(safe-area-inset-bottom));
+}
+.madarik-inbox-premium > div.relative.min-h-0 > ul > li {
+  min-width: 0;
+  overflow: hidden;
+  border: 1px solid transparent;
+  border-bottom-color: rgba(163,177,205,.09);
+  border-radius: 13px;
+  background: transparent;
+}
+.madarik-inbox-premium > div.relative.min-h-0 > ul > li:hover {
+  border-color: var(--madarik-line);
+  background: rgba(255,255,255,.025);
+}
+.madarik-inbox-premium .madarik-conversation-row {
+  min-height: 78px !important;
+  gap: 12px !important;
+  padding: 11px 12px !important;
+  text-align: start;
+  color: var(--madarik-text);
+}
+.madarik-inbox-premium .madarik-conversation-row[aria-pressed="true"] {
+  border-radius: 12px;
+  background: rgba(118,87,223,.15) !important;
+  box-shadow: inset -3px 0 #9b83f5;
+}
+.madarik-inbox-premium .madarik-conversation-row > div:first-child {
+  width: 44px !important;
+  height: 44px !important;
+  border: 1px solid rgba(177,160,255,.32);
+  background: linear-gradient(145deg, #55438f, #272e4c) !important;
+  box-shadow: none !important;
+}
+.madarik-inbox-premium .madarik-conversation-row > div:first-child svg {
+  width: 21px;
+  height: 21px;
+}
+.madarik-inbox-premium .madarik-conversation-row p:first-child {
+  color: #edf1fb !important;
+  font-size: 14px !important;
+  font-weight: 700 !important;
+}
+.madarik-inbox-premium .madarik-conversation-row p:not(:first-child) {
+  color: var(--madarik-muted) !important;
+  font-size: 11px !important;
+}
+.madarik-inbox-premium button[aria-label="محادثة جديدة"] {
+  background: var(--madarik-accent-strong) !important;
   color: white !important;
-  box-shadow: 0 0 16px rgba(147,51,234,.25);
+  border: 1px solid rgba(220,211,255,.3);
+  box-shadow: 0 8px 22px rgba(80,57,164,.3) !important;
 }
-.madarik-inbox-premium > div.relative > ul {
-  gap: 8px !important;
-  padding: 10px 12px 96px !important;
-}
-.madarik-inbox-premium > div.relative > ul > li {
-  border: 1px solid rgba(167,139,250,.16) !important;
-  border-radius: 22px !important;
-  background: linear-gradient(110deg,rgba(24,22,49,.98),rgba(13,13,32,.98)) !important;
-  box-shadow: 0 5px 18px rgba(0,0,0,.2) !important;
-}
-.madarik-inbox-premium > div.relative > ul > li:first-child {
-  border-color: rgba(168,85,247,.72) !important;
-  box-shadow: 0 0 0 1px rgba(168,85,247,.18), 0 0 22px rgba(124,58,237,.22) !important;
-}
-.madarik-inbox-premium > div.relative > ul > li > button { min-height: 82px !important; }
-.madarik-inbox-premium > div.relative > ul > li > button > div:first-child {
-  background: linear-gradient(145deg,#8b5cf6,#312e81) !important;
-  border: 2px solid rgba(216,180,254,.56) !important;
-  box-shadow: 0 0 15px rgba(124,58,237,.25) !important;
-}
-.madarik-inbox-premium > div.relative > button[aria-label="محادثة جديدة"] {
-  background: linear-gradient(145deg,#c026d3,#6d28d9) !important;
-  box-shadow: 0 0 25px rgba(168,85,247,.42) !important;
-}
+
+/* Chat panel */
 .madarik-inbox-chat-premium {
-  background:
-    radial-gradient(ellipse at 100% 0%, rgba(124,58,237,.23), transparent 40%),
-    radial-gradient(ellipse at 0% 55%, rgba(88,28,135,.11), transparent 38%),
-    #080817 !important;
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+  color: var(--madarik-text) !important;
+  background: #0d1423 !important;
+  border-color: var(--madarik-line) !important;
 }
-.madarik-inbox-chat-premium > header {
-  background: rgba(12,10,29,.98) !important;
-  border-bottom-color: rgba(168,85,247,.22) !important;
+.madarik-inbox-chat-premium .madarik-chat-header {
+  min-height: 70px !important;
+  padding: 10px clamp(12px, 2vw, 24px) !important;
+  background: #141c2e !important;
+  border-bottom: 1px solid var(--madarik-line) !important;
+  box-shadow: 0 2px 10px rgba(0,0,0,.12) !important;
 }
-.madarik-inbox-chat-premium [class*="bg-[#202c33]"],
-.madarik-inbox-chat-premium [class*="bg-[#242629]"],
-.madarik-inbox-chat-premium [class*="bg-[#242424]"] {
-  background: linear-gradient(135deg,#24213f,#17162f) !important;
-  border-color: rgba(167,139,250,.2) !important;
-  color: #f5f0ff !important;
+.madarik-inbox-chat-premium .madarik-chat-header > div:nth-of-type(1) {
+  width: 42px;
+  height: 42px;
+  border: 1px solid rgba(177,160,255,.35);
+  background: linear-gradient(145deg,#55438f,#272e4c) !important;
 }
-.madarik-inbox-chat-premium [class*="bg-[#075e45]"],
-.madarik-inbox-chat-premium [class*="bg-[#005c4b]"],
-.madarik-inbox-chat-premium [class*="bg-[#0b8055]"] {
-  background: linear-gradient(145deg,#7c3aed,#4c1d95) !important;
-  border: 1px solid rgba(216,180,254,.32) !important;
-  color: white !important;
-  box-shadow: 0 6px 20px rgba(109,40,217,.2);
+.madarik-inbox-chat-premium .madarik-chat-header p:first-child {
+  color: #f0f3fc !important;
+  font-size: 15px !important;
+  font-weight: 750 !important;
 }
-.madarik-inbox-chat-premium [class*="bg-[#111111]"],
-.madarik-inbox-chat-premium [class*="bg-[#0b141a]"] {
-  background: rgba(11,9,27,.98) !important;
+.madarik-inbox-chat-premium .madarik-chat-header p:nth-child(2) {
+  color: #9eabc3 !important;
+  font-size: 11px !important;
 }
-.madarik-inbox-chat-premium form input,
-.madarik-inbox-chat-premium form textarea {
-  color: #f5f0ff !important;
+.madarik-inbox-chat-premium .madarik-message-scroll {
+  min-height: 0;
+  flex: 1 1 auto;
+  padding: 20px clamp(12px, 4vw, 52px) !important;
+  background-color: #0d1423 !important;
+  background-image:
+    radial-gradient(rgba(174,188,215,.055) .7px, transparent .7px),
+    radial-gradient(rgba(174,188,215,.03) .7px, transparent .7px) !important;
+  background-size: 24px 24px !important;
+  scrollbar-width: thin;
+  scrollbar-color: #3a4560 transparent;
 }
-.madarik-inbox-chat-premium form button[aria-label*="إرسال"],
-.madarik-inbox-chat-premium form button[aria-label*="بدء تسجيل"] {
-  background: linear-gradient(145deg,#c026d3,#6d28d9) !important;
-  color: white !important;
-  box-shadow: 0 0 20px rgba(168,85,247,.35) !important;
+.madarik-inbox-chat-premium .madarik-message-scroll > div:not(:first-child) > div {
+  max-width: min(78%, 680px);
+  overflow-wrap: anywhere;
+  border: 1px solid rgba(174,188,215,.1);
+  box-shadow: 0 3px 12px rgba(0,0,0,.12) !important;
 }
-.madarik-inbox-chat-premium > div:last-child button {
-  border: 1px solid rgba(167,139,250,.18);
-  background: linear-gradient(145deg,#211d40,#15142d) !important;
+.madarik-inbox-chat-premium .madarik-message-scroll > div > div[class*="bg-[#242629]"] {
+  background: #1b2639 !important;
+  color: #e8edf7 !important;
+  border-color: rgba(174,188,215,.12);
 }
-@media (max-width: 420px) {
-  .madarik-inbox-hero { padding: 13px !important; }
-  .madarik-inbox-hero h2 { font-size: 17px !important; }
-  .madarik-inbox-hero .madarik-hero-orbit { width: 78px !important; height: 78px !important; }
-  .madarik-inbox-hero .madarik-hero-orbit > div { width: 58px !important; height: 58px !important; font-size: 36px !important; }
+.madarik-inbox-chat-premium .madarik-message-scroll > div > div[class*="bg-[#075e45]"] {
+  background: #3d3471 !important;
+  color: #f4f0ff !important;
+  border-color: rgba(173,155,255,.2);
+}
+.madarik-inbox-chat-premium .madarik-message-scroll > div > div[class*="bg-[#343044]"] {
+  background: #282a49 !important;
+  color: #ecebff !important;
+}
+.madarik-inbox-chat-premium .madarik-message-scroll img,
+.madarik-inbox-chat-premium .madarik-message-scroll video {
+  max-width: 100%;
+  height: auto;
+  object-fit: contain;
+}
+.madarik-inbox-chat-premium .madarik-message-composer {
+  position: relative;
+  z-index: 20;
+  flex: 0 0 auto;
+  padding: 12px clamp(10px, 2vw, 22px) calc(10px + env(safe-area-inset-bottom)) !important;
+  background: #141c2e !important;
+  border-top: 1px solid var(--madarik-line) !important;
+  box-shadow: 0 -5px 20px rgba(0,0,0,.16) !important;
+}
+.madarik-inbox-chat-premium .madarik-message-composer > div > div {
+  border-color: rgba(163,177,205,.2) !important;
+  border-radius: 14px !important;
+  background: #0d1423 !important;
+}
+.madarik-inbox-chat-premium .madarik-message-composer textarea {
+  min-height: 40px !important;
+  max-height: 120px !important;
+  color: #f0f3fc !important;
+  line-height: 1.55 !important;
+  overflow-y: auto;
+}
+.madarik-inbox-chat-premium .madarik-message-composer textarea::placeholder {
+  color: #8391aa !important;
+}
+.madarik-inbox-chat-premium .madarik-message-composer button[aria-label*="إرسال"] {
+  background: linear-gradient(145deg,#9278ed,#7054d2) !important;
+  color: #fff !important;
+  box-shadow: 0 5px 14px rgba(95,70,183,.25) !important;
+}
+.madarik-inbox-chat-premium .madarik-message-quick-actions {
+  flex: 0 0 auto;
+  padding: 8px 10px calc(8px + env(safe-area-inset-bottom)) !important;
+  background: #10182a !important;
+  border-top: 1px solid var(--madarik-line) !important;
+}
+.madarik-inbox-chat-premium .madarik-message-quick-actions > div {
+  gap: 8px !important;
+  scrollbar-width: none;
+}
+.madarik-inbox-chat-premium .madarik-message-quick-actions button {
+  min-width: 74px !important;
+  border: 1px solid var(--madarik-line);
+  border-radius: 12px !important;
+  background: #1a2338 !important;
+  color: #dce3f1 !important;
+  font-size: 10px !important;
+}
+.madarik-inbox-chat-premium .madarik-message-quick-actions button svg {
+  width: 20px !important;
+  height: 20px !important;
+}
+
+/* Alerts and focus states */
+.madarik-inbox-premium [role="alert"],
+.madarik-inbox-chat-premium [role="alert"] {
+  border: 1px solid rgba(248,113,113,.25);
+  background: rgba(127,29,29,.2) !important;
+}
+.madarik-inbox-premium button:focus-visible,
+.madarik-inbox-chat-premium button:focus-visible,
+.madarik-inbox-chat-premium input:focus-visible,
+.madarik-inbox-chat-premium textarea:focus-visible,
+.madarik-inbox-premium select:focus-visible {
+  outline: 2px solid #b7a7ff !important;
+  outline-offset: 2px;
+}
+.madarik-inbox-chat-premium [dir="auto"] { unicode-bidi: plaintext; }
+
+/* Mobile: one surface at a time, safe-area aware and no horizontal layout overflow. */
+@media (max-width: 767px) {
+  .madarik-inbox-premium {
+    width: 100% !important;
+    height: 100dvh !important;
+    min-height: 0 !important;
+    border: 0 !important;
+    border-radius: 0 !important;
+    margin: 0 !important;
+  }
+  .madarik-inbox-hero { margin: 8px 10px 0 !important; padding: 12px 14px !important; border-radius: 16px !important; }
+  .madarik-inbox-hero h2 { font-size: 16px !important; margin-top: 5px !important; }
+  .madarik-inbox-hero p { font-size: 10px !important; }
+  .madarik-inbox-hero .madarik-hero-orbit { width: 62px !important; height: 62px !important; }
+  .madarik-inbox-hero .madarik-hero-orbit > div { width: 46px !important; height: 46px !important; font-size: 28px !important; }
   .madarik-inbox-hero > div:last-child { gap: 5px !important; flex-wrap: wrap; }
-  .madarik-inbox-hero > div:last-child span { padding: 5px 7px !important; font-size: 9px !important; }
-  .madarik-inbox-premium > div.relative > ul > li > button { gap: 10px !important; padding-inline: 11px !important; }
+  .madarik-inbox-hero > div:last-child span { padding: 4px 6px !important; font-size: 8px !important; }
+  .madarik-inbox-premium > div:nth-of-type(2) { padding: 10px 10px 8px !important; gap: 8px !important; }
+  .madarik-inbox-premium .madarik-conversation-row { min-height: 72px !important; padding: 9px !important; gap: 10px !important; }
+  .madarik-inbox-premium .madarik-conversation-row p:first-child { font-size: 13px !important; }
+  .madarik-inbox-chat-premium {
+    inset: 0 !important;
+    width: 100vw !important;
+    height: 100dvh !important;
+    max-height: 100dvh !important;
+    border: 0 !important;
+  }
+  .madarik-inbox-chat-premium .madarik-chat-header { min-height: 62px !important; padding: 8px 10px !important; }
+  .madarik-inbox-chat-premium .madarik-message-scroll { padding: 14px 10px !important; }
+  .madarik-inbox-chat-premium .madarik-message-scroll > div:not(:first-child) > div { max-width: 88%; }
+  .madarik-inbox-chat-premium .madarik-message-composer { padding: 8px 8px calc(7px + env(safe-area-inset-bottom)) !important; }
+  .madarik-inbox-chat-premium .madarik-message-quick-actions { padding: 6px 7px calc(6px + env(safe-area-inset-bottom)) !important; }
+}
+@media (min-width: 768px) and (max-width: 1023px) {
+  .madarik-inbox-premium { height: 100dvh !important; margin: 0 !important; border-radius: 0 !important; }
+  .madarik-inbox-chat-premium { inset: 0 !important; width: 100vw !important; height: 100dvh !important; }
+}
+
+/* Desktop workspace: persistent conversation list + active conversation side by side. */
+@media (min-width: 1024px) {
+  .madarik-inbox-premium {
+    position: fixed !important;
+    inset: 0 0 0 auto !important;
+    z-index: 40;
+    display: flex;
+    width: clamp(350px, 34vw, 460px) !important;
+    height: 100dvh !important;
+    min-height: 0 !important;
+    margin: 0 !important;
+    border: 0 !important;
+    border-left: 1px solid var(--madarik-line) !important;
+    border-radius: 0 !important;
+    box-shadow: -10px 0 34px rgba(0,0,0,.18);
+  }
+  .madarik-inbox-premium > header { min-height: 66px !important; }
+  .madarik-inbox-premium .madarik-inbox-hero { display: none !important; }
+  .madarik-inbox-premium > div:nth-of-type(2) { padding: 16px 14px 12px !important; }
+  .madarik-inbox-premium > div.relative.min-h-0 { flex: 1 1 auto; }
+  .madarik-inbox-premium::after {
+    content: "اختر محادثة من القائمة لعرض الرسائل\Aستظهر تفاصيل المحادثة هنا";
+    white-space: pre-line;
+    position: fixed;
+    inset: 0 clamp(350px, 34vw, 460px) 0 0;
+    display: grid;
+    place-content: center;
+    padding: 32px;
+    color: #8e9bb4;
+    text-align: center;
+    line-height: 2;
+    font-size: 14px;
+    background: #0d1423;
+    pointer-events: none;
+    z-index: -1;
+  }
+  body:has(.madarik-inbox-chat-premium) .madarik-inbox-premium::after { display: none; }
+  .madarik-inbox-chat-premium {
+    position: fixed !important;
+    inset: 0 clamp(350px, 34vw, 460px) 0 0 !important;
+    width: auto !important;
+    height: 100dvh !important;
+    max-height: 100dvh !important;
+    border: 0 !important;
+    border-left: 1px solid var(--madarik-line) !important;
+    border-radius: 0 !important;
+    box-shadow: none !important;
+  }
+  .madarik-inbox-chat-premium .madarik-chat-header { min-height: 72px !important; }
+  .madarik-inbox-chat-premium .madarik-message-scroll { padding-inline: clamp(24px, 6vw, 88px) !important; }
+  .madarik-inbox-chat-premium .madarik-message-composer { padding-inline: clamp(18px, 3vw, 44px) !important; }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .madarik-inbox-premium .madarik-conversation-row,
+  .madarik-inbox-chat-premium button { transition-duration: .16s; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .madarik-inbox-premium *,
+  .madarik-inbox-chat-premium * { animation-duration: .01ms !important; transition-duration: .01ms !important; }
 }
