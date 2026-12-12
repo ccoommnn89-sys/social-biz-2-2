@@ -324,10 +324,11 @@
   .madarik-inbox-premium .madarik-conversation-row { min-height: 72px !important; padding: 9px !important; gap: 10px !important; }
   .madarik-inbox-premium .madarik-conversation-row p:first-child { font-size: 13px !important; }
   .madarik-inbox-chat-premium {
-    inset: 0 !important;
+    left: 0 !important;
+    right: 0 !important;
     width: 100vw !important;
-    height: 100dvh !important;
-    max-height: 100dvh !important;
+    height: auto !important;
+    max-height: none !important;
     border: 0 !important;
   }
   .madarik-inbox-chat-premium .madarik-chat-header { min-height: 62px !important; padding: 8px 10px !important; }
@@ -338,7 +339,7 @@
 }
 @media (min-width: 768px) and (max-width: 1023px) {
   .madarik-inbox-premium { height: 100dvh !important; margin: 0 !important; border-radius: 0 !important; }
-  .madarik-inbox-chat-premium { inset: 0 !important; width: 100vw !important; height: 100dvh !important; }
+  .madarik-inbox-chat-premium { left: 0 !important; right: 0 !important; width: 100vw !important; height: auto !important; }
 }
 
 /* Desktop workspace: persistent conversation list + active conversation side by side. */
