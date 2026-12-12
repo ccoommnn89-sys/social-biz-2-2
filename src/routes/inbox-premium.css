@@ -361,8 +361,8 @@
   .madarik-inbox-premium .madarik-inbox-hero { display: none !important; }
   .madarik-inbox-premium > div:nth-of-type(2) { padding: 16px 14px 12px !important; }
   .madarik-inbox-premium > div.relative.min-h-0 { flex: 1 1 auto; }
-  .madarik-inbox-premium::after {
-    content: "اختر محادثة من القائمة لعرض الرسائل\Aستظهر تفاصيل المحادثة هنا";
+  body:has(.madarik-inbox-premium):not(:has(.madarik-inbox-chat-premium))::after {
+    content: "اختر محادثة من القائمة لعرض الرسائل\\Aستظهر تفاصيل المحادثة هنا";
     white-space: pre-line;
     position: fixed;
     inset: 0 clamp(350px, 34vw, 460px) 0 0;
@@ -375,9 +375,8 @@
     font-size: 14px;
     background: #0d1423;
     pointer-events: none;
-    z-index: -1;
+    z-index: 39;
   }
-  body:has(.madarik-inbox-chat-premium) .madarik-inbox-premium::after { display: none; }
   .madarik-inbox-chat-premium {
     position: fixed !important;
     inset: 0 clamp(350px, 34vw, 460px) 0 0 !important;
