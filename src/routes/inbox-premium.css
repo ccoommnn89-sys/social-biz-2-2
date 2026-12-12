@@ -415,3 +415,13 @@
     padding-inline: 5px !important;
   }
 }
+
+.madarik-inbox-chat-premium .madarik-assignee-menu-select {
+  border-color: rgba(163,177,205,.18) !important;
+  background: #0d1423 !important;
+  color: #e5eaf4 !important;
+  font-size: 11px !important;
+}
+@media (max-width: 767px) {
+  .madarik-inbox-chat-premium .madarik-assignee-select { display: none !important; }
+}
