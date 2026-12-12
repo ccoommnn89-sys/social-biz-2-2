@@ -139,8 +139,6 @@ function InboxContent() {
   }, [membership, role, user, selectedId]);
 
   const loadMessages = useCallback(async (conversationId: string) => {
-    setHasOlderMessages(false);
-    setMessages([]);
     const { data, error: fetchError } = await supabase.from("messages")
       .select("id,sender_type,body,created_at,attachment_path,attachment_name,attachment_mime_type,attachment_size_bytes,attachment_kind")
       .eq("conversation_id", conversationId)
@@ -227,7 +225,9 @@ function InboxContent() {
   }, [selectedId, membership, canCreateSalesOrder, role]);
 
   useEffect(() => {
-    if (!selectedId) { setMessages([]); setCart([]); setMenuOpen(false); setSalesOpen(false); setSalesLines([]); return; }
+    if (!selectedId) { setMessages([]); setHasOlderMessages(false); setCart([]); setMenuOpen(false); setSalesOpen(false); setSalesLines([]); return; }
+    setMessages([]);
+    setHasOlderMessages(false);
     void loadMessages(selectedId);
     const channel = supabase.channel("inbox-" + selectedId)
       .on("postgres_changes", { event: "*", schema: "public", table: "messages", filter: "conversation_id=eq." + selectedId }, () => { void loadMessages(selectedId); })
