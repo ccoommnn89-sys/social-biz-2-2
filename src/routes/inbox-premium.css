@@ -195,3 +195,128 @@
     to { opacity: 1; transform: translateY(0); }
   }
 }
+
+
+/* Reference-match pass: neon violet MADARIK visual language, without demo data. */
+.madarik-inbox-premium {
+  background:
+    radial-gradient(ellipse at 50% -12%, rgba(124,58,237,.34), transparent 42%),
+    radial-gradient(ellipse at 0% 58%, rgba(88,28,135,.16), transparent 38%),
+    #080817 !important;
+  border: 1px solid rgba(168,85,247,.48) !important;
+  box-shadow: 0 0 0 1px rgba(124,58,237,.12), 0 0 34px rgba(109,40,217,.22), inset 0 0 40px rgba(76,29,149,.08);
+}
+.madarik-inbox-premium > header {
+  background: linear-gradient(180deg, rgba(10,8,27,.98), rgba(13,10,31,.9)) !important;
+  border-bottom-color: rgba(168,85,247,.24) !important;
+}
+.madarik-inbox-premium > header h1 { color: #f5edff !important; }
+.madarik-inbox-premium > header span { color: #b98aff !important; }
+.madarik-inbox-hero {
+  background:
+    radial-gradient(circle at 18% 72%, rgba(168,85,247,.32), transparent 34%),
+    linear-gradient(120deg, rgba(28,14,62,.98), rgba(16,15,43,.96) 58%, rgba(41,17,81,.98));
+  box-shadow: inset 0 1px rgba(255,255,255,.08), 0 9px 28px rgba(0,0,0,.22), 0 0 22px rgba(124,58,237,.12);
+}
+.madarik-hero-orbit {
+  border: 1px solid rgba(192,132,252,.55);
+  background: radial-gradient(circle, rgba(168,85,247,.28), rgba(76,29,149,.05) 68%, transparent 70%);
+  box-shadow: 0 0 24px rgba(168,85,247,.25), inset 0 0 18px rgba(168,85,247,.16);
+}
+.madarik-inbox-premium > div:nth-of-type(2) {
+  background: rgba(13,10,31,.82) !important;
+  border-bottom: 1px solid rgba(168,85,247,.18);
+}
+.madarik-inbox-premium > div:nth-of-type(2) label {
+  background: #17152f !important;
+  border: 1px solid rgba(167,139,250,.22);
+  border-radius: 18px !important;
+}
+.madarik-inbox-premium > div:nth-of-type(2) > div button {
+  background: #191731 !important;
+  border: 1px solid rgba(167,139,250,.2);
+  color: #d9ccff !important;
+  border-radius: 999px !important;
+}
+.madarik-inbox-premium > div:nth-of-type(2) > div button[class*="bg-[#0b8055]"],
+.madarik-inbox-premium > div:nth-of-type(2) > div button[class*="bg-[#073f2c]"] {
+  background: linear-gradient(135deg,#7c3aed,#a21caf) !important;
+  color: white !important;
+  box-shadow: 0 0 16px rgba(147,51,234,.25);
+}
+.madarik-inbox-premium > div.relative > ul {
+  gap: 8px !important;
+  padding: 10px 12px 96px !important;
+}
+.madarik-inbox-premium > div.relative > ul > li {
+  border: 1px solid rgba(167,139,250,.16) !important;
+  border-radius: 22px !important;
+  background: linear-gradient(110deg,rgba(24,22,49,.98),rgba(13,13,32,.98)) !important;
+  box-shadow: 0 5px 18px rgba(0,0,0,.2) !important;
+}
+.madarik-inbox-premium > div.relative > ul > li:first-child {
+  border-color: rgba(168,85,247,.72) !important;
+  box-shadow: 0 0 0 1px rgba(168,85,247,.18), 0 0 22px rgba(124,58,237,.22) !important;
+}
+.madarik-inbox-premium > div.relative > ul > li > button { min-height: 82px !important; }
+.madarik-inbox-premium > div.relative > ul > li > button > div:first-child {
+  background: linear-gradient(145deg,#8b5cf6,#312e81) !important;
+  border: 2px solid rgba(216,180,254,.56) !important;
+  box-shadow: 0 0 15px rgba(124,58,237,.25) !important;
+}
+.madarik-inbox-premium > div.relative > button[aria-label="محادثة جديدة"] {
+  background: linear-gradient(145deg,#c026d3,#6d28d9) !important;
+  box-shadow: 0 0 25px rgba(168,85,247,.42) !important;
+}
+.madarik-inbox-chat-premium {
+  background:
+    radial-gradient(ellipse at 100% 0%, rgba(124,58,237,.23), transparent 40%),
+    radial-gradient(ellipse at 0% 55%, rgba(88,28,135,.11), transparent 38%),
+    #080817 !important;
+}
+.madarik-inbox-chat-premium > header {
+  background: rgba(12,10,29,.98) !important;
+  border-bottom-color: rgba(168,85,247,.22) !important;
+}
+.madarik-inbox-chat-premium [class*="bg-[#202c33]"],
+.madarik-inbox-chat-premium [class*="bg-[#242629]"],
+.madarik-inbox-chat-premium [class*="bg-[#242424]"] {
+  background: linear-gradient(135deg,#24213f,#17162f) !important;
+  border-color: rgba(167,139,250,.2) !important;
+  color: #f5f0ff !important;
+}
+.madarik-inbox-chat-premium [class*="bg-[#075e45]"],
+.madarik-inbox-chat-premium [class*="bg-[#005c4b]"],
+.madarik-inbox-chat-premium [class*="bg-[#0b8055]"] {
+  background: linear-gradient(145deg,#7c3aed,#4c1d95) !important;
+  border: 1px solid rgba(216,180,254,.32) !important;
+  color: white !important;
+  box-shadow: 0 6px 20px rgba(109,40,217,.2);
+}
+.madarik-inbox-chat-premium [class*="bg-[#111111]"],
+.madarik-inbox-chat-premium [class*="bg-[#0b141a]"] {
+  background: rgba(11,9,27,.98) !important;
+}
+.madarik-inbox-chat-premium form input,
+.madarik-inbox-chat-premium form textarea {
+  color: #f5f0ff !important;
+}
+.madarik-inbox-chat-premium form button[aria-label*="إرسال"],
+.madarik-inbox-chat-premium form button[aria-label*="بدء تسجيل"] {
+  background: linear-gradient(145deg,#c026d3,#6d28d9) !important;
+  color: white !important;
+  box-shadow: 0 0 20px rgba(168,85,247,.35) !important;
+}
+.madarik-inbox-chat-premium > div:last-child button {
+  border: 1px solid rgba(167,139,250,.18);
+  background: linear-gradient(145deg,#211d40,#15142d) !important;
+}
+@media (max-width: 420px) {
+  .madarik-inbox-hero { padding: 13px !important; }
+  .madarik-inbox-hero h2 { font-size: 17px !important; }
+  .madarik-inbox-hero .madarik-hero-orbit { width: 78px !important; height: 78px !important; }
+  .madarik-inbox-hero .madarik-hero-orbit > div { width: 58px !important; height: 58px !important; font-size: 36px !important; }
+  .madarik-inbox-hero > div:last-child { gap: 5px !important; flex-wrap: wrap; }
+  .madarik-inbox-hero > div:last-child span { padding: 5px 7px !important; font-size: 9px !important; }
+  .madarik-inbox-premium > div.relative > ul > li > button { gap: 10px !important; padding-inline: 11px !important; }
+}
