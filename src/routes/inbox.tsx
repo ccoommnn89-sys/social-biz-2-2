@@ -68,6 +68,7 @@ function InboxContent() {
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [demoSelectedId, setDemoSelectedId] = useState<string | null>(null);
   const [messages, setMessages] = useState<Message[]>([]);
+  const [messagesLoading, setMessagesLoading] = useState(false);
   const [conversationAssignees, setConversationAssignees] = useState<{ user_id: string; display_name: string }[]>([]);
   const [hasOlderMessages, setHasOlderMessages] = useState(false);
   const [loadingOlderMessages, setLoadingOlderMessages] = useState(false);
@@ -139,12 +140,13 @@ function InboxContent() {
   }, [membership, role, user, selectedId]);
 
   const loadMessages = useCallback(async (conversationId: string) => {
+    setMessagesLoading(true);
     const { data, error: fetchError } = await supabase.from("messages")
       .select("id,sender_type,body,created_at,attachment_path,attachment_name,attachment_mime_type,attachment_size_bytes,attachment_kind")
       .eq("conversation_id", conversationId)
       .order("created_at", { ascending: false })
       .limit(50);
-    if (fetchError) setError(getArabicErrorMessage(fetchError));
+    if (fetchError) { setError(getArabicErrorMessage(fetchError)); setMessagesLoading(false); }
     else {
       const hydrated = await Promise.all((data ?? []).map(async (row) => {
         const message = row as Message;
@@ -154,6 +156,7 @@ function InboxContent() {
       }));
       setHasOlderMessages(hydrated.length === 50);
       setMessages(hydrated.reverse());
+      setMessagesLoading(false);
     }
   }, []);
 
@@ -225,8 +228,9 @@ function InboxContent() {
   }, [selectedId, membership, canCreateSalesOrder, role]);
 
   useEffect(() => {
-    if (!selectedId) { setMessages([]); setHasOlderMessages(false); setCart([]); setMenuOpen(false); setSalesOpen(false); setSalesLines([]); return; }
+    if (!selectedId) { setMessages([]); setMessagesLoading(false); setHasOlderMessages(false); setCart([]); setMenuOpen(false); setSalesOpen(false); setSalesLines([]); return; }
     setMessages([]);
+    setMessagesLoading(true);
     setHasOlderMessages(false);
     void loadMessages(selectedId);
     const channel = supabase.channel("inbox-" + selectedId)
@@ -888,7 +892,7 @@ function InboxContent() {
             <div ref={messagesScrollRef} className="madarik-message-scroll relative min-h-0 flex-1 space-y-3 overflow-x-hidden overflow-y-auto overscroll-contain bg-[#090909] px-3 py-4 sm:px-[clamp(1rem,5vw,4rem)] sm:py-5" style={{ backgroundImage: "radial-gradient(rgba(255,255,255,.075) .8px, transparent .8px), radial-gradient(rgba(255,255,255,.045) .8px, transparent .8px)", backgroundPosition: "0 0, 11px 11px", backgroundSize: "22px 22px" }}>
               {hasOlderMessages && <div className="flex justify-center pb-2"><button type="button" onClick={() => void loadOlderMessages()} disabled={loadingOlderMessages} className="rounded-full border border-white/10 bg-[#182238] px-4 py-2 text-[11px] font-semibold text-[#c8d3e7] disabled:opacity-50">{loadingOlderMessages ? "جارٍ تحميل الرسائل..." : "تحميل رسائل أقدم"}</button></div>}
             <div className="mx-auto mb-4 w-fit rounded-lg border border-black/5 bg-[#182229] px-3 py-1.5 text-[10px] font-medium text-[#c5d1d8] shadow-sm">بداية المحادثة</div>
-              {messages.length ? messages.map((m) => <div key={m.id} className={m.sender_type === "customer" ? "flex justify-start" : m.sender_type === "system" ? "flex justify-center" : "flex justify-end"}>
+              {messagesLoading && messages.length === 0 ? <p className="mx-auto mt-10 w-fit rounded-xl bg-card/85 px-4 py-3 text-center text-xs text-muted-foreground shadow-sm">جارٍ تحميل الرسائل...</p> : messages.length ? messages.map((m) => <div key={m.id} className={m.sender_type === "customer" ? "flex justify-start" : m.sender_type === "system" ? "flex justify-center" : "flex justify-end"}>
                 {m.sender_type === "system" ? <div className="max-w-[90%] rounded-xl bg-card/80 px-3 py-1.5 text-center text-[11px] text-muted-foreground shadow-sm">{m.body}<span className="ms-2 text-[9px] opacity-70">{new Date(m.created_at).toLocaleTimeString("ar-IQ",{hour:"2-digit",minute:"2-digit"})}</span></div> :
                 <div className={"relative max-w-[88%] rounded-[18px] px-3.5 py-2.5 text-[14px] leading-[1.5rem] shadow-[0_2px_3px_rgba(0,0,0,.22)] sm:max-w-[72%] " + (m.sender_type === "customer" ? "rounded-tr-[5px] bg-[#242629] text-[#f5f5f5]" : m.sender_type === "ai" ? "rounded-tl-[5px] bg-[#343044] text-[#eee8ff]" : "rounded-tl-[5px] bg-[#075e45] text-white")}>
                   
