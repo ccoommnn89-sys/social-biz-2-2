@@ -110,7 +110,11 @@ async function mockWorkspaceApi(page: Page) {
     }
     if (path.endsWith("/messages")) {
       if (method === "GET") {
-        await route.fulfill({ status: 200, headers, body: JSON.stringify([...messages, ...sentMessages]) });
+        const rows = [...messages, ...sentMessages];
+        if (url.searchParams.get("order")?.startsWith("created_at.desc")) {
+          rows.sort((left, right) => String(right.created_at).localeCompare(String(left.created_at)));
+        }
+        await route.fulfill({ status: 200, headers, body: JSON.stringify(rows) });
       } else if (method === "POST") {
         const body = request.postDataJSON() as Record<string, unknown>;
         sentMessages.push({ ...body, id: "sent-message", created_at: new Date().toISOString(), attachment_path: null, attachment_kind: null });
