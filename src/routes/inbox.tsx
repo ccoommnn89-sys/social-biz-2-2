@@ -139,6 +139,8 @@ function InboxContent() {
   }, [membership, role, user, selectedId]);
 
   const loadMessages = useCallback(async (conversationId: string) => {
+    setHasOlderMessages(false);
+    setMessages([]);
     const { data, error: fetchError } = await supabase.from("messages")
       .select("id,sender_type,body,created_at,attachment_path,attachment_name,attachment_mime_type,attachment_size_bytes,attachment_kind")
       .eq("conversation_id", conversationId)
