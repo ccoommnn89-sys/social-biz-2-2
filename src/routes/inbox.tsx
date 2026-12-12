@@ -68,6 +68,7 @@ function InboxContent() {
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [demoSelectedId, setDemoSelectedId] = useState<string | null>(null);
   const [messages, setMessages] = useState<Message[]>([]);
+  const [conversationAssignees, setConversationAssignees] = useState<{ user_id: string; display_name: string }[]>([]);
   const messagesEndRef = useRef<HTMLDivElement | null>(null);
   const messagesScrollRef = useRef<HTMLDivElement | null>(null);
   const fileInputRef = useRef<HTMLInputElement | null>(null);
@@ -365,6 +366,34 @@ function InboxContent() {
   }, [membership]);
 
   useEffect(() => { if (teamGroupOpen) void loadTeamGroupMessages(); }, [teamGroupOpen, loadTeamGroupMessages]);
+  useEffect(() => {
+    if (!selected || !membership || !canManage) {
+      setConversationAssignees([]);
+      return;
+    }
+    let active = true;
+    supabase.from("company_members")
+      .select("user_id")
+      .eq("company_id", membership.companyId)
+      .eq("branch_id", selected.branch_id)
+      .eq("role", "agent")
+      .eq("employee_type", "electronic")
+      .then(async ({ data, error: membersError }) => {
+        if (!active) return;
+        if (membersError) { setError(getArabicErrorMessage(membersError)); setConversationAssignees([]); return; }
+        const ids = (data ?? []).map((member) => member.user_id);
+        if (!ids.length) { setConversationAssignees([]); return; }
+        const { data: profiles, error: profilesError } = await supabase.from("profiles").select("id,display_name").in("id", ids);
+        if (!active) return;
+        if (profilesError) { setError(getArabicErrorMessage(profilesError)); setConversationAssignees([]); return; }
+        setConversationAssignees(ids.map((id) => ({
+          user_id: id,
+          display_name: profiles?.find((profile) => profile.id === id)?.display_name || "موظف إلكتروني",
+        })));
+      });
+    return () => { active = false; };
+  }, [selected?.id, selected?.branch_id, membership, canManage]);
+
   useEffect(() => {
     if (!teamGroupOpen || !membership) return;
     const channel = supabase.channel("company-group-" + membership.companyId)
@@ -689,6 +718,28 @@ function InboxContent() {
     }
   }
 
+  async function assignConversationTo(userId: string) {
+    if (!selected || !membership || !canManage) return;
+    const nextAssignee = userId || null;
+    if (nextAssignee && !conversationAssignees.some((member) => member.user_id === nextAssignee)) {
+      setError("الموظف المحدد غير متاح ضمن موظفي الفرع الإلكترونيين.");
+      return;
+    }
+    setError("");
+    const { data, error: assignError } = await supabase.from("conversations")
+      .update({ assigned_to: nextAssignee, status: nextAssignee ? "human" : "waiting", updated_at: new Date().toISOString() })
+      .eq("id", selected.id)
+      .eq("company_id", membership.companyId)
+      .eq("branch_id", selected.branch_id)
+      .select("id")
+      .maybeSingle();
+    if (assignError) { setError(getArabicErrorMessage(assignError)); return; }
+    if (!data) { setError("تعذر إسناد المحادثة. تحقق من صلاحيات الفرع ثم أعد المحاولة."); return; }
+    await recordAudit(membership.companyId, nextAssignee ? "إسناد أو نقل محادثة" : "إلغاء إسناد محادثة", "conversation", selected.id, { assigned_to: nextAssignee });
+    setNotice(nextAssignee ? "تم تحديث الموظف المسؤول عن المحادثة." : "أُعيدت المحادثة إلى قائمة انتظار الموظفين.");
+    await loadConversations();
+  }
+
   async function updateConversationStatus(nextStatus: "human" | "closed") {
     if (!selected || !membership || !canManage) return;
     setChatMenuOpen(false);
@@ -774,6 +825,7 @@ function InboxContent() {
               <button type="button" aria-label="العودة إلى الصفحة الرئيسية" onClick={() => setSelectedId(null)} className="grid size-9 shrink-0 place-items-center rounded-full text-white hover:bg-white/10"><ArrowRight className="size-6"/></button>
               <div className="grid size-10 shrink-0 place-items-center rounded-full bg-[#263b43] text-sm font-bold text-white">{selected.customer_name.slice(0,1)}</div>
               <div className="min-w-0 flex-1"><p className="truncate text-[15px] font-bold text-white">{selected.customer_name}</p><p className="text-[10px] text-[#aebac1]">{platformLabels[selected.platform]}</p></div><div className="relative shrink-0"><button type="button" aria-label="خيارات المحادثة" onClick={() => setChatMenuOpen((open) => !open)} className="inbox-plain-control grid size-9 place-items-center rounded-full text-white hover:bg-white/10"><ChevronDown className="size-5"/></button>{chatMenuOpen && <div className="absolute left-0 top-10 z-50 min-w-44 rounded-xl border border-[#39464d] bg-[#17232a] p-1 shadow-xl"><button type="button" onClick={() => { setChatMenuOpen(false); void loadMessages(selected.id); }} className="block w-full rounded-lg px-3 py-2 text-right text-xs text-white hover:bg-white/10">تحديث المحادثة</button>{canManage && <button type="button" onClick={() => void updateConversationStatus(selected.status === "closed" ? "human" : "closed")} className="block w-full rounded-lg px-3 py-2 text-right text-xs text-white hover:bg-white/10">{selected.status === "closed" ? "إعادة فتح المحادثة" : "إغلاق المحادثة"}</button>}<button type="button" onClick={() => { setChatMenuOpen(false); setTeamGroupOpen(true); }} className="block w-full rounded-lg px-3 py-2 text-right text-xs text-white hover:bg-white/10">مجموعة فريق العمل</button><button type="button" onClick={() => { setChatMenuOpen(false); void navigator.clipboard.writeText(selected.id).then(() => setNotice("تم نسخ رقم المحادثة.")); }} className="block w-full rounded-lg px-3 py-2 text-right text-xs text-white hover:bg-white/10">نسخ رقم المحادثة</button></div>}</div>
+              {canManage && <select aria-label="إسناد المحادثة" value={selected.assigned_to ?? ""} disabled={selected.status === "closed"} onChange={(event) => void assignConversationTo(event.target.value)} className="madarik-assignee-select max-w-[150px] min-w-0 rounded-lg border border-white/10 bg-[#0d1423] px-2 py-2 text-[10px] text-white disabled:opacity-50"><option value="">بانتظار الإسناد</option>{selected.assigned_to && !conversationAssignees.some((member) => member.user_id === selected.assigned_to) && <option value={selected.assigned_to}>المسؤول الحالي</option>}{conversationAssignees.map((member) => <option key={member.user_id} value={member.user_id}>{member.display_name}</option>)}</select>}
               {selected.assigned_to === user?.id ? <span className="shrink-0 rounded-full bg-[#0b8055] px-2 py-1 text-[10px] font-bold text-white">مستلم</span> : role === "agent" || (canManage && selected.status !== "closed" && !selected.assigned_to) ? <button onClick={() => void takeConversation()} className="shrink-0 rounded-full bg-[#0b8055] px-2.5 py-2 text-[10px] font-bold text-white">استلام</button> : null}
             </div>
             {isRestaurant && quotes.length > 0 && <div className="border-b bg-card p-3"><div className="mb-2 flex items-center justify-between"><p className="text-xs font-bold">عروض الطلبات</p><button type="button" onClick={() => selected && void loadQuotes(selected.id)} className="text-[11px] text-primary">تحديث الحالة</button></div><div className="space-y-2">{quotes.map((quote) => <div key={quote.id} className="flex flex-wrap items-center justify-between gap-2 rounded-xl border p-2.5"><div><p className="text-xs font-semibold">{Number(quote.total_amount).toLocaleString("en-US")} {quote.currency_code}</p><p className="mt-1 text-[10px] text-muted-foreground">{quote.status === "pending_customer" ? "بانتظار تأكيد الزبون" : quote.status === "confirmed" ? "الزبون أكد الطلب" : quote.status === "sent_to_kitchen" ? "أُرسل للمطبخ" : quote.status === "expired" ? "انتهت الصلاحية" : "ملغي"}</p></div>{quote.status === "confirmed" && <button type="button" disabled={dispatchingQuote === quote.id} onClick={() => void dispatchQuote(quote)} className="rounded-lg bg-primary px-3 py-2 text-xs font-bold text-primary-foreground disabled:opacity-50">{dispatchingQuote === quote.id ? "جارٍ الإرسال..." : "إرسال للمطبخ"}</button>}{quote.status === "pending_customer" && <Pill tone="warning">بانتظار الزبون</Pill>}{["pending_customer", "confirmed"].includes(quote.status) && <button type="button" disabled={cancelingQuote === quote.id} onClick={() => void cancelQuote(quote)} className="rounded-lg border border-destructive/30 px-3 py-2 text-xs font-semibold text-destructive disabled:opacity-50">{cancelingQuote === quote.id ? "جارٍ الإلغاء..." : "إلغاء العرض"}</button>}{quote.status === "sent_to_kitchen" && <Pill tone="success">قيد التحضير</Pill>}</div>)}</div></div>}
