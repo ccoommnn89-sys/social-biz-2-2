@@ -643,6 +643,7 @@ function InboxContent() {
 
   async function sendMessage() {
     if (!selected || !user || !membership || !draft.trim()) return;
+    if (selected.status === "closed") { setError("المحادثة مغلقة. أعد فتحها قبل إضافة رد جديد."); return; }
     setSending(true); setError(""); setNotice("");
     const { error: insertError } = await supabase.from("messages").insert({
       company_id: membership.companyId, conversation_id: selected.id, sender_type: "agent",
@@ -686,6 +687,30 @@ function InboxContent() {
         await loadConversations();
       }
     }
+  }
+
+  async function updateConversationStatus(nextStatus: "human" | "closed") {
+    if (!selected || !membership || !canManage) return;
+    setChatMenuOpen(false);
+    setError("");
+    const { data, error: updateError } = await supabase
+      .from("conversations")
+      .update({ status: nextStatus, updated_at: new Date().toISOString() })
+      .eq("id", selected.id)
+      .eq("company_id", membership.companyId)
+      .select("id")
+      .maybeSingle();
+    if (updateError) {
+      setError(getArabicErrorMessage(updateError));
+      return;
+    }
+    if (!data) {
+      setError("تعذر تغيير حالة المحادثة. تحقق من صلاحياتك ثم حدّث القائمة.");
+      return;
+    }
+    await recordAudit(membership.companyId, nextStatus === "closed" ? "إغلاق محادثة" : "إعادة فتح محادثة", "conversation", selected.id);
+    setNotice(nextStatus === "closed" ? "تم إغلاق المحادثة." : "تمت إعادة فتح المحادثة.");
+    await loadConversations();
   }
 
   return (
@@ -748,7 +773,7 @@ function InboxContent() {
             <div className="madarik-chat-header relative z-10 flex min-h-[82px] shrink-0 items-center gap-2 border-b border-[#262626] bg-[#111111] px-3 py-2 text-white shadow-lg sm:px-4">
               <button type="button" aria-label="العودة إلى الصفحة الرئيسية" onClick={() => setSelectedId(null)} className="grid size-9 shrink-0 place-items-center rounded-full text-white hover:bg-white/10"><ArrowRight className="size-6"/></button>
               <div className="grid size-10 shrink-0 place-items-center rounded-full bg-[#263b43] text-sm font-bold text-white">{selected.customer_name.slice(0,1)}</div>
-              <div className="min-w-0 flex-1"><p className="truncate text-[15px] font-bold text-white">{selected.customer_name}</p><p className="text-[10px] text-[#aebac1]">{platformLabels[selected.platform]}</p></div><div className="relative shrink-0"><button type="button" aria-label="خيارات المحادثة" onClick={() => setChatMenuOpen((open) => !open)} className="inbox-plain-control grid size-9 place-items-center rounded-full text-white hover:bg-white/10"><ChevronDown className="size-5"/></button>{chatMenuOpen && <div className="absolute left-0 top-10 z-50 min-w-44 rounded-xl border border-[#39464d] bg-[#17232a] p-1 shadow-xl"><button type="button" onClick={() => { setChatMenuOpen(false); void loadMessages(selected.id); }} className="block w-full rounded-lg px-3 py-2 text-right text-xs text-white hover:bg-white/10">تحديث المحادثة</button><button type="button" onClick={() => { setChatMenuOpen(false); setTeamGroupOpen(true); }} className="block w-full rounded-lg px-3 py-2 text-right text-xs text-white hover:bg-white/10">مجموعة فريق العمل</button><button type="button" onClick={() => { setChatMenuOpen(false); void navigator.clipboard.writeText(selected.id).then(() => setNotice("تم نسخ رقم المحادثة.")); }} className="block w-full rounded-lg px-3 py-2 text-right text-xs text-white hover:bg-white/10">نسخ رقم المحادثة</button></div>}</div>
+              <div className="min-w-0 flex-1"><p className="truncate text-[15px] font-bold text-white">{selected.customer_name}</p><p className="text-[10px] text-[#aebac1]">{platformLabels[selected.platform]}</p></div><div className="relative shrink-0"><button type="button" aria-label="خيارات المحادثة" onClick={() => setChatMenuOpen((open) => !open)} className="inbox-plain-control grid size-9 place-items-center rounded-full text-white hover:bg-white/10"><ChevronDown className="size-5"/></button>{chatMenuOpen && <div className="absolute left-0 top-10 z-50 min-w-44 rounded-xl border border-[#39464d] bg-[#17232a] p-1 shadow-xl"><button type="button" onClick={() => { setChatMenuOpen(false); void loadMessages(selected.id); }} className="block w-full rounded-lg px-3 py-2 text-right text-xs text-white hover:bg-white/10">تحديث المحادثة</button>{canManage && <button type="button" onClick={() => void updateConversationStatus(selected.status === "closed" ? "human" : "closed")} className="block w-full rounded-lg px-3 py-2 text-right text-xs text-white hover:bg-white/10">{selected.status === "closed" ? "إعادة فتح المحادثة" : "إغلاق المحادثة"}</button>}<button type="button" onClick={() => { setChatMenuOpen(false); setTeamGroupOpen(true); }} className="block w-full rounded-lg px-3 py-2 text-right text-xs text-white hover:bg-white/10">مجموعة فريق العمل</button><button type="button" onClick={() => { setChatMenuOpen(false); void navigator.clipboard.writeText(selected.id).then(() => setNotice("تم نسخ رقم المحادثة.")); }} className="block w-full rounded-lg px-3 py-2 text-right text-xs text-white hover:bg-white/10">نسخ رقم المحادثة</button></div>}</div>
               {selected.assigned_to === user?.id ? <span className="shrink-0 rounded-full bg-[#0b8055] px-2 py-1 text-[10px] font-bold text-white">مستلم</span> : role === "agent" || (canManage && selected.status !== "closed" && !selected.assigned_to) ? <button onClick={() => void takeConversation()} className="shrink-0 rounded-full bg-[#0b8055] px-2.5 py-2 text-[10px] font-bold text-white">استلام</button> : null}
             </div>
             {isRestaurant && quotes.length > 0 && <div className="border-b bg-card p-3"><div className="mb-2 flex items-center justify-between"><p className="text-xs font-bold">عروض الطلبات</p><button type="button" onClick={() => selected && void loadQuotes(selected.id)} className="text-[11px] text-primary">تحديث الحالة</button></div><div className="space-y-2">{quotes.map((quote) => <div key={quote.id} className="flex flex-wrap items-center justify-between gap-2 rounded-xl border p-2.5"><div><p className="text-xs font-semibold">{Number(quote.total_amount).toLocaleString("en-US")} {quote.currency_code}</p><p className="mt-1 text-[10px] text-muted-foreground">{quote.status === "pending_customer" ? "بانتظار تأكيد الزبون" : quote.status === "confirmed" ? "الزبون أكد الطلب" : quote.status === "sent_to_kitchen" ? "أُرسل للمطبخ" : quote.status === "expired" ? "انتهت الصلاحية" : "ملغي"}</p></div>{quote.status === "confirmed" && <button type="button" disabled={dispatchingQuote === quote.id} onClick={() => void dispatchQuote(quote)} className="rounded-lg bg-primary px-3 py-2 text-xs font-bold text-primary-foreground disabled:opacity-50">{dispatchingQuote === quote.id ? "جارٍ الإرسال..." : "إرسال للمطبخ"}</button>}{quote.status === "pending_customer" && <Pill tone="warning">بانتظار الزبون</Pill>}{["pending_customer", "confirmed"].includes(quote.status) && <button type="button" disabled={cancelingQuote === quote.id} onClick={() => void cancelQuote(quote)} className="rounded-lg border border-destructive/30 px-3 py-2 text-xs font-semibold text-destructive disabled:opacity-50">{cancelingQuote === quote.id ? "جارٍ الإلغاء..." : "إلغاء العرض"}</button>}{quote.status === "sent_to_kitchen" && <Pill tone="success">قيد التحضير</Pill>}</div>)}</div></div>}
