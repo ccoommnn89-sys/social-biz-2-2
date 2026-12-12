@@ -14,7 +14,7 @@ import { pageHead } from "@/lib/seo";
 
 export const Route = createFileRoute("/inbox")({
   validateSearch: (search: Record<string, unknown>) => ({
-    status: (["all", "open", "ai", "waiting", "closed"].includes(String(search.status))
+    status: (["all", "open", "ai", "waiting", "human", "closed"].includes(String(search.status))
       ? String(search.status)
       : "all") as "all" | "open" | "ai" | "waiting" | "closed",
   }),
@@ -55,7 +55,7 @@ function InboxContent() {
   const { membership, user } = useAuth();
   const { role } = useRole();
   const { status: initialStatus } = Route.useSearch();
-  const [statusFilter, setStatusFilter] = useState<"all" | "open" | "ai" | "waiting" | "closed">(initialStatus);
+  const [statusFilter, setStatusFilter] = useState<"all" | "open" | "ai" | "waiting" | "human" | "closed">(initialStatus);
   const [filter, setFilter] = useState<"all" | Platform>("all");
   const [inboxTab, setInboxTab] = useState<"all" | "unread" | "groups">("all");
   const [inboxSearch, setInboxSearch] = useState("");
@@ -719,7 +719,7 @@ function InboxContent() {
             <Search className="size-4 shrink-0"/><input value={inboxSearch} onChange={(event)=>setInboxSearch(event.target.value)} placeholder="بحث" aria-label="بحث في المحادثات" className="min-w-0 flex-1 bg-transparent text-right text-[14px] font-medium text-white outline-none placeholder:text-[#8fa0a8]"/>
           </label>
           <div className="flex items-center gap-2 overflow-x-auto pb-1">
-            {([["all","الكل"],["unread","غير مقروءة"],["groups","المجموعات"]] as const).map(([value,label])=><button key={value} onClick={()=>setInboxTab(value)} className={"inbox-plain-control shrink-0 rounded-full px-3 py-1.5 text-[12px] font-semibold transition-colors "+(inboxTab===value?"bg-[#073f2c] text-[#c4f4d5]":"bg-[#202d34] text-[#91a1a9]")}>{label}</button>)}
+            [{value:"all",label:"الكل"},{value:"open",label:"مفتوحة"},{value:"waiting",label:"بانتظار موظف"},{value:"ai",label:"المساعد الذكي"},{value:"human",label:"مع الموظف"},{value:"closed",label:"مغلقة"}].map(({value,label})=><button key={value} type="button" onClick={()=>setStatusFilter(value as typeof statusFilter)} aria-pressed={statusFilter===value} className={"madarik-filter-chip inbox-plain-control shrink-0 rounded-full px-3 py-1.5 text-[12px] font-semibold transition-colors "+(statusFilter===value?"is-active":"")}>{label}</button>)}
           </div>
           <div className="flex gap-2 overflow-x-auto pb-1">
             {filters.map((f) => <button key={f} onClick={() => setFilter(f)} className={"inbox-plain-control shrink-0 rounded-full px-3 py-1.5 text-[11px] font-semibold "+(filter===f?"bg-[#0b8055] text-white":"bg-[#202d34] text-[#91a1a9]")}>{f === "all" ? "كل المنصات" : platformLabels[f]}</button>)}
@@ -730,11 +730,11 @@ function InboxContent() {
         {error && <p role="alert" className="mx-4 mb-3 rounded-xl bg-red-950/50 px-3 py-2 text-xs text-red-200">{error}</p>}
         {notice && <p role="status" className="mx-4 mb-3 rounded-xl bg-[#123b2e] px-3 py-2 text-xs leading-6 text-[#b8f0d0]">{notice}</p>}
         {loading && visible.length===0 && demoVisible.length===0 ? <p className="py-10 text-center text-sm text-[#91a1a9]">جارٍ تحميل المحادثات...</p> : (visible.length || demoVisible.length) ? <ul className="space-y-0">
-          {visible.map((c)=><li key={c.id}><button onClick={()=>{setDemoSelectedId(null);setSelectedId(c.id);}} className="inbox-plain-control flex min-h-[96px] w-full min-w-0 items-center gap-4 px-4 py-3 text-right hover:bg-white/[0.035]">
+          {visible.map((c)=><li key={c.id}><button onClick={()=>{setDemoSelectedId(null);setSelectedId(c.id);}} className="madarik-conversation-row inbox-plain-control flex min-h-[96px] w-full min-w-0 items-center gap-4 px-4 py-3 text-right hover:bg-white/[0.035]" aria-pressed={selectedId===c.id}>
             <div className="grid size-[60px] shrink-0 place-items-center rounded-full bg-[#7968ad] text-white"><UserRound className="size-8"/></div>
             <div className="min-w-0 flex-1"><div className="flex items-center justify-between gap-3"><p className="min-w-0 truncate text-[19px] font-extrabold text-[#e9edef]">{c.customer_name}</p><span className="shrink-0 text-[14px] font-medium text-[#91a1a9]">{new Date(c.last_message_at).toLocaleDateString("ar-IQ",{day:"numeric",month:"numeric"})}</span></div><p className="mt-0.5 truncate text-[12px] text-[#91a1a9]">{platformLabels[c.platform]} · محادثة محفوظة</p><p className="mt-0.5 truncate text-[10px] text-[#70828b]">{statusLabels[c.status]}</p></div>
           </button></li>)}
-          {demoVisible.map((c)=><li key={c.id}><button onClick={()=>{setSelectedId(null);setDemoSelectedId(c.id);}} className="inbox-plain-control flex min-h-[96px] w-full items-center gap-4 px-4 py-3 text-right hover:bg-white/[0.035]">
+          {demoVisible.map((c)=><li key={c.id}><button onClick={()=>{setSelectedId(null);setDemoSelectedId(c.id);}} className="madarik-conversation-row inbox-plain-control flex min-h-[96px] w-full items-center gap-4 px-4 py-3 text-right hover:bg-white/[0.035]" aria-pressed={demoSelectedId===c.id}>
             <div className="grid size-[60px] shrink-0 place-items-center rounded-full bg-[#7968ad] text-white"><UserRound className="size-8"/></div>
             <div className="min-w-0 flex-1"><div className="flex items-center justify-between gap-3"><p className="truncate text-[19px] font-extrabold text-[#e9edef]">{c.customer}</p><span className="shrink-0 text-[14px] font-medium text-[#91a1a9]">{c.time}</span></div><p className="mt-0.5 truncate text-[12px] text-[#91a1a9]">{c.preview}</p><p className="mt-0.5 truncate text-[10px] text-[#657780]">{c.company} · {platformLabels[c.platform]} · اختبار</p></div>
           </button></li>)}
