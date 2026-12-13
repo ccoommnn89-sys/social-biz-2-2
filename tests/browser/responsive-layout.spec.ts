@@ -232,6 +232,12 @@ test("inbox list, conversation, composer and scrolling fit target widths and sho
   await page.getByRole("link", { name: /صندوق الرسائل/ }).first().click();
   await expect(page.getByRole("heading", { name: "مدارك", exact: true })).toBeVisible();
   await page.screenshot({ path: "test-results/screenshots/inbox-list-390x844.png" });
+  const liveConversationList = page.locator('[aria-label="المحادثات الحقيقية"]');
+  const demoConversationSection = page.locator('[aria-label="المحادثات التجريبية"]');
+  await expect(liveConversationList).toBeVisible();
+  await expect(demoConversationSection).toBeVisible();
+  await expect(demoConversationSection).toContainText("أمثلة تجريبية منفصلة");
+  await expect(liveConversationList).not.toContainText("سارة أحمد");
 
   const conversationRow = page.locator("button").filter({ hasText: "اسم عميل طويل جداً" }).first();
   await expect(conversationRow).toBeVisible({ timeout: 30_000 });
