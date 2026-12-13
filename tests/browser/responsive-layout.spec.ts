@@ -245,7 +245,7 @@ test("inbox list, conversation, composer and scrolling fit target widths and sho
   const overlay = page.locator('body > div[dir="rtl"]').last();
   await expect(overlay.getByRole("button", { name: "العودة إلى الصفحة الرئيسية" })).toBeVisible();
   const composer = overlay.locator('textarea[placeholder="اكتب رسالة..."]').locator("xpath=ancestor::form[1]");
-  const quickActions = overlay.locator("div.overflow-x-auto").last().locator("xpath=ancestor::div[1]");
+  const quickActions = overlay.locator(".madarik-message-quick-actions");
   const messagePane = overlay.locator("div[style*='background-image']").first();
 
   for (let index = 0; index < widths.length; index += 1) {
