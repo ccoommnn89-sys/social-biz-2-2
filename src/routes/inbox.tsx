@@ -860,16 +860,21 @@ function InboxContent() {
       <div className="relative min-h-0 min-w-0 flex-1 overflow-y-auto overscroll-y-contain touch-pan-y" style={{ WebkitOverflowScrolling: "touch" }}>
         {error && <p role="alert" className="mx-4 mb-3 rounded-xl bg-red-950/50 px-3 py-2 text-xs text-red-200">{error}</p>}
         {notice && <p role="status" className="mx-4 mb-3 rounded-xl bg-[#123b2e] px-3 py-2 text-xs leading-6 text-[#b8f0d0]">{notice}</p>}
-        {loading && visible.length===0 && demoVisible.length===0 ? <p className="py-10 text-center text-sm text-[#91a1a9]">جارٍ تحميل المحادثات...</p> : (visible.length || demoVisible.length) ? <ul className="space-y-0">
+        {loading && visible.length===0 ? <p className="py-10 text-center text-sm text-[#91a1a9]">جارٍ تحميل المحادثات...</p> : visible.length ? <ul aria-label="المحادثات الحقيقية" className="space-y-0">
           {visible.map((c)=><li key={c.id}><button onClick={()=>{setDemoSelectedId(null);setSelectedId(c.id);}} className="madarik-conversation-row inbox-plain-control flex min-h-[96px] w-full min-w-0 items-center gap-4 px-4 py-3 text-right hover:bg-white/[0.035]" aria-pressed={selectedId===c.id}>
             <div className="grid size-[60px] shrink-0 place-items-center rounded-full bg-[#7968ad] text-white"><UserRound className="size-8"/></div>
             <div className="min-w-0 flex-1"><div className="flex items-center justify-between gap-3"><p className="min-w-0 truncate text-[19px] font-extrabold text-[#e9edef]">{c.customer_name}</p><span className="shrink-0 text-[14px] font-medium text-[#91a1a9]">{new Date(c.last_message_at).toLocaleDateString("ar-IQ",{day:"numeric",month:"numeric"})}</span></div><p className="mt-0.5 truncate text-[12px] text-[#91a1a9]">{platformLabels[c.platform]} · محادثة محفوظة</p><p className="mt-0.5 truncate text-[10px] text-[#70828b]">{statusLabels[c.status]}</p></div>
           </button></li>)}
-          {demoVisible.map((c)=><li key={c.id}><button onClick={()=>{setSelectedId(null);setDemoSelectedId(c.id);}} className="madarik-conversation-row inbox-plain-control flex min-h-[96px] w-full items-center gap-4 px-4 py-3 text-right hover:bg-white/[0.035]" aria-pressed={demoSelectedId===c.id}>
-            <div className="grid size-[60px] shrink-0 place-items-center rounded-full bg-[#7968ad] text-white"><UserRound className="size-8"/></div>
-            <div className="min-w-0 flex-1"><div className="flex items-center justify-between gap-3"><p className="truncate text-[19px] font-extrabold text-[#e9edef]">{c.customer}</p><span className="shrink-0 text-[14px] font-medium text-[#91a1a9]">{c.time}</span></div><p className="mt-0.5 truncate text-[12px] text-[#91a1a9]">{c.preview}</p><p className="mt-0.5 truncate text-[10px] text-[#657780]">{c.company} · {platformLabels[c.platform]} · اختبار</p></div>
-          </button></li>)}
-        </ul> : <p className="px-6 py-12 text-center text-sm text-[#91a1a9]">ماكو محادثات مطابقة للبحث.</p>}
+        </ul> : !loading ? <p className="px-6 py-12 text-center text-sm text-[#91a1a9]">ماكو محادثات حقيقية مطابقة للبحث.</p> : null}
+        {demoVisible.length > 0 && <section aria-label="المحادثات التجريبية" className="mx-3 mb-4 mt-3 overflow-hidden rounded-xl border border-dashed border-amber-500/40 bg-amber-950/10">
+          <div className="border-b border-amber-500/20 px-4 py-2"><p className="text-[11px] font-bold text-amber-200">أمثلة تجريبية منفصلة — ليست محادثات زبائن حقيقية</p></div>
+          <ul className="space-y-0">
+            {demoVisible.map((c)=><li key={c.id}><button onClick={()=>{setSelectedId(null);setDemoSelectedId(c.id);}} className="madarik-conversation-row inbox-plain-control flex min-h-[96px] w-full items-center gap-4 px-4 py-3 text-right hover:bg-white/[0.035]" aria-pressed={demoSelectedId===c.id}>
+              <div className="grid size-[60px] shrink-0 place-items-center rounded-full bg-[#7968ad] text-white"><UserRound className="size-8"/></div>
+              <div className="min-w-0 flex-1"><div className="flex items-center justify-between gap-3"><p className="truncate text-[19px] font-extrabold text-[#e9edef]">{c.customer}</p><span className="shrink-0 text-[14px] font-medium text-[#91a1a9]">{c.time}</span></div><p className="mt-0.5 truncate text-[12px] text-[#91a1a9]">{c.preview}</p><p className="mt-0.5 truncate text-[10px] text-[#657780]">{c.company} · {platformLabels[c.platform]} · اختبار</p></div>
+            </button></li>)}
+          </ul>
+        </section>}
         <button type="button" onClick={()=>setNotice("إنشاء محادثة جديدة غير متاح في وضع الاختبار الحالي. ستظهر المحادثات عند وصولها عبر القنوات الرسمية بعد ربطها.")} aria-label="محادثة جديدة" className="fixed bottom-[calc(env(safe-area-inset-bottom)+1rem)] left-[calc(env(safe-area-inset-left)+1rem)] z-30 grid size-12 place-items-center rounded-2xl bg-[#20c875] text-[#071b16] shadow-xl hover:bg-[#18b969]"><span className="relative grid size-8 place-items-center rounded-lg bg-[#06251b] text-[#20c875]"><Plus className="size-5"/><span className="absolute -bottom-1 -right-1 text-sm">●</span></span></button>
       </div>
       </section>
