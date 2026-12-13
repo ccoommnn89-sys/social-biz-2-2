@@ -110,7 +110,11 @@ async function mockWorkspaceApi(page: Page) {
     }
     if (path.endsWith("/messages")) {
       if (method === "GET") {
-        await route.fulfill({ status: 200, headers, body: JSON.stringify([...messages, ...sentMessages]) });
+        const rows = [...messages, ...sentMessages];
+        if (url.searchParams.get("order")?.startsWith("created_at.desc")) {
+          rows.sort((left, right) => String(right.created_at).localeCompare(String(left.created_at)));
+        }
+        await route.fulfill({ status: 200, headers, body: JSON.stringify(rows) });
       } else if (method === "POST") {
         const body = request.postDataJSON() as Record<string, unknown>;
         sentMessages.push({ ...body, id: "sent-message", created_at: new Date().toISOString(), attachment_path: null, attachment_kind: null });
@@ -226,8 +230,14 @@ test("inbox list, conversation, composer and scrolling fit target widths and sho
   }
 
   await page.getByRole("link", { name: /صندوق الرسائل/ }).first().click();
-  await expect(page.getByRole("heading", { name: "المحادثات", exact: true })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "مدارك", exact: true })).toBeVisible();
   await page.screenshot({ path: "test-results/screenshots/inbox-list-390x844.png" });
+  const liveConversationList = page.locator('[aria-label="المحادثات الحقيقية"]');
+  const demoConversationSection = page.locator('[aria-label="المحادثات التجريبية"]');
+  await expect(liveConversationList).toBeVisible();
+  await expect(demoConversationSection).toBeVisible();
+  await expect(demoConversationSection).toContainText("أمثلة تجريبية منفصلة");
+  await expect(liveConversationList).not.toContainText("سارة أحمد");
 
   const conversationRow = page.locator("button").filter({ hasText: "اسم عميل طويل جداً" }).first();
   await expect(conversationRow).toBeVisible({ timeout: 30_000 });
@@ -235,7 +245,7 @@ test("inbox list, conversation, composer and scrolling fit target widths and sho
   const overlay = page.locator('body > div[dir="rtl"]').last();
   await expect(overlay.getByRole("button", { name: "العودة إلى الصفحة الرئيسية" })).toBeVisible();
   const composer = overlay.locator('textarea[placeholder="اكتب رسالة..."]').locator("xpath=ancestor::form[1]");
-  const quickActions = overlay.locator("div.overflow-x-auto").last().locator("xpath=ancestor::div[1]");
+  const quickActions = overlay.locator(".madarik-message-quick-actions");
   const messagePane = overlay.locator("div[style*='background-image']").first();
 
   for (let index = 0; index < widths.length; index += 1) {
@@ -299,6 +309,6 @@ test("inbox list, conversation, composer and scrolling fit target widths and sho
   await page.goBack();
   await expect(page.getByRole("heading", { name: /لوحة التحكم/ })).toBeVisible();
   await page.goForward();
-  await expect(page.getByRole("heading", { name: "المحادثات", exact: true })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "مدارك", exact: true })).toBeVisible();
   await expect(conversationRow).toBeVisible();
 });

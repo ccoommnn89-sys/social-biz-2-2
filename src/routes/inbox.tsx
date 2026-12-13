@@ -14,9 +14,9 @@ import { pageHead } from "@/lib/seo";
 
 export const Route = createFileRoute("/inbox")({
   validateSearch: (search: Record<string, unknown>) => ({
-    status: (["all", "open", "ai", "waiting", "closed"].includes(String(search.status))
+    status: (["all", "open", "ai", "waiting", "human", "closed"].includes(String(search.status))
       ? String(search.status)
-      : "all") as "all" | "open" | "ai" | "waiting" | "closed",
+      : "all") as "all" | "open" | "ai" | "waiting" | "human" | "closed",
   }),
   head: () => pageHead("صندوق الرسائل الموحّد", "محادثات مساحة شركتك المحفوظة في قاعدة البيانات."),
   component: InboxPage,
@@ -55,7 +55,7 @@ function InboxContent() {
   const { membership, user } = useAuth();
   const { role } = useRole();
   const { status: initialStatus } = Route.useSearch();
-  const [statusFilter, setStatusFilter] = useState<"all" | "open" | "ai" | "waiting" | "closed">(initialStatus);
+  const [statusFilter, setStatusFilter] = useState<"all" | "open" | "ai" | "waiting" | "human" | "closed">(initialStatus);
   const [filter, setFilter] = useState<"all" | Platform>("all");
   const [inboxTab, setInboxTab] = useState<"all" | "unread" | "groups">("all");
   const [inboxSearch, setInboxSearch] = useState("");
@@ -68,6 +68,11 @@ function InboxContent() {
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [demoSelectedId, setDemoSelectedId] = useState<string | null>(null);
   const [messages, setMessages] = useState<Message[]>([]);
+  const [messagesLoading, setMessagesLoading] = useState(false);
+  const [conversationAssignees, setConversationAssignees] = useState<{ user_id: string; display_name: string }[]>([]);
+  const [hasOlderMessages, setHasOlderMessages] = useState(false);
+  const [loadingOlderMessages, setLoadingOlderMessages] = useState(false);
+  const olderScrollAnchorRef = useRef<{ scrollTop: number; scrollHeight: number } | null>(null);
   const messagesEndRef = useRef<HTMLDivElement | null>(null);
   const messagesScrollRef = useRef<HTMLDivElement | null>(null);
   const fileInputRef = useRef<HTMLInputElement | null>(null);
@@ -82,6 +87,7 @@ function InboxContent() {
   const [composerMenuOpen, setComposerMenuOpen] = useState(false);
   const [emojiPickerOpen, setEmojiPickerOpen] = useState(false);
   const [chatMenuOpen, setChatMenuOpen] = useState(false);
+  const [customerInfoOpen, setCustomerInfoOpen] = useState(false);
   const [teamGroupOpen, setTeamGroupOpen] = useState(false);
   const [teamGroupMessages, setTeamGroupMessages] = useState<{id:string;sender_id:string;body:string;created_at:string}[]>([]);
   const [teamGroupDraft, setTeamGroupDraft] = useState("");
@@ -135,8 +141,13 @@ function InboxContent() {
   }, [membership, role, user, selectedId]);
 
   const loadMessages = useCallback(async (conversationId: string) => {
-    const { data, error: fetchError } = await supabase.from("messages").select("id,sender_type,body,created_at,attachment_path,attachment_name,attachment_mime_type,attachment_size_bytes,attachment_kind").eq("conversation_id", conversationId).order("created_at", { ascending: true }).limit(300);
-    if (fetchError) setError(getArabicErrorMessage(fetchError));
+    setMessagesLoading(true);
+    const { data, error: fetchError } = await supabase.from("messages")
+      .select("id,sender_type,body,created_at,attachment_path,attachment_name,attachment_mime_type,attachment_size_bytes,attachment_kind")
+      .eq("conversation_id", conversationId)
+      .order("created_at", { ascending: false })
+      .limit(50);
+    if (fetchError) { setError(getArabicErrorMessage(fetchError)); setMessagesLoading(false); }
     else {
       const hydrated = await Promise.all((data ?? []).map(async (row) => {
         const message = row as Message;
@@ -144,7 +155,9 @@ function InboxContent() {
         const { data: signed } = await supabase.storage.from("inbox-attachments").createSignedUrl(message.attachment_path, 3600);
         return { ...message, attachment_url: signed?.signedUrl ?? null };
       }));
-      setMessages(hydrated);
+      setHasOlderMessages(hydrated.length === 50);
+      setMessages(hydrated.reverse());
+      setMessagesLoading(false);
     }
   }, []);
 
@@ -216,7 +229,10 @@ function InboxContent() {
   }, [selectedId, membership, canCreateSalesOrder, role]);
 
   useEffect(() => {
-    if (!selectedId) { setMessages([]); setCart([]); setMenuOpen(false); setSalesOpen(false); setSalesLines([]); return; }
+    if (!selectedId) { setMessages([]); setMessagesLoading(false); setHasOlderMessages(false); setCart([]); setMenuOpen(false); setSalesOpen(false); setSalesLines([]); return; }
+    setMessages([]);
+    setMessagesLoading(true);
+    setHasOlderMessages(false);
     void loadMessages(selectedId);
     const channel = supabase.channel("inbox-" + selectedId)
       .on("postgres_changes", { event: "*", schema: "public", table: "messages", filter: "conversation_id=eq." + selectedId }, () => { void loadMessages(selectedId); })
@@ -292,7 +308,13 @@ function InboxContent() {
     // Keep the latest message visible inside the message pane when messages
     // arrive or the keyboard changes the available viewport height.
     const frame = window.requestAnimationFrame(() => {
-      container.scrollTop = container.scrollHeight;
+      const anchor = olderScrollAnchorRef.current;
+      if (anchor) {
+        container.scrollTop = anchor.scrollTop + (container.scrollHeight - anchor.scrollHeight);
+        olderScrollAnchorRef.current = null;
+      } else {
+        container.scrollTop = container.scrollHeight;
+      }
     });
     return () => window.cancelAnimationFrame(frame);
   }, [messages, selectedId, chatViewport.height]);
@@ -306,6 +328,7 @@ function InboxContent() {
     (!normalizedInboxSearch || c.customer_name.toLocaleLowerCase("ar").includes(normalizedInboxSearch))
   ), [items, filter, statusFilter, branchFilter, role, normalizedInboxSearch]);
   const selected = items.find((c) => c.id === selectedId);
+  const selectedCustomer = selected?.customer_id ? customerOptions.find((customer) => customer.id === selected.customer_id) : undefined;
   const demoVisible = demoConversations.filter((c) =>
     (filter === "all" || c.platform === filter) &&
     (statusFilter === "all" || (statusFilter === "open" ? c.status !== "closed" : c.status === statusFilter)) &&
@@ -365,6 +388,34 @@ function InboxContent() {
   }, [membership]);
 
   useEffect(() => { if (teamGroupOpen) void loadTeamGroupMessages(); }, [teamGroupOpen, loadTeamGroupMessages]);
+  useEffect(() => {
+    if (!selected || !membership || !canManage) {
+      setConversationAssignees([]);
+      return;
+    }
+    let active = true;
+    supabase.from("company_members")
+      .select("user_id")
+      .eq("company_id", membership.companyId)
+      .eq("branch_id", selected.branch_id)
+      .eq("role", "agent")
+      .eq("employee_type", "electronic")
+      .then(async ({ data, error: membersError }) => {
+        if (!active) return;
+        if (membersError) { setError(getArabicErrorMessage(membersError)); setConversationAssignees([]); return; }
+        const ids = (data ?? []).map((member) => member.user_id);
+        if (!ids.length) { setConversationAssignees([]); return; }
+        const { data: profiles, error: profilesError } = await supabase.from("profiles").select("id,display_name").in("id", ids);
+        if (!active) return;
+        if (profilesError) { setError(getArabicErrorMessage(profilesError)); setConversationAssignees([]); return; }
+        setConversationAssignees(ids.map((id) => ({
+          user_id: id,
+          display_name: profiles?.find((profile) => profile.id === id)?.display_name || "موظف إلكتروني",
+        })));
+      });
+    return () => { active = false; };
+  }, [selected?.id, selected?.branch_id, membership, canManage]);
+
   useEffect(() => {
     if (!teamGroupOpen || !membership) return;
     const channel = supabase.channel("company-group-" + membership.companyId)
@@ -641,8 +692,42 @@ function InboxContent() {
     setSalesBusy(false);
   }
 
+  async function loadOlderMessages() {
+    if (!selected || loadingOlderMessages || !hasOlderMessages || !messages.length) return;
+    const container = messagesScrollRef.current;
+    if (container) olderScrollAnchorRef.current = { scrollTop: container.scrollTop, scrollHeight: container.scrollHeight };
+    setLoadingOlderMessages(true);
+    const oldestCreatedAt = messages[0].created_at;
+    const { data, error: olderError } = await supabase.from("messages")
+      .select("id,sender_type,body,created_at,attachment_path,attachment_name,attachment_mime_type,attachment_size_bytes,attachment_kind")
+      .eq("conversation_id", selected.id)
+      .lt("created_at", oldestCreatedAt)
+      .order("created_at", { ascending: false })
+      .limit(50);
+    if (olderError) {
+      olderScrollAnchorRef.current = null;
+      setError(getArabicErrorMessage(olderError));
+      setLoadingOlderMessages(false);
+      return;
+    }
+    const hydrated = await Promise.all((data ?? []).map(async (row) => {
+      const message = row as Message;
+      if (!message.attachment_path) return message;
+      const { data: signed } = await supabase.storage.from("inbox-attachments").createSignedUrl(message.attachment_path, 3600);
+      return { ...message, attachment_url: signed?.signedUrl ?? null };
+    }));
+    setHasOlderMessages(hydrated.length === 50);
+    setMessages((current) => {
+      const existingIds = new Set(current.map((message) => message.id));
+      const olderUnique = hydrated.filter((message) => !existingIds.has(message.id)).reverse();
+      return [...olderUnique, ...current];
+    });
+    setLoadingOlderMessages(false);
+  }
+
   async function sendMessage() {
     if (!selected || !user || !membership || !draft.trim()) return;
+    if (selected.status === "closed") { setError("المحادثة مغلقة. أعد فتحها قبل إضافة رد جديد."); return; }
     setSending(true); setError(""); setNotice("");
     const { error: insertError } = await supabase.from("messages").insert({
       company_id: membership.companyId, conversation_id: selected.id, sender_type: "agent",
@@ -688,6 +773,52 @@ function InboxContent() {
     }
   }
 
+  async function assignConversationTo(userId: string) {
+    if (!selected || !membership || !canManage) return;
+    const nextAssignee = userId || null;
+    if (nextAssignee && !conversationAssignees.some((member) => member.user_id === nextAssignee)) {
+      setError("الموظف المحدد غير متاح ضمن موظفي الفرع الإلكترونيين.");
+      return;
+    }
+    setError("");
+    const { data, error: assignError } = await supabase.from("conversations")
+      .update({ assigned_to: nextAssignee, status: nextAssignee ? "human" : "waiting", updated_at: new Date().toISOString() })
+      .eq("id", selected.id)
+      .eq("company_id", membership.companyId)
+      .eq("branch_id", selected.branch_id)
+      .select("id")
+      .maybeSingle();
+    if (assignError) { setError(getArabicErrorMessage(assignError)); return; }
+    if (!data) { setError("تعذر إسناد المحادثة. تحقق من صلاحيات الفرع ثم أعد المحاولة."); return; }
+    await recordAudit(membership.companyId, nextAssignee ? "إسناد أو نقل محادثة" : "إلغاء إسناد محادثة", "conversation", selected.id, { assigned_to: nextAssignee });
+    setNotice(nextAssignee ? "تم تحديث الموظف المسؤول عن المحادثة." : "أُعيدت المحادثة إلى قائمة انتظار الموظفين.");
+    await loadConversations();
+  }
+
+  async function updateConversationStatus(nextStatus: "human" | "closed") {
+    if (!selected || !membership || !canManage) return;
+    setChatMenuOpen(false);
+    setError("");
+    const { data, error: updateError } = await supabase
+      .from("conversations")
+      .update({ status: nextStatus, updated_at: new Date().toISOString() })
+      .eq("id", selected.id)
+      .eq("company_id", membership.companyId)
+      .select("id")
+      .maybeSingle();
+    if (updateError) {
+      setError(getArabicErrorMessage(updateError));
+      return;
+    }
+    if (!data) {
+      setError("تعذر تغيير حالة المحادثة. تحقق من صلاحياتك ثم حدّث القائمة.");
+      return;
+    }
+    await recordAudit(membership.companyId, nextStatus === "closed" ? "إغلاق محادثة" : "إعادة فتح محادثة", "conversation", selected.id);
+    setNotice(nextStatus === "closed" ? "تم إغلاق المحادثة." : "تمت إعادة فتح المحادثة.");
+    await loadConversations();
+  }
+
   return (
     <Page>
       <section dir="rtl" className="madarik-inbox-premium flex h-[100dvh] min-h-0 min-w-0 flex-col overflow-hidden bg-[#0b141a] text-[#e9edef] sm:rounded-2xl sm:border sm:border-[#26343b]">
@@ -719,7 +850,7 @@ function InboxContent() {
             <Search className="size-4 shrink-0"/><input value={inboxSearch} onChange={(event)=>setInboxSearch(event.target.value)} placeholder="بحث" aria-label="بحث في المحادثات" className="min-w-0 flex-1 bg-transparent text-right text-[14px] font-medium text-white outline-none placeholder:text-[#8fa0a8]"/>
           </label>
           <div className="flex items-center gap-2 overflow-x-auto pb-1">
-            {([["all","الكل"],["unread","غير مقروءة"],["groups","المجموعات"]] as const).map(([value,label])=><button key={value} onClick={()=>setInboxTab(value)} className={"inbox-plain-control shrink-0 rounded-full px-3 py-1.5 text-[12px] font-semibold transition-colors "+(inboxTab===value?"bg-[#073f2c] text-[#c4f4d5]":"bg-[#202d34] text-[#91a1a9]")}>{label}</button>)}
+            {[{value:"all",label:"الكل"},{value:"open",label:"مفتوحة"},{value:"waiting",label:"بانتظار موظف"},{value:"ai",label:"المساعد الذكي"},{value:"human",label:"مع الموظف"},{value:"closed",label:"مغلقة"}].map(({value,label})=><button key={value} type="button" onClick={()=>setStatusFilter(value as typeof statusFilter)} aria-pressed={statusFilter===value} className={"madarik-filter-chip inbox-plain-control shrink-0 rounded-full px-3 py-1.5 text-[12px] font-semibold transition-colors "+(statusFilter===value?"is-active":"")}>{label}</button>)}
           </div>
           <div className="flex gap-2 overflow-x-auto pb-1">
             {filters.map((f) => <button key={f} onClick={() => setFilter(f)} className={"inbox-plain-control shrink-0 rounded-full px-3 py-1.5 text-[11px] font-semibold "+(filter===f?"bg-[#0b8055] text-white":"bg-[#202d34] text-[#91a1a9]")}>{f === "all" ? "كل المنصات" : platformLabels[f]}</button>)}
@@ -729,28 +860,35 @@ function InboxContent() {
       <div className="relative min-h-0 min-w-0 flex-1 overflow-y-auto overscroll-y-contain touch-pan-y" style={{ WebkitOverflowScrolling: "touch" }}>
         {error && <p role="alert" className="mx-4 mb-3 rounded-xl bg-red-950/50 px-3 py-2 text-xs text-red-200">{error}</p>}
         {notice && <p role="status" className="mx-4 mb-3 rounded-xl bg-[#123b2e] px-3 py-2 text-xs leading-6 text-[#b8f0d0]">{notice}</p>}
-        {loading && visible.length===0 && demoVisible.length===0 ? <p className="py-10 text-center text-sm text-[#91a1a9]">جارٍ تحميل المحادثات...</p> : (visible.length || demoVisible.length) ? <ul className="space-y-0">
-          {visible.map((c)=><li key={c.id}><button onClick={()=>{setDemoSelectedId(null);setSelectedId(c.id);}} className="inbox-plain-control flex min-h-[96px] w-full min-w-0 items-center gap-4 px-4 py-3 text-right hover:bg-white/[0.035]">
+        {loading && visible.length===0 ? <p className="py-10 text-center text-sm text-[#91a1a9]">جارٍ تحميل المحادثات...</p> : visible.length ? <ul aria-label="المحادثات الحقيقية" className="space-y-0">
+          {visible.map((c)=><li key={c.id}><button onClick={()=>{setDemoSelectedId(null);setSelectedId(c.id);}} className="madarik-conversation-row inbox-plain-control flex min-h-[96px] w-full min-w-0 items-center gap-4 px-4 py-3 text-right hover:bg-white/[0.035]" aria-pressed={selectedId===c.id}>
             <div className="grid size-[60px] shrink-0 place-items-center rounded-full bg-[#7968ad] text-white"><UserRound className="size-8"/></div>
             <div className="min-w-0 flex-1"><div className="flex items-center justify-between gap-3"><p className="min-w-0 truncate text-[19px] font-extrabold text-[#e9edef]">{c.customer_name}</p><span className="shrink-0 text-[14px] font-medium text-[#91a1a9]">{new Date(c.last_message_at).toLocaleDateString("ar-IQ",{day:"numeric",month:"numeric"})}</span></div><p className="mt-0.5 truncate text-[12px] text-[#91a1a9]">{platformLabels[c.platform]} · محادثة محفوظة</p><p className="mt-0.5 truncate text-[10px] text-[#70828b]">{statusLabels[c.status]}</p></div>
           </button></li>)}
-          {demoVisible.map((c)=><li key={c.id}><button onClick={()=>{setSelectedId(null);setDemoSelectedId(c.id);}} className="inbox-plain-control flex min-h-[96px] w-full items-center gap-4 px-4 py-3 text-right hover:bg-white/[0.035]">
-            <div className="grid size-[60px] shrink-0 place-items-center rounded-full bg-[#7968ad] text-white"><UserRound className="size-8"/></div>
-            <div className="min-w-0 flex-1"><div className="flex items-center justify-between gap-3"><p className="truncate text-[19px] font-extrabold text-[#e9edef]">{c.customer}</p><span className="shrink-0 text-[14px] font-medium text-[#91a1a9]">{c.time}</span></div><p className="mt-0.5 truncate text-[12px] text-[#91a1a9]">{c.preview}</p><p className="mt-0.5 truncate text-[10px] text-[#657780]">{c.company} · {platformLabels[c.platform]} · اختبار</p></div>
-          </button></li>)}
-        </ul> : <p className="px-6 py-12 text-center text-sm text-[#91a1a9]">ماكو محادثات مطابقة للبحث.</p>}
+        </ul> : !loading ? <p className="px-6 py-12 text-center text-sm text-[#91a1a9]">ماكو محادثات حقيقية مطابقة للبحث.</p> : null}
+        {demoVisible.length > 0 && <section aria-label="المحادثات التجريبية" className="mx-3 mb-4 mt-3 overflow-hidden rounded-xl border border-dashed border-amber-500/40 bg-amber-950/10">
+          <div className="border-b border-amber-500/20 px-4 py-2"><p className="text-[11px] font-bold text-amber-200">أمثلة تجريبية منفصلة — ليست محادثات زبائن حقيقية</p></div>
+          <ul className="space-y-0">
+            {demoVisible.map((c)=><li key={c.id}><button onClick={()=>{setSelectedId(null);setDemoSelectedId(c.id);}} className="madarik-conversation-row inbox-plain-control flex min-h-[96px] w-full items-center gap-4 px-4 py-3 text-right hover:bg-white/[0.035]" aria-pressed={demoSelectedId===c.id}>
+              <div className="grid size-[60px] shrink-0 place-items-center rounded-full bg-[#7968ad] text-white"><UserRound className="size-8"/></div>
+              <div className="min-w-0 flex-1"><div className="flex items-center justify-between gap-3"><p className="truncate text-[19px] font-extrabold text-[#e9edef]">{c.customer}</p><span className="shrink-0 text-[14px] font-medium text-[#91a1a9]">{c.time}</span></div><p className="mt-0.5 truncate text-[12px] text-[#91a1a9]">{c.preview}</p><p className="mt-0.5 truncate text-[10px] text-[#657780]">{c.company} · {platformLabels[c.platform]} · اختبار</p></div>
+            </button></li>)}
+          </ul>
+        </section>}
         <button type="button" onClick={()=>setNotice("إنشاء محادثة جديدة غير متاح في وضع الاختبار الحالي. ستظهر المحادثات عند وصولها عبر القنوات الرسمية بعد ربطها.")} aria-label="محادثة جديدة" className="fixed bottom-[calc(env(safe-area-inset-bottom)+1rem)] left-[calc(env(safe-area-inset-left)+1rem)] z-30 grid size-12 place-items-center rounded-2xl bg-[#20c875] text-[#071b16] shadow-xl hover:bg-[#18b969]"><span className="relative grid size-8 place-items-center rounded-lg bg-[#06251b] text-[#20c875]"><Plus className="size-5"/><span className="absolute -bottom-1 -right-1 text-sm">●</span></span></button>
       </div>
       </section>
       {teamGroupOpen && typeof document !== "undefined" ? createPortal(<div dir="rtl" className="fixed inset-0 z-[2147483647] flex flex-col bg-[#0b141a] text-[#e9edef]" style={{paddingTop:"env(safe-area-inset-top)",paddingBottom:"env(safe-area-inset-bottom)"}}><header className="flex min-h-[68px] items-center gap-3 border-b border-white/10 bg-[#111b21] px-4"><button type="button" onClick={() => setTeamGroupOpen(false)} aria-label="رجوع" className="grid size-10 place-items-center rounded-full hover:bg-white/10"><ArrowRight className="size-5"/></button><div className="min-w-0 flex-1"><p className="font-bold">مجموعة فريق العمل</p><p className="text-[11px] text-[#aebac1]">مجموعة داخلية لموظفي الشركة</p></div></header><div className="min-h-0 flex-1 space-y-3 overflow-y-auto px-3 py-4">{teamGroupMessages.length ? teamGroupMessages.map((message) => <div key={message.id} className={"flex "+(message.sender_id===user?.id?"justify-end":"justify-start")}><div className={"max-w-[85%] rounded-2xl px-3 py-2 text-sm leading-6 "+(message.sender_id===user?.id?"bg-[#075e45] text-white":"bg-[#202c33] text-[#e9edef]")}><p>{message.body}</p><p className="mt-1 text-[9px] text-white/55">{message.sender_id===user?.id?"أنت":"عضو بالفريق"} · {new Date(message.created_at).toLocaleTimeString("ar-IQ",{hour:"2-digit",minute:"2-digit"})}</p></div></div>) : <p className="mt-10 text-center text-xs text-[#aebac1]">ماكو رسائل بعد. ابدأ محادثة الفريق.</p>}</div><form onSubmit={(event)=>{event.preventDefault();void sendTeamGroupMessage();}} className="flex shrink-0 items-center gap-2 border-t border-white/10 bg-[#111b21] p-3"><input value={teamGroupDraft} onChange={(event)=>setTeamGroupDraft(event.target.value)} placeholder="اكتب رسالة للفريق..." className="min-w-0 flex-1 rounded-full bg-[#202c33] px-4 py-3 text-sm text-white outline-none"/><button type="submit" disabled={!teamGroupDraft.trim()||teamGroupSending} className="grid size-11 shrink-0 place-items-center rounded-full bg-[#00c875] text-[#071b16] disabled:opacity-40"><Send className="size-5"/></button></form></div>,document.body) : null}
       {selectedDemo && typeof document !== "undefined" ? createPortal(<div dir="rtl" className="fixed inset-0 z-[2147483647] flex h-auto min-h-0 w-auto flex-col overflow-hidden bg-[#0b141a] text-[#e9edef]" style={{position:"fixed",top:0,right:0,bottom:0,left:0,width:"auto",height:"auto",boxSizing:"border-box",paddingTop:"env(safe-area-inset-top)",paddingBottom:"env(safe-area-inset-bottom)",isolation:"isolate"}}><header className="flex min-h-[76px] shrink-0 items-center gap-3 border-b border-white/10 bg-[#111b21] px-3"><button onClick={()=>setDemoSelectedId(null)} aria-label="رجوع" className="grid size-10 place-items-center rounded-full hover:bg-white/10"><ArrowRight className="size-5"/></button><div className="grid size-10 shrink-0 place-items-center rounded-full bg-[#263b43] text-lg font-bold">{selectedDemo.customer.slice(0,1)}</div><div className="min-w-0 flex-1"><p className="truncate font-bold">{selectedDemo.customer}</p><p className="text-xs text-[#aebac1]">{platformLabels[selectedDemo.platform]} · {selectedDemo.company}</p></div><span className="rounded-full bg-[#183b32] px-2 py-1 text-[10px] text-[#69d9a8]">تجريبي</span></header><div className="flex-1 space-y-3 overflow-y-auto bg-[#0b141a] px-3 py-5">{selectedDemo.messages.map((m,i)=><div key={selectedDemo.id+"-"+i} className={"flex "+(m.from==="customer"?"justify-start":"justify-end")}><div className={"max-w-[86%] rounded-2xl px-3 py-2.5 text-sm leading-7 shadow "+(m.from==="customer"?"rounded-tr-sm bg-[#202c33] text-[#e9edef]":"rounded-tl-sm bg-[#005c4b] text-white")}><p>{m.text}</p><p className="mt-1 text-[9px] text-white/55">{m.from==="customer"?"الزبون":m.from==="system"?"النظام":m.from==="ai"?"المساعد الذكي":"الموظف"} · رسالة اختبار</p></div></div>)}</div><div className="shrink-0 border-t border-white/10 bg-[#111b21] px-3 py-3"><div className="rounded-xl border border-[#39464d] bg-[#202c33] px-3 py-3 text-center text-xs leading-6 text-[#b7c5cc]">هذه محادثة تجريبية للعرض فقط. لن تُرسل رسائل ولن تُحفظ أي تغييرات.</div></div></div>, document.body) : null}{selected && typeof document !== "undefined" ? createPortal(<div dir="rtl" className="madarik-inbox-chat-premium inbox-chat-plain-buttons fixed inset-x-0 z-[2147483647] flex h-auto min-h-0 w-auto flex-col overflow-hidden overscroll-none bg-[#0b141a] text-[#e9edef]" style={{ position: "fixed", top: chatViewport.top, left: 0, right: 0, bottom: chatViewport.height ? Math.max(0, window.innerHeight - chatViewport.top - chatViewport.height) + "px" : 0, width: "auto", height: "auto", boxSizing: "border-box", minHeight: 0, maxHeight: "none", paddingTop: "env(safe-area-inset-top)", paddingBottom: "env(safe-area-inset-bottom)", backgroundColor: "#0b141a", isolation: "isolate", zIndex: 2147483647 }}>
           {selected ? <>
-            <div className="relative z-10 flex min-h-[82px] shrink-0 items-center gap-2 border-b border-[#262626] bg-[#111111] px-3 py-2 text-white shadow-lg sm:px-4">
+            <div className="madarik-chat-header relative z-10 flex min-h-[82px] shrink-0 items-center gap-2 border-b border-[#262626] bg-[#111111] px-3 py-2 text-white shadow-lg sm:px-4">
               <button type="button" aria-label="العودة إلى الصفحة الرئيسية" onClick={() => setSelectedId(null)} className="grid size-9 shrink-0 place-items-center rounded-full text-white hover:bg-white/10"><ArrowRight className="size-6"/></button>
               <div className="grid size-10 shrink-0 place-items-center rounded-full bg-[#263b43] text-sm font-bold text-white">{selected.customer_name.slice(0,1)}</div>
-              <div className="min-w-0 flex-1"><p className="truncate text-[15px] font-bold text-white">{selected.customer_name}</p><p className="text-[10px] text-[#aebac1]">{platformLabels[selected.platform]}</p></div><div className="relative shrink-0"><button type="button" aria-label="خيارات المحادثة" onClick={() => setChatMenuOpen((open) => !open)} className="inbox-plain-control grid size-9 place-items-center rounded-full text-white hover:bg-white/10"><ChevronDown className="size-5"/></button>{chatMenuOpen && <div className="absolute left-0 top-10 z-50 min-w-44 rounded-xl border border-[#39464d] bg-[#17232a] p-1 shadow-xl"><button type="button" onClick={() => { setChatMenuOpen(false); void loadMessages(selected.id); }} className="block w-full rounded-lg px-3 py-2 text-right text-xs text-white hover:bg-white/10">تحديث المحادثة</button><button type="button" onClick={() => { setChatMenuOpen(false); setTeamGroupOpen(true); }} className="block w-full rounded-lg px-3 py-2 text-right text-xs text-white hover:bg-white/10">مجموعة فريق العمل</button><button type="button" onClick={() => { setChatMenuOpen(false); void navigator.clipboard.writeText(selected.id).then(() => setNotice("تم نسخ رقم المحادثة.")); }} className="block w-full rounded-lg px-3 py-2 text-right text-xs text-white hover:bg-white/10">نسخ رقم المحادثة</button></div>}</div>
+              <div className="min-w-0 flex-1"><p className="truncate text-[15px] font-bold text-white">{selected.customer_name}</p><p className="text-[10px] text-[#aebac1]">{platformLabels[selected.platform]}</p></div><div className="relative shrink-0"><button type="button" aria-label="خيارات المحادثة" onClick={() => setChatMenuOpen((open) => !open)} className="inbox-plain-control grid size-9 place-items-center rounded-full text-white hover:bg-white/10"><ChevronDown className="size-5"/></button>{chatMenuOpen && <div className="absolute left-0 top-10 z-50 min-w-44 rounded-xl border border-[#39464d] bg-[#17232a] p-1 shadow-xl">{canManage && <div className="madarik-assignee-menu border-b border-white/10 px-2 py-2"><label className="mb-1 block text-[10px] font-semibold text-[#aebbd0]">الموظف المسؤول</label><select aria-label="تغيير الموظف المسؤول" value={selected.assigned_to ?? ""} disabled={selected.status === "closed"} onChange={(event) => void assignConversationTo(event.target.value)} className="madarik-assignee-menu-select w-full rounded-lg border border-white/10 bg-[#0d1423] px-2 py-2 text-[11px] text-white disabled:opacity-50"><option value="">بانتظار الإسناد</option>{selected.assigned_to && !conversationAssignees.some((member) => member.user_id === selected.assigned_to) && <option value={selected.assigned_to}>المسؤول الحالي</option>}{conversationAssignees.map((member) => <option key={member.user_id} value={member.user_id}>{member.display_name}</option>)}</select></div>}<button type="button" onClick={() => { setChatMenuOpen(false); setCustomerInfoOpen((open) => !open); }} className="block w-full rounded-lg px-3 py-2 text-right text-xs text-white hover:bg-white/10">معلومات العميل</button><button type="button" onClick={() => { setChatMenuOpen(false); void loadMessages(selected.id); }} className="block w-full rounded-lg px-3 py-2 text-right text-xs text-white hover:bg-white/10">تحديث المحادثة</button>{canManage && <button type="button" onClick={() => void updateConversationStatus(selected.status === "closed" ? "human" : "closed")} className="block w-full rounded-lg px-3 py-2 text-right text-xs text-white hover:bg-white/10">{selected.status === "closed" ? "إعادة فتح المحادثة" : "إغلاق المحادثة"}</button>}<button type="button" onClick={() => { setChatMenuOpen(false); setTeamGroupOpen(true); }} className="block w-full rounded-lg px-3 py-2 text-right text-xs text-white hover:bg-white/10">مجموعة فريق العمل</button><button type="button" onClick={() => { setChatMenuOpen(false); void navigator.clipboard.writeText(selected.id).then(() => setNotice("تم نسخ رقم المحادثة.")); }} className="block w-full rounded-lg px-3 py-2 text-right text-xs text-white hover:bg-white/10">نسخ رقم المحادثة</button></div>}</div>
+              {canManage && <select aria-label="إسناد المحادثة" value={selected.assigned_to ?? ""} disabled={selected.status === "closed"} onChange={(event) => void assignConversationTo(event.target.value)} className="madarik-assignee-select max-w-[150px] min-w-0 rounded-lg border border-white/10 bg-[#0d1423] px-2 py-2 text-[10px] text-white disabled:opacity-50"><option value="">بانتظار الإسناد</option>{selected.assigned_to && !conversationAssignees.some((member) => member.user_id === selected.assigned_to) && <option value={selected.assigned_to}>المسؤول الحالي</option>}{conversationAssignees.map((member) => <option key={member.user_id} value={member.user_id}>{member.display_name}</option>)}</select>}
               {selected.assigned_to === user?.id ? <span className="shrink-0 rounded-full bg-[#0b8055] px-2 py-1 text-[10px] font-bold text-white">مستلم</span> : role === "agent" || (canManage && selected.status !== "closed" && !selected.assigned_to) ? <button onClick={() => void takeConversation()} className="shrink-0 rounded-full bg-[#0b8055] px-2.5 py-2 text-[10px] font-bold text-white">استلام</button> : null}
             </div>
+            {customerInfoOpen && canManage && <div className="border-b border-white/10 bg-[#121c30] px-4 py-3 text-xs text-[#e6ebf5]"><div className="mb-2 flex items-center justify-between"><p className="font-bold">معلومات العميل</p><button type="button" onClick={() => setCustomerInfoOpen(false)} className="rounded-lg px-2 py-1 text-[#aebbd0] hover:bg-white/10">إغلاق</button></div>{selectedCustomer ? <div className="grid gap-1"><p>{selectedCustomer.full_name}</p><p dir="ltr" className="text-right text-[#aebbd0]">{selectedCustomer.phone || "رقم الهاتف غير مسجل"}</p></div> : <p className="text-[#aebbd0]">لا يوجد ملف عميل مرتبط بهذه المحادثة أو لا تتوفر بيانات إضافية.</p>}</div>}
             {isRestaurant && quotes.length > 0 && <div className="border-b bg-card p-3"><div className="mb-2 flex items-center justify-between"><p className="text-xs font-bold">عروض الطلبات</p><button type="button" onClick={() => selected && void loadQuotes(selected.id)} className="text-[11px] text-primary">تحديث الحالة</button></div><div className="space-y-2">{quotes.map((quote) => <div key={quote.id} className="flex flex-wrap items-center justify-between gap-2 rounded-xl border p-2.5"><div><p className="text-xs font-semibold">{Number(quote.total_amount).toLocaleString("en-US")} {quote.currency_code}</p><p className="mt-1 text-[10px] text-muted-foreground">{quote.status === "pending_customer" ? "بانتظار تأكيد الزبون" : quote.status === "confirmed" ? "الزبون أكد الطلب" : quote.status === "sent_to_kitchen" ? "أُرسل للمطبخ" : quote.status === "expired" ? "انتهت الصلاحية" : "ملغي"}</p></div>{quote.status === "confirmed" && <button type="button" disabled={dispatchingQuote === quote.id} onClick={() => void dispatchQuote(quote)} className="rounded-lg bg-primary px-3 py-2 text-xs font-bold text-primary-foreground disabled:opacity-50">{dispatchingQuote === quote.id ? "جارٍ الإرسال..." : "إرسال للمطبخ"}</button>}{quote.status === "pending_customer" && <Pill tone="warning">بانتظار الزبون</Pill>}{["pending_customer", "confirmed"].includes(quote.status) && <button type="button" disabled={cancelingQuote === quote.id} onClick={() => void cancelQuote(quote)} className="rounded-lg border border-destructive/30 px-3 py-2 text-xs font-semibold text-destructive disabled:opacity-50">{cancelingQuote === quote.id ? "جارٍ الإلغاء..." : "إلغاء العرض"}</button>}{quote.status === "sent_to_kitchen" && <Pill tone="success">قيد التحضير</Pill>}</div>)}</div></div>}
             {isRestaurant && quoteLink && <div className="border-b bg-primary/5 p-3"><p className="mb-2 text-xs font-semibold">رابط تأكيد الزبون — صالح لمدة 24 ساعة</p><p dir="ltr" className="break-all rounded-lg border bg-background p-2 text-[11px]">{quoteLink}</p><button type="button" onClick={() => void navigator.clipboard.writeText(quoteLink).then(() => setNotice("تم نسخ رابط التأكيد."))} className="mt-2 w-full rounded-lg bg-primary px-3 py-2 text-xs font-bold text-primary-foreground">نسخ رابط التأكيد</button>{quoteWhatsAppUrl && <button type="button" onClick={() => { window.open(quoteWhatsAppUrl, "_blank", "noopener,noreferrer"); setNotice("فتحنا محادثة واتساب برسالة العرض جاهزة. اضغط إرسال داخل واتساب."); }} className="mt-2 w-full rounded-lg border border-emerald-600 px-3 py-2 text-xs font-bold text-emerald-700">فتح واتساب لإرسال العرض</button>}</div>}
             {isRestaurant && menuOpen && <div className="border-b bg-card p-3 sm:p-4">
@@ -759,9 +897,10 @@ function InboxContent() {
               {menuLoading ? <p className="py-5 text-center text-xs text-muted-foreground">جارٍ تحميل القائمة...</p> : filteredMenu.length ? <div className="grid max-h-56 grid-cols-1 gap-2 overflow-y-auto sm:grid-cols-2">{filteredMenu.map((item) => <div key={item.id} className="flex items-center justify-between gap-2 rounded-xl border p-3"><div className="min-w-0"><p className="truncate text-sm font-semibold">{item.name}</p>{item.description && <p className="mt-0.5 line-clamp-1 text-[11px] text-muted-foreground">{item.description}</p>}<p className="mt-1 text-xs font-bold text-primary">{Number(item.price).toLocaleString("en-US")} {item.currency_code}</p></div><button type="button" onClick={() => addMenuItem(item)} className="grid size-9 shrink-0 place-items-center rounded-xl bg-primary text-primary-foreground" aria-label={"إضافة " + item.name}><Plus className="size-4"/></button></div>)}</div> : <p className="rounded-xl bg-muted/50 px-3 py-5 text-center text-xs text-muted-foreground">ماكو وجبات متاحة بالقائمة حالياً. أضف الوجبات من إدارة قائمة المطعم.</p>}
               {cart.length > 0 && <div className="mt-3 rounded-xl border border-primary/20 bg-primary/5 p-3"><div className="mb-2 flex items-center justify-between"><p className="flex items-center gap-2 text-sm font-bold"><ShoppingBasket className="size-4"/>الطلب الحالي ({cartCount})</p><button type="button" onClick={() => setCart([])} className="text-[11px] text-muted-foreground">مسح الكل</button></div><div className="space-y-2">{cart.map((line) => <div key={line.item.id} className="flex items-center justify-between gap-2 text-xs"><span className="min-w-0 flex-1 truncate">{line.item.name} — {(Number(line.item.price) * line.quantity).toLocaleString("en-US")}</span><div className="flex items-center gap-2"><button type="button" onClick={() => changeMenuQuantity(line.item.id, -1)} className="grid size-7 place-items-center rounded-lg border bg-background" aria-label="تقليل الكمية"><Minus className="size-3"/></button><span className="w-4 text-center font-bold">{line.quantity}</span><button type="button" onClick={() => changeMenuQuantity(line.item.id, 1)} className="grid size-7 place-items-center rounded-lg border bg-background" aria-label="زيادة الكمية"><Plus className="size-3"/></button></div></div>)}</div><div className="mt-3 flex items-center justify-between border-t pt-2 text-sm font-extrabold"><span>المجموع</span><span>{cartTotal.toLocaleString("en-US")} IQD</span></div><button type="button" disabled={quoteSaving} onClick={() => void saveQuoteToConversation()} className="mt-3 w-full rounded-xl bg-primary px-4 py-3 text-sm font-bold text-primary-foreground disabled:opacity-50">{quoteSaving ? "جارٍ الحفظ..." : "حفظ عرض السعر بالمحادثة"}</button><p className="mt-2 text-[10px] leading-5 text-muted-foreground">يُحفظ العرض داخلياً للمراجعة فقط؛ الإرسال الفعلي للزبون يحتاج ربط واتساب الرسمي وتأكيده قبل المطبخ.</p></div>}
             </div>}
-            <div ref={messagesScrollRef} className="relative min-h-0 flex-1 space-y-3 overflow-x-hidden overflow-y-auto overscroll-contain bg-[#090909] px-3 py-4 sm:px-[clamp(1rem,5vw,4rem)] sm:py-5" style={{ backgroundImage: "radial-gradient(rgba(255,255,255,.075) .8px, transparent .8px), radial-gradient(rgba(255,255,255,.045) .8px, transparent .8px)", backgroundPosition: "0 0, 11px 11px", backgroundSize: "22px 22px" }}>
-              <div className="mx-auto mb-4 w-fit rounded-lg border border-black/5 bg-[#182229] px-3 py-1.5 text-[10px] font-medium text-[#c5d1d8] shadow-sm">بداية المحادثة</div>
-              {messages.length ? messages.map((m) => <div key={m.id} className={m.sender_type === "customer" ? "flex justify-start" : m.sender_type === "system" ? "flex justify-center" : "flex justify-end"}>
+            <div ref={messagesScrollRef} className="madarik-message-scroll relative min-h-0 flex-1 space-y-3 overflow-x-hidden overflow-y-auto overscroll-contain bg-[#090909] px-3 py-4 sm:px-[clamp(1rem,5vw,4rem)] sm:py-5" style={{ backgroundImage: "radial-gradient(rgba(255,255,255,.075) .8px, transparent .8px), radial-gradient(rgba(255,255,255,.045) .8px, transparent .8px)", backgroundPosition: "0 0, 11px 11px", backgroundSize: "22px 22px" }}>
+              {hasOlderMessages && <div className="flex justify-center pb-2"><button type="button" onClick={() => void loadOlderMessages()} disabled={loadingOlderMessages} className="rounded-full border border-white/10 bg-[#182238] px-4 py-2 text-[11px] font-semibold text-[#c8d3e7] disabled:opacity-50">{loadingOlderMessages ? "جارٍ تحميل الرسائل..." : "تحميل رسائل أقدم"}</button></div>}
+            <div className="mx-auto mb-4 w-fit rounded-lg border border-black/5 bg-[#182229] px-3 py-1.5 text-[10px] font-medium text-[#c5d1d8] shadow-sm">بداية المحادثة</div>
+              {messagesLoading && messages.length === 0 ? <p className="mx-auto mt-10 w-fit rounded-xl bg-card/85 px-4 py-3 text-center text-xs text-muted-foreground shadow-sm">جارٍ تحميل الرسائل...</p> : messages.length ? messages.map((m) => <div key={m.id} className={m.sender_type === "customer" ? "flex justify-start" : m.sender_type === "system" ? "flex justify-center" : "flex justify-end"}>
                 {m.sender_type === "system" ? <div className="max-w-[90%] rounded-xl bg-card/80 px-3 py-1.5 text-center text-[11px] text-muted-foreground shadow-sm">{m.body}<span className="ms-2 text-[9px] opacity-70">{new Date(m.created_at).toLocaleTimeString("ar-IQ",{hour:"2-digit",minute:"2-digit"})}</span></div> :
                 <div className={"relative max-w-[88%] rounded-[18px] px-3.5 py-2.5 text-[14px] leading-[1.5rem] shadow-[0_2px_3px_rgba(0,0,0,.22)] sm:max-w-[72%] " + (m.sender_type === "customer" ? "rounded-tr-[5px] bg-[#242629] text-[#f5f5f5]" : m.sender_type === "ai" ? "rounded-tl-[5px] bg-[#343044] text-[#eee8ff]" : "rounded-tl-[5px] bg-[#075e45] text-white")}>
                   
@@ -826,7 +965,7 @@ function InboxContent() {
                 </div>}
               </div>}
             </div>}
-            <form onSubmit={(e) => { e.preventDefault(); void sendMessage(); }} className="z-20 shrink-0 border-t border-[#242424] bg-[#111111] px-2.5 pt-2.5 pb-2 shadow-[0_-8px_28px_rgba(0,0,0,.22)] sm:px-3 sm:pt-3">
+            <form onSubmit={(e) => { e.preventDefault(); void sendMessage(); }} className="madarik-message-composer z-20 shrink-0 border-t border-[#242424] bg-[#111111] px-2.5 pt-2.5 pb-2 shadow-[0_-8px_28px_rgba(0,0,0,.22)] sm:px-3 sm:pt-3">
               <input ref={fileInputRef} type="file" accept="image/*,video/mp4,video/quicktime,video/webm,audio/*,.pdf,.doc,.docx,.xls,.xlsx,.txt,.zip" className="hidden" onChange={(event) => { const file = event.target.files?.[0]; if (file) void uploadAttachment(file); event.target.value = ""; }}/><input ref={cameraInputRef} type="file" accept="image/*" capture="environment" className="hidden" onChange={(event) => { const file = event.target.files?.[0]; if (file) void uploadAttachment(file); event.target.value = ""; }}/>
               <div className="flex items-center gap-2">
                 <div className="relative shrink-0"><button type="button" disabled={uploadingAttachment || recording} onClick={() => setComposerMenuOpen((open) => !open)} aria-label="إضافة مرفق" className="inbox-plain-control grid size-10 place-items-center rounded-full text-white transition-colors hover:bg-white/10 disabled:opacity-40"><Plus className="size-7 stroke-[1.8]"/></button>{composerMenuOpen && <div className="absolute bottom-12 right-0 z-50 grid min-w-48 gap-1 rounded-2xl border border-[#39464d] bg-[#17232a] p-2 shadow-2xl"><button type="button" onClick={() => { setComposerMenuOpen(false); fileInputRef.current?.click(); }} className="flex items-center gap-2 rounded-lg px-3 py-2 text-right text-xs text-white hover:bg-white/10"><ImagePlus className="size-4"/>صور وفيديو وملفات</button><button type="button" onClick={() => { setComposerMenuOpen(false); cameraInputRef.current?.click(); }} className="flex items-center gap-2 rounded-lg px-3 py-2 text-right text-xs text-white hover:bg-white/10"><Camera className="size-4"/>فتح الكاميرا</button><button type="button" onClick={() => void addStoreLocationToDraft()} className="flex items-center gap-2 rounded-lg px-3 py-2 text-right text-xs text-white hover:bg-white/10"><MapPin className="size-4"/>موقع المتجر</button><button type="button" onClick={addCurrentLocationToDraft} className="flex items-center gap-2 rounded-lg px-3 py-2 text-right text-xs text-white hover:bg-white/10"><MapPin className="size-4"/>موقعي الحالي</button><button type="button" onClick={() => { setComposerMenuOpen(false); setTeamGroupOpen(true); }} className="flex items-center gap-2 rounded-lg px-3 py-2 text-right text-xs text-white hover:bg-white/10"><UserRound className="size-4"/>مجموعة فريق العمل</button></div>}</div>
@@ -840,14 +979,19 @@ function InboxContent() {
               {recording && <p className="mt-1 text-center text-xs font-semibold text-red-400">جارٍ تسجيل الصوت...</p>}
               <p className="mt-1 text-center text-[9px] text-[#777777]">المحادثة محفوظة داخل مدارك</p>
             </form>
-            <div className="z-20 shrink-0 border-t border-[#242424] bg-[#111111] px-2 py-2">
-              <div className="flex gap-2 overflow-x-auto overscroll-x-contain pb-0.5">
-                <button type="button" onClick={() => toggleQuickDraft("مرحباً بك 👋 فريق الدعم الفني حاضر لمساعدتك. اكتب لنا المشكلة أو الاستفسار بالتفصيل.")} className="inbox-plain-control flex min-w-[82px] shrink-0 flex-col items-center gap-1 rounded-[18px] bg-[#202124] px-2 py-2.5 text-[11px] font-semibold text-white"><Headset className="size-7 text-violet-400"/>الدعم الفني</button>
-                <button type="button" onClick={() => toggleQuickDraft("مرحباً، هذه معلومات التوصيل. يرجى تزويدنا بالعنوان ورقم الهاتف لتأكيد التوصيل.")} className="inbox-plain-control flex min-w-[82px] shrink-0 flex-col items-center gap-1 rounded-[18px] bg-[#202124] px-2 py-2.5 text-[11px] font-semibold text-white"><Truck className="size-7 text-emerald-400"/>معلومات التوصيل</button>
-                <button type="button" onClick={() => { toggleSalesPanel("invoice"); setSalesSearch(""); }} disabled={!canCreateSalesOrder} className="inbox-plain-control flex min-w-[82px] shrink-0 flex-col items-center gap-1 rounded-[18px] bg-[#202124] px-2 py-2.5 text-[11px] font-semibold text-white disabled:opacity-40"><ReceiptText className="size-7 text-purple-400"/>فاتورة الطلب</button>
-                <button type="button" onClick={() => { toggleSalesPanel("sizes"); setSalesSearch(""); }} disabled={!canCreateSalesOrder} className="inbox-plain-control flex min-w-[82px] shrink-0 flex-col items-center gap-1 rounded-[18px] bg-[#202124] px-2 py-2.5 text-[11px] font-semibold text-white disabled:opacity-40"><Ruler className="size-7 text-sky-400"/>المقاسات</button>
-                <button type="button" onClick={() => { toggleSalesPanel("products"); setSalesSearch(""); }} disabled={!canCreateSalesOrder} className="inbox-plain-control flex min-w-[82px] shrink-0 flex-col items-center gap-1 rounded-[18px] bg-[#202124] px-2 py-2.5 text-[11px] font-semibold text-white disabled:opacity-40"><ShoppingBag className="size-7 text-amber-400"/>المنتجات</button><button type="button" onClick={() => void addStoreLocationToDraft()} className="inbox-plain-control flex min-w-[82px] shrink-0 flex-col items-center gap-1 rounded-[18px] bg-[#202124] px-2 py-2.5 text-[11px] font-semibold text-white"><MapPin className="size-7 text-rose-400"/>موقع المتجر</button>
+            <div className="madarik-message-quick-actions z-20 shrink-0 border-t border-white/10 bg-[#101820] px-3 py-2.5" dir="rtl">
+              <div className="mb-2 flex items-center justify-between gap-2 px-1">
+                <span className="text-[11px] font-bold tracking-wide text-[#b9c7ce]">أدوات المحادثة</span>
+                <span className="text-[10px] text-[#71838d]">اختصارات سريعة</span>
               </div>
+              <nav aria-label="أدوات المحادثة السريعة" className="flex gap-2 overflow-x-auto overscroll-x-contain pb-1 [scrollbar-width:thin]">
+                <button type="button" onClick={() => toggleQuickDraft("مرحباً بك 👋 فريق الدعم الفني حاضر لمساعدتك. اكتب لنا المشكلة أو الاستفسار بالتفصيل.")} className="inbox-plain-control flex min-h-[66px] min-w-[88px] shrink-0 flex-col items-center justify-center gap-1.5 rounded-2xl border border-violet-400/20 bg-violet-400/[0.08] px-3 py-2 text-[11px] font-bold text-[#eee8ff] transition-colors hover:border-violet-300/50 hover:bg-violet-400/[0.14] active:scale-[.98]"><span className="grid size-8 place-items-center rounded-xl bg-violet-400/15"><Headset className="size-[18px] text-violet-300"/></span>الدعم الفني</button>
+                <button type="button" onClick={() => toggleQuickDraft("مرحباً، هذه معلومات التوصيل. يرجى تزويدنا بالعنوان ورقم الهاتف لتأكيد التوصيل.")} className="inbox-plain-control flex min-h-[66px] min-w-[88px] shrink-0 flex-col items-center justify-center gap-1.5 rounded-2xl border border-emerald-400/20 bg-emerald-400/[0.08] px-3 py-2 text-[11px] font-bold text-[#e3fff2] transition-colors hover:border-emerald-300/50 hover:bg-emerald-400/[0.14] active:scale-[.98]"><span className="grid size-8 place-items-center rounded-xl bg-emerald-400/15"><Truck className="size-[18px] text-emerald-300"/></span>معلومات التوصيل</button>
+                <button type="button" onClick={() => { toggleSalesPanel("invoice"); setSalesSearch(""); }} disabled={!canCreateSalesOrder} className="inbox-plain-control flex min-h-[66px] min-w-[88px] shrink-0 flex-col items-center justify-center gap-1.5 rounded-2xl border border-purple-400/20 bg-purple-400/[0.08] px-3 py-2 text-[11px] font-bold text-[#f1e8ff] transition-colors hover:border-purple-300/50 hover:bg-purple-400/[0.14] active:scale-[.98] disabled:cursor-not-allowed disabled:opacity-35"><span className="grid size-8 place-items-center rounded-xl bg-purple-400/15"><ReceiptText className="size-[18px] text-purple-300"/></span>فاتورة الطلب</button>
+                <button type="button" onClick={() => { toggleSalesPanel("sizes"); setSalesSearch(""); }} disabled={!canCreateSalesOrder} className="inbox-plain-control flex min-h-[66px] min-w-[88px] shrink-0 flex-col items-center justify-center gap-1.5 rounded-2xl border border-sky-400/20 bg-sky-400/[0.08] px-3 py-2 text-[11px] font-bold text-[#e5f5ff] transition-colors hover:border-sky-300/50 hover:bg-sky-400/[0.14] active:scale-[.98] disabled:cursor-not-allowed disabled:opacity-35"><span className="grid size-8 place-items-center rounded-xl bg-sky-400/15"><Ruler className="size-[18px] text-sky-300"/></span>المقاسات</button>
+                <button type="button" onClick={() => { toggleSalesPanel("products"); setSalesSearch(""); }} disabled={!canCreateSalesOrder} className="inbox-plain-control flex min-h-[66px] min-w-[88px] shrink-0 flex-col items-center justify-center gap-1.5 rounded-2xl border border-amber-400/20 bg-amber-400/[0.08] px-3 py-2 text-[11px] font-bold text-[#fff5df] transition-colors hover:border-amber-300/50 hover:bg-amber-400/[0.14] active:scale-[.98] disabled:cursor-not-allowed disabled:opacity-35"><span className="grid size-8 place-items-center rounded-xl bg-amber-400/15"><ShoppingBag className="size-[18px] text-amber-300"/></span>المنتجات</button>
+                <button type="button" onClick={() => void addStoreLocationToDraft()} className="inbox-plain-control flex min-h-[66px] min-w-[88px] shrink-0 flex-col items-center justify-center gap-1.5 rounded-2xl border border-rose-400/20 bg-rose-400/[0.08] px-3 py-2 text-[11px] font-bold text-[#ffe9ee] transition-colors hover:border-rose-300/50 hover:bg-rose-400/[0.14] active:scale-[.98]"><span className="grid size-8 place-items-center rounded-xl bg-rose-400/15"><MapPin className="size-[18px] text-rose-300"/></span>موقع المتجر</button>
+              </nav>
             </div>
           </> : null}
       </div>, document.body) : null}
