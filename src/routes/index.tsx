@@ -8,7 +8,7 @@ import { useAuth } from "@/lib/auth";
 import { supabase } from "@/lib/supabase";
 import { pageHead } from "@/lib/seo";
 import type { Platform } from "@/lib/demo-data";
-import { MessageSquare, Bot, Clock3, CheckCircle2, UsersRound, Inbox, ArrowLeft, ShieldCheck, Package, Plug, ShoppingCart, Users, Warehouse, Wallet, ReceiptText, Truck, MessagesSquare, ChartNoAxesCombined, UserRoundCog, Megaphone, BrainCircuit, Bell, CalendarDays, ClipboardList, GitBranch, Settings, Activity, CircleGauge, MessageSquareText, WalletCards, Banknote } from "lucide-react";
+import { MessageSquare, Bot, Clock3, CheckCircle2, UsersRound, Inbox, ArrowLeft, ShieldCheck, Package, Plug, ShoppingCart, Users, Warehouse, Wallet, ReceiptText, Truck, MessagesSquare, ChartNoAxesCombined, UserRoundCog, Megaphone, BrainCircuit, Bell, CalendarDays, ClipboardList, GitBranch, Settings, Activity, CircleGauge, MessageSquareText, WalletCards, Banknote, FileText } from "lucide-react";
 
 export const Route=createFileRoute("/")({head:()=>pageHead("لوحة التحكم","نظرة عامة على خدمة العملاء والمبيعات."),component:Dashboard});
 type Conversation={id:string;customer_name:string;platform:Platform;status:"ai"|"human"|"waiting"|"closed";last_message_at:string};
@@ -55,7 +55,7 @@ const baghdadWeekday=()=>{
  const day=new Intl.DateTimeFormat("en-US",{timeZone:"Asia/Baghdad",weekday:"short"}).format(new Date());
  return ({Sun:0,Mon:1,Tue:2,Wed:3,Thu:4,Fri:5,Sat:6} as Record<string,number>)[day]??0;
 };
-type MetricCircleProps={label:string;value:string|number;progress:number|null;note:string;icon:typeof CircleGauge;to:"/tasks"|"/attendance"|"/daily-orders"|"/inbox"};
+type MetricCircleProps={label:string;value:string|number;progress:number|null;note:string;icon:typeof CircleGauge;to:"/tasks"|"/attendance"|"/daily-orders"|"/inbox"|"/integrations"};
 function MetricCircle({label,value,progress,note,icon:Icon,to}:MetricCircleProps){
  const safeProgress=progress===null?0:Math.max(0,Math.min(100,progress));
  return <Link to={to} className="block min-w-0 rounded-2xl text-inherit outline-none focus-visible:ring-2 focus-visible:ring-primary">
@@ -232,6 +232,8 @@ function Dashboard(){
     <MetricCircle label="الالتزام بالدوام" value={metricsLoading?"—":metrics.attendance===null?"—":metrics.attendance+"%"} progress={metricsLoading?null:metrics.attendance} note={metricsLoading?"جارٍ التحميل":metrics.attendanceNote} icon={Clock3} to="/attendance"/>
     <MetricCircle label="طلبات اليوم" value={metricsLoading?"—":metrics.orders===null?"—":metrics.orders.toLocaleString("ar-IQ")} progress={null} note="طلبات مسجلة اليوم" icon={ShoppingCart} to="/daily-orders"/>
     <MetricCircle label="رسائل اليوم" value={metricsLoading?"—":metrics.messages===null?"—":metrics.messages.toLocaleString("ar-IQ")} progress={null} note="رسائل واردة من الزبائن" icon={MessageSquareText} to="/inbox"/>
+    <MetricCircle label="المتابعون" value="—" progress={null} note="تظهر البيانات بعد ربط المنصات" icon={UsersRound} to="/integrations"/>
+    <MetricCircle label="المنشورات" value="—" progress={null} note="تظهر البيانات بعد ربط المنصات" icon={FileText} to="/integrations"/>
    </div>
    {metricsError&&<p role="status" className="rounded-xl bg-warning/10 px-3 py-2 text-[11px] text-muted-foreground">{metricsError}</p>}
   </section>
@@ -245,7 +247,7 @@ function Dashboard(){
      {to:"/notifications",label:"التنبيهات المهمة",hint:"آخر التنبيهات والمتابعات",icon:Bell,tone:"bg-rose-50 text-rose-700"},
      {to:"/employee-account",label:"كشف راتبي",hint:"راتبي ومستحقاتي وسجل الاستلام",icon:WalletCards,tone:"bg-emerald-50 text-emerald-700",agentOnly:true}
     ] as const).filter(item=>(!item.moduleKey||enabledModules===null||enabledModules.includes(item.moduleKey))&&(role!=="agent"||["/tasks","/attendance","/notifications","/employee-account"].includes(item.to))&&(!("agentOnly" in item)||role==="agent")&&(!("managerOnly" in item)||role==="manager")).map(item=><Link key={item.to} to={item.to} className="group flex min-h-[104px] items-center gap-3 rounded-2xl border border-border/70 bg-card p-3 shadow-sm transition-all hover:-translate-y-0.5 hover:border-primary/30 hover:shadow-md sm:min-h-[112px] sm:p-4">
-     <span className={`grid size-10 shrink-0 place-items-center rounded-xl ${item.tone}`}><item.icon className="size-5"/></span>
+     <span className={`grid size-10 shrink-0 place-items-center rounded-xl ring-1 ring-inset ring-black/5 shadow-sm ${item.tone}`}><item.icon className="size-5"/></span>
      <span className="min-w-0"><span className="block text-xs font-extrabold leading-5 text-foreground">{item.label}</span><span className="mt-1 block text-[10px] leading-4 text-muted-foreground">{item.hint}</span></span>
      <ArrowLeft className="ms-auto size-4 shrink-0 text-muted-foreground transition-transform group-hover:-translate-x-1"/>
     </Link>)}
@@ -273,7 +275,7 @@ function Dashboard(){
      {to:"/settings",label:"الإعدادات",hint:"تفضيلات النظام",icon:Settings,tone:"bg-stone-100 text-stone-700"}
     ] as const).filter(item => (!item.managerOnly || role === "manager") && (!item.moduleKey || enabledModules === null || enabledModules.includes(item.moduleKey)) && (role !== "agent" || ["/orders","/daily-orders","/customers","/knowledge","/invoices","/inbox","/tasks","/notifications","/settings"].includes(item.to))).map(item => (
      <Link key={item.to} to={item.to} className="group flex min-h-[118px] flex-col items-center justify-center gap-2 rounded-2xl border border-border/70 bg-card px-2 py-3 text-center shadow-sm transition-all duration-200 hover:-translate-y-0.5 hover:border-primary/35 hover:shadow-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary">
-      <span className={`grid size-12 place-items-center rounded-2xl ${item.tone} transition-transform duration-200 group-hover:scale-105`}><item.icon className="size-6" strokeWidth={1.9}/></span>
+      <span className={`grid size-12 place-items-center rounded-2xl ring-1 ring-inset ring-black/5 shadow-sm ${item.tone} transition-all duration-200 group-hover:scale-105 group-hover:shadow-md`}><item.icon className="size-6" strokeWidth={1.9}/></span>
       <span className="text-xs font-extrabold leading-5 text-foreground">{item.label}</span>
       <span className="text-[10px] leading-4 text-muted-foreground">{item.hint}</span>
      </Link>
@@ -281,7 +283,7 @@ function Dashboard(){
    </div>
   </section>
   {error&&<p className="rounded-xl bg-destructive/10 p-3 text-xs text-destructive">{error}</p>}
-  <section><SectionTitle title="نظرة عامة" hint="بيانات محفوظة في قاعدة شركتك"/>
+  <section><SectionTitle title="نظرة عامة على المحادثات" hint="بيانات محفوظة في قاعدة شركتك"/>
    <div className="grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-4">
     {([
      {label:"محادثات مفتوحة",value:counts.open,status:"open" as const,note:"اضغط لعرض المفتوحة",icon:MessageSquare,tone:"bg-blue-50 text-blue-700"},
