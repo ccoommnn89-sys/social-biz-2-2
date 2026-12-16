@@ -309,6 +309,6 @@ test("inbox list, conversation, composer and scrolling fit target widths and sho
   await page.goBack();
   await expect(page.getByRole("heading", { name: /لوحة التحكم/ })).toBeVisible();
   await page.goForward();
-  await expect(page.getByRole("heading", { name: "مدارك", exact: true })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "المحادثات", exact: true })).toBeVisible();
   await expect(conversationRow).toBeVisible();
 });
