@@ -233,11 +233,10 @@ test("inbox list, conversation, composer and scrolling fit target widths and sho
   await expect(page.getByRole("heading", { name: "المحادثات", exact: true })).toBeVisible();
   await page.screenshot({ path: "test-results/screenshots/inbox-list-390x844.png" });
   const liveConversationList = page.locator('[aria-label="المحادثات الحقيقية"]');
-  const demoConversationSection = page.locator('[aria-label="المحادثات التجريبية"]');
+  const removedDemoConversationSection = page.locator('[aria-label="المحادثات التجريبية"]');
   await expect(liveConversationList).toBeVisible();
-  await expect(demoConversationSection).toBeVisible();
-  await expect(demoConversationSection).toContainText("أمثلة تجريبية منفصلة");
-  await expect(liveConversationList).not.toContainText("سارة أحمد");
+  await expect(removedDemoConversationSection).toHaveCount(0);
+  await expect(liveConversationList).not.toContainText("أمثلة تجريبية منفصلة");
 
   const conversationRow = page.locator("button").filter({ hasText: "اسم عميل طويل جداً" }).first();
   await expect(conversationRow).toBeVisible({ timeout: 30_000 });
