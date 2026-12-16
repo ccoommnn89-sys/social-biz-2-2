@@ -230,7 +230,7 @@ test("inbox list, conversation, composer and scrolling fit target widths and sho
   }
 
   await page.getByRole("link", { name: /صندوق الرسائل/ }).first().click();
-  await expect(page.getByRole("heading", { name: "مدارك", exact: true })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "المحادثات", exact: true })).toBeVisible();
   await page.screenshot({ path: "test-results/screenshots/inbox-list-390x844.png" });
   const liveConversationList = page.locator('[aria-label="المحادثات الحقيقية"]');
   const demoConversationSection = page.locator('[aria-label="المحادثات التجريبية"]');
